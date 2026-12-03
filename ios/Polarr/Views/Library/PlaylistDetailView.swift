@@ -9,8 +9,10 @@ public struct PlaylistDetailView: View {
 
     @Query(sort: \PlaylistEpisodeItem.position, order: .forward)
     private var allPlaylistEpisodes: [PlaylistEpisodeItem]
+    @Query private var allPodcasts: [PodcastItem]
 
     @State private var isEditingOrder: Bool = false
+    @State private var shareTarget: ShareTarget? = nil
 
     public init(playlist: PlaylistItem) {
         self.playlist = playlist
@@ -190,6 +192,53 @@ public struct PlaylistDetailView: View {
                             }
                             .padding(.vertical, 4)
                             .listRowBackground(BrandTheme.bgSecondary)
+                            .contextMenu {
+                                if let podId = ep.podcastId, podId > 0 {
+                                    let matchedPod = allPodcasts.first(where: { $0.id == podId })
+                                    let target = matchedPod.map { PodcastTarget(podcast: $0) } ?? PodcastTarget(
+                                        podcastId: podId,
+                                        title: ep.podcastTitle,
+                                        artworkUrl: ep.podcastArtworkUrl,
+                                        isSubscribedHint: false
+                                    )
+                                    NavigationLink(destination: PodcastDetailView(target: target)) {
+                                        Label("View Podcast (\(ep.podcastTitle))", systemImage: "radio")
+                                    }
+                                }
+
+                                Button {
+                                    if let enc = ep.enclosureUrl, !enc.isEmpty {
+                                        let matchedPod = allPodcasts.first(where: { $0.id == (ep.podcastId ?? -1) })
+                                        let playable = PlayableEpisode(
+                                            podcastId: ep.podcastId ?? 0,
+                                            podcastTitle: ep.podcastTitle,
+                                            podcastArtworkUrl: ep.podcastArtworkUrl,
+                                            episodeGuid: ep.episodeGuid,
+                                            episodeTitle: ep.episodeTitle,
+                                            enclosureUrl: enc,
+                                            durationSecs: ep.durationSecs,
+                                            feedUrl: matchedPod?.feedUrl
+                                        )
+                                        QueueManager.shared.addToQueue(episode: playable, playNext: true, modelContext: modelContext)
+                                    }
+                                } label: {
+                                    Label("Play Next", systemImage: "text.insert")
+                                }
+
+                                Button {
+                                    let matchedPod = allPodcasts.first(where: { $0.id == (ep.podcastId ?? -1) })
+                                    shareTarget = ShareTarget(
+                                        podcastId: ep.podcastId,
+                                        feedUrl: matchedPod?.feedUrl,
+                                        podcastTitle: ep.podcastTitle,
+                                        artworkUrl: ep.podcastArtworkUrl,
+                                        episodeGuid: ep.episodeGuid,
+                                        episodeTitle: ep.episodeTitle
+                                    )
+                                } label: {
+                                    Label("Share Episode", systemImage: "square.and.arrow.up")
+                                }
+                            }
                         }
                         .onDelete(perform: removeEpisodes)
                         .onMove(perform: moveEpisodes)
@@ -207,6 +256,9 @@ public struct PlaylistDetailView: View {
                     EditButton()
                 }
             }
+        }
+        .sheet(item: $shareTarget) { target in
+            ShareLinksSheet(target: target)
         }
     }
 
@@ -231,6 +283,7 @@ public struct PlaylistDetailView: View {
     private func playSingleEpisode(_ ep: PlaylistEpisodeItem, startAt: Double = -1) {
         playlistManager.setActivePlaylist(playlist)
         guard let enc = ep.enclosureUrl, !enc.isEmpty else { return }
+        let matchedPod = ep.podcastId.flatMap { pid in allPodcasts.first(where: { $0.id == pid }) }
         let playable = PlayableEpisode(
             podcastId: ep.podcastId ?? 0,
             podcastTitle: ep.podcastTitle,
@@ -238,9 +291,10 @@ public struct PlaylistDetailView: View {
             episodeGuid: ep.episodeGuid,
             episodeTitle: ep.episodeTitle,
             enclosureUrl: enc,
-            durationSecs: ep.durationSecs
+            durationSecs: ep.durationSecs,
+            feedUrl: matchedPod?.feedUrl
         )
-        audioManager.play(episode: playable, startAt: startAt)
+        audioManager.play(episode: playable, startAt: startAt, source: .playlist(id: playlist.id))
     }
 
     private func removeEpisodes(at offsets: IndexSet) {

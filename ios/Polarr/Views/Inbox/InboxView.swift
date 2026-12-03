@@ -3,8 +3,17 @@ import SwiftData
 
 struct InboxDetailTarget: Identifiable {
     var id: String { episode.guid }
+    let podcastTarget: PodcastTarget
+    let episode: APIEpisode
+}
+
+struct MyFlowItem: Identifiable {
+    var id: String { "\(podcast.id)_\(episode.guid)" }
     let podcast: PodcastItem
     let episode: APIEpisode
+    let isResuming: Bool
+    let progressSecs: Double
+    let lastPlayedAt: Date
 }
 
 public struct InboxView: View {
@@ -12,6 +21,8 @@ public struct InboxView: View {
     @Query(filter: #Predicate<NewEpisodeItem> { !$0.isDismissed }, sort: \.pubDate, order: .reverse)
     private var episodes: [NewEpisodeItem]
     @Query private var allPodcasts: [PodcastItem]
+    @Query private var journalEntries: [JournalEntryItem]
+    @Query(sort: \QueueEpisodeItem.position) private var queueItems: [QueueEpisodeItem]
 
     @Bindable var audioManager = AudioManager.shared
     @Bindable var syncManager = SyncManager.shared
@@ -19,26 +30,154 @@ public struct InboxView: View {
     @State private var showSettings: Bool = false
     @State private var detailTarget: InboxDetailTarget?
     @State private var selectedEpisodeForPlaylist: NewEpisodeItem? = nil
+    @State private var shareTarget: ShareTarget? = nil
+    @State private var cacheReloadTrigger: Int = 0
 
     public init() {}
+
+    private var queuedGuids: Set<String> {
+        Set(queueItems.map(\.episodeGuid))
+    }
+
+    private var flowItems: [MyFlowItem] {
+        _ = cacheReloadTrigger
+        var items: [MyFlowItem] = []
+        let subscribed = allPodcasts.filter { $0.isSubscribed }
+        let finishedGuids = Set(
+            journalEntries
+                .filter { $0.completionType == "finished" || $0.isSkipped || $0.completionType == "skipped" }
+                .map(\.episodeGuid)
+        )
+
+        for pod in subscribed {
+            let sourceEpisodes: [APIEpisode]
+            if let cached = EpisodeCacheManager.shared.getCachedEpisodes(for: pod.id), !cached.isEmpty {
+                sourceEpisodes = cached
+            } else {
+                let podInbox = episodes.filter { $0.podcastId == pod.id }
+                sourceEpisodes = podInbox.map { chosen in
+                    APIEpisode(
+                        guid: chosen.episodeGuid,
+                        title: chosen.title,
+                        description: chosen.episodeDescription,
+                        pub_date: chosen.pubDate != nil ? ISO8601DateFormatter().string(from: chosen.pubDate!) : nil,
+                        link: nil,
+                        enclosure_url: chosen.enclosureUrl,
+                        duration_secs: chosen.durationSecs,
+                        played: false,
+                        skipped: false,
+                        completion_type: nil,
+                        played_at: nil,
+                        rating: nil,
+                        is_queued: chosen.isQueued
+                    )
+                }
+            }
+
+            guard !sourceEpisodes.isEmpty else { continue }
+
+            let flow = FlowHelper.computeFlow(
+                episodes: sourceEpisodes,
+                syncOrder: pod.syncOrder,
+                finishedGuids: finishedGuids,
+                progressMap: audioManager.episodeProgressMap,
+                currentEpisodeGuid: audioManager.currentEpisode?.episodeGuid,
+                currentEpisodeTime: audioManager.currentTime
+            )
+
+            if let resumingEp = flow.continueListening.first {
+                let prog = (audioManager.currentEpisode?.episodeGuid == resumingEp.guid && audioManager.currentTime > 0)
+                    ? audioManager.currentTime
+                    : (audioManager.getSavedProgress(for: resumingEp.guid) ?? Double(resumingEp.progressSecs))
+                let lastDate = (audioManager.currentEpisode?.episodeGuid == resumingEp.guid)
+                    ? Date.distantFuture
+                    : (audioManager.getSavedProgressEntry(for: resumingEp.guid)?.updatedAt ?? Date.distantPast)
+                items.append(
+                    MyFlowItem(
+                        podcast: pod,
+                        episode: resumingEp,
+                        isResuming: true,
+                        progressSecs: prog,
+                        lastPlayedAt: lastDate
+                    )
+                )
+            } else if let nextEp = flow.upNext.first {
+                items.append(
+                    MyFlowItem(
+                        podcast: pod,
+                        episode: nextEp,
+                        isResuming: false,
+                        progressSecs: 0,
+                        lastPlayedAt: Date.distantPast
+                    )
+                )
+            }
+        }
+
+        // Surface in-progress/resumable shows first (most recently played first), then remaining shows alphabetically
+        return items.sorted { lhs, rhs in
+            if lhs.isResuming != rhs.isResuming {
+                return lhs.isResuming
+            }
+            if lhs.isResuming && rhs.isResuming {
+                return lhs.lastPlayedAt > rhs.lastPlayedAt
+            }
+            return lhs.podcast.title.localizedCaseInsensitiveCompare(rhs.podcast.title) == .orderedAscending
+        }
+    }
 
     public var body: some View {
         NavigationStack {
             ZStack {
                 BrandTheme.bgPrimary.ignoresSafeArea()
 
-                if episodes.isEmpty {
+                if episodes.isEmpty && flowItems.isEmpty {
                     emptyInboxView
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: 12) {
-                            ForEach(episodes) { ep in
-                                inboxCard(for: ep)
+                        VStack(alignment: .leading, spacing: 18) {
+                            if !flowItems.isEmpty {
+                                myFlowSection
+                            }
+
+                            if !episodes.isEmpty {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    HStack {
+                                        Text("NEW RELEASES")
+                                            .font(.system(size: 12, weight: .heavy))
+                                            .tracking(1.2)
+                                            .foregroundStyle(BrandTheme.textPrimary)
+
+                                        Spacer()
+
+                                        Text("\(episodes.count) episodes")
+                                            .font(.system(size: 12))
+                                            .foregroundStyle(BrandTheme.textMuted)
+                                    }
+                                    .padding(.horizontal, 16)
+                                    .padding(.top, flowItems.isEmpty ? 8 : 4)
+
+                                    LazyVStack(spacing: 12) {
+                                        ForEach(episodes) { ep in
+                                            inboxCard(for: ep)
+                                        }
+                                    }
+                                    .padding(.horizontal, 16)
+                                }
+                            } else {
+                                VStack(spacing: 10) {
+                                    Image(systemName: "checkmark.seal")
+                                        .font(.system(size: 32))
+                                        .foregroundStyle(BrandTheme.emerald)
+                                    Text("Caught up on new releases")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(BrandTheme.textSecondary)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 30)
                             }
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.top, 12)
-                        .padding(.bottom, 90) // clearance for mini player
+                        .padding(.bottom, 90)
                     }
                     .refreshable {
                         await refreshInbox()
@@ -76,7 +215,7 @@ public struct InboxView: View {
                 SettingsView()
             }
             .sheet(item: $detailTarget) { target in
-                EpisodeDetailSheet(podcast: target.podcast, episode: target.episode)
+                EpisodeDetailSheet(target: target.podcastTarget, episode: target.episode)
             }
             .sheet(item: $selectedEpisodeForPlaylist) { ep in
                 AddToPlaylistSheet(
@@ -89,43 +228,47 @@ public struct InboxView: View {
                     durationSecs: ep.durationSecs
                 )
             }
+            .sheet(item: $shareTarget) { target in
+                ShareLinksSheet(target: target)
+            }
+            .task {
+                await ensurePodcastCaches()
+            }
         }
     }
 
     private func inboxCard(for ep: NewEpisodeItem) -> some View {
         let matchingPod = allPodcasts.first(where: { $0.id == ep.podcastId })
+        let podTarget = matchingPod.map(PodcastTarget.init(podcast:)) ?? PodcastTarget(
+            podcastId: ep.podcastId,
+            title: ep.podcastTitle,
+            artworkUrl: ep.podcastArtworkUrl
+        )
+        let isQueued = queuedGuids.contains(ep.episodeGuid)
 
         return VStack(alignment: .leading, spacing: 10) {
-            // Tappable Header: Artwork + Podcast Title + Navigation to Podcast View
-            if let pod = matchingPod {
-                NavigationLink(destination: PodcastDetailView(podcast: pod)) {
-                    inboxHeaderRow(for: ep, showChevron: true)
-                }
-                .buttonStyle(.plain)
-            } else {
-                inboxHeaderRow(for: ep, showChevron: false)
+            NavigationLink(destination: PodcastDetailView(target: podTarget)) {
+                inboxHeaderRow(for: ep, showChevron: true)
             }
+            .buttonStyle(.plain)
 
-            // Episode Title & Description (Tappable to open Episode Details)
             Button {
-                if let pod = matchingPod {
-                    let apiEp = APIEpisode(
-                        guid: ep.episodeGuid,
-                        title: ep.title,
-                        description: ep.episodeDescription,
-                        pub_date: ep.pubDate != nil ? ISO8601DateFormatter().string(from: ep.pubDate!) : nil,
-                        link: nil,
-                        enclosure_url: ep.enclosureUrl,
-                        duration_secs: ep.durationSecs,
-                        played: false,
-                        skipped: false,
-                        completion_type: nil,
-                        played_at: nil,
-                        rating: nil,
-                        is_queued: ep.isQueued
-                    )
-                    detailTarget = InboxDetailTarget(podcast: pod, episode: apiEp)
-                }
+                let apiEp = APIEpisode(
+                    guid: ep.episodeGuid,
+                    title: ep.title,
+                    description: ep.episodeDescription,
+                    pub_date: ep.pubDate != nil ? ISO8601DateFormatter().string(from: ep.pubDate!) : nil,
+                    link: nil,
+                    enclosure_url: ep.enclosureUrl,
+                    duration_secs: ep.durationSecs,
+                    played: false,
+                    skipped: false,
+                    completion_type: nil,
+                    played_at: nil,
+                    rating: nil,
+                    is_queued: isQueued
+                )
+                detailTarget = InboxDetailTarget(podcastTarget: podTarget, episode: apiEp)
             } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(ep.title)
@@ -147,9 +290,7 @@ public struct InboxView: View {
 
             Divider().background(BrandTheme.border)
 
-            // Action Buttons
             HStack(spacing: 12) {
-                // Play Now
                 Button {
                     playEpisode(ep)
                 } label: {
@@ -166,17 +307,16 @@ public struct InboxView: View {
                     .clipShape(Capsule())
                 }
 
-                // Add to Queue
                 Button {
-                    queueEpisode(ep)
+                    toggleQueueEpisode(ep, isCurrentlyQueued: isQueued)
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: ep.isQueued ? "checkmark" : "plus")
+                        Image(systemName: isQueued ? "checkmark" : "plus")
                             .font(.system(size: 12, weight: .bold))
-                        Text(ep.isQueued ? "Queued" : "Queue")
+                        Text(isQueued ? "Queued" : "Queue")
                             .font(.system(size: 13, weight: .semibold))
                     }
-                    .foregroundStyle(ep.isQueued ? BrandTheme.emerald : BrandTheme.textPrimary)
+                    .foregroundStyle(isQueued ? BrandTheme.emerald : BrandTheme.textPrimary)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(BrandTheme.bgSecondary)
@@ -185,7 +325,6 @@ public struct InboxView: View {
 
                 Spacer()
 
-                // Add to Playlist Button
                 Button {
                     selectedEpisodeForPlaylist = ep
                 } label: {
@@ -195,7 +334,6 @@ public struct InboxView: View {
                         .padding(8)
                 }
 
-                // Dismiss Button
                 Button {
                     dismissEpisode(ep)
                 } label: {
@@ -208,6 +346,56 @@ public struct InboxView: View {
         }
         .padding(14)
         .polarrCard(cornerRadius: 16)
+        .contextMenu {
+            NavigationLink(destination: PodcastDetailView(target: podTarget)) {
+                Label("View Podcast (\(ep.podcastTitle))", systemImage: "radio")
+            }
+
+            Button {
+                playEpisode(ep)
+            } label: {
+                Label("Play Now", systemImage: "play.fill")
+            }
+
+            Button {
+                enqueueInboxEpisode(ep, playNext: true)
+            } label: {
+                Label("Play Next", systemImage: "text.insert")
+            }
+
+            Button {
+                toggleQueueEpisode(ep, isCurrentlyQueued: isQueued)
+            } label: {
+                Label(isQueued ? "Remove from Queue" : "Add to Queue", systemImage: isQueued ? "minus.circle" : "plus")
+            }
+
+            Button {
+                selectedEpisodeForPlaylist = ep
+            } label: {
+                Label("Add to Playlist", systemImage: "music.note.list")
+            }
+
+            Button {
+                shareTarget = ShareTarget(
+                    podcastId: ep.podcastId,
+                    feedUrl: matchingPod?.feedUrl,
+                    podcastTitle: ep.podcastTitle,
+                    artworkUrl: ep.podcastArtworkUrl,
+                    episodeGuid: ep.episodeGuid,
+                    episodeTitle: ep.title
+                )
+            } label: {
+                Label("Share Episode", systemImage: "square.and.arrow.up")
+            }
+
+            Divider()
+
+            Button(role: .destructive) {
+                dismissEpisode(ep)
+            } label: {
+                Label("Dismiss from Inbox", systemImage: "xmark")
+            }
+        }
     }
 
     private var emptyInboxView: some View {
@@ -258,37 +446,36 @@ public struct InboxView: View {
         }
     }
 
-    private func playEpisode(_ ep: NewEpisodeItem) {
-        guard let enc = ep.enclosureUrl, !enc.isEmpty else { return }
-        let playable = PlayableEpisode(
+    private func makePlayable(from ep: NewEpisodeItem) -> PlayableEpisode? {
+        guard let enc = ep.enclosureUrl, !enc.isEmpty else { return nil }
+        let matchingPod = allPodcasts.first(where: { $0.id == ep.podcastId })
+        return PlayableEpisode(
             podcastId: ep.podcastId,
             podcastTitle: ep.podcastTitle,
             podcastArtworkUrl: ep.podcastArtworkUrl,
             episodeGuid: ep.episodeGuid,
             episodeTitle: ep.title,
             enclosureUrl: enc,
-            durationSecs: ep.durationSecs
+            durationSecs: ep.durationSecs,
+            feedUrl: matchingPod?.feedUrl
         )
-        audioManager.play(episode: playable)
     }
 
-    private func queueEpisode(_ ep: NewEpisodeItem) {
-        ep.isQueued = true
-        let qItem = QueueEpisodeItem(
-            id: Int.random(in: 100_000...999_999),
-            podcastId: ep.podcastId,
-            podcastTitle: ep.podcastTitle,
-            podcastArtworkUrl: ep.podcastArtworkUrl,
-            episodeGuid: ep.episodeGuid,
-            episodeTitle: ep.title,
-            enclosureUrl: ep.enclosureUrl,
-            durationSecs: ep.durationSecs
-        )
-        modelContext.insert(qItem)
-        try? modelContext.save()
+    private func playEpisode(_ ep: NewEpisodeItem) {
+        guard let playable = makePlayable(from: ep) else { return }
+        audioManager.play(episode: playable, startAt: -1, source: .standalone)
+    }
 
-        Task {
-            _ = try? await APIClient.shared.queueInboxEpisode(id: ep.id)
+    private func enqueueInboxEpisode(_ ep: NewEpisodeItem, playNext: Bool) {
+        guard let playable = makePlayable(from: ep) else { return }
+        QueueManager.shared.addToQueue(episode: playable, playNext: playNext, modelContext: modelContext)
+    }
+
+    private func toggleQueueEpisode(_ ep: NewEpisodeItem, isCurrentlyQueued: Bool) {
+        if isCurrentlyQueued {
+            QueueManager.shared.remove(episodeGuid: ep.episodeGuid, modelContext: modelContext)
+        } else {
+            enqueueInboxEpisode(ep, playNext: false)
         }
     }
 
@@ -359,5 +546,236 @@ public struct InboxView: View {
             .replacingOccurrences(of: "&#39;", with: "'")
             .replacingOccurrences(of: "&quot;", with: "\"")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    // MARK: - My Flow Components
+    private var myFlowSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(BrandTheme.cyan)
+
+                Text("MY FLOW")
+                    .font(.system(size: 12, weight: .heavy))
+                    .tracking(1.2)
+                    .foregroundStyle(BrandTheme.textPrimary)
+
+                Text("• Resume & Next up")
+                    .font(.system(size: 12))
+                    .foregroundStyle(BrandTheme.textMuted)
+
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 12) {
+                    ForEach(flowItems) { item in
+                        myFlowCard(item)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+    }
+
+    private func myFlowCard(_ item: MyFlowItem) -> some View {
+        let isCurrent = audioManager.currentEpisode?.episodeGuid == item.episode.guid
+        let isPlaying = isCurrent && audioManager.isPlaying
+        let isQueued = queuedGuids.contains(item.episode.guid)
+
+        return Button {
+            detailTarget = InboxDetailTarget(
+                podcastTarget: PodcastTarget(podcast: item.podcast),
+                episode: item.episode
+            )
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        AsyncArtworkView(urlString: item.podcast.artworkUrl, size: 68, cornerRadius: 14)
+
+                        Button {
+                            togglePlayFlow(item)
+                        } label: {
+                            Circle()
+                                .fill(Color.black.opacity(0.65))
+                                .frame(width: 32, height: 32)
+                                .overlay(
+                                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundStyle(BrandTheme.cyan)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.podcast.title)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(BrandTheme.cyan)
+                            .lineLimit(1)
+
+                        Text(item.episode.title)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(BrandTheme.textPrimary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+
+                        HStack(spacing: 6) {
+                            if item.isResuming {
+                                Text("Resume \(formatTime(seconds: Int(item.progressSecs)))")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(BrandTheme.cyan)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(BrandTheme.cyan.opacity(0.16))
+                                    .clipShape(Capsule())
+                            } else if let dur = item.episode.duration_secs {
+                                Text(formatDuration(seconds: dur))
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(BrandTheme.textMuted)
+                            }
+
+                            if item.podcast.syncOrder == "oldest_first" {
+                                Text("Oldest")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(BrandTheme.amber)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(BrandTheme.amber.opacity(0.15))
+                                    .clipShape(Capsule())
+                            }
+                        }
+                    }
+                    .frame(width: 175, alignment: .leading)
+                }
+
+                if item.isResuming, let dur = item.episode.duration_secs, dur > 0 {
+                    let ratio = min(1.0, max(0.0, item.progressSecs / Double(dur)))
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.12))
+                            Capsule().fill(BrandTheme.cyan).frame(width: geo.size.width * CGFloat(ratio))
+                        }
+                    }
+                    .frame(height: 3)
+                }
+            }
+            .padding(10)
+            .polarrCard(cornerRadius: 16)
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke((isCurrent || item.isResuming) ? BrandTheme.cyan.opacity(isCurrent ? 0.7 : 0.35) : Color.clear, lineWidth: 1.5)
+            )
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            NavigationLink(destination: PodcastDetailView(podcast: item.podcast)) {
+                Label("View Podcast (\(item.podcast.title))", systemImage: "radio")
+            }
+
+            Button {
+                togglePlayFlow(item)
+            } label: {
+                Label(isPlaying ? "Pause" : (item.isResuming ? "Resume Now" : "Play Now"), systemImage: isPlaying ? "pause.fill" : "play.fill")
+            }
+
+            Button {
+                enqueueFlowEpisode(item, playNext: true)
+            } label: {
+                Label("Play Next", systemImage: "text.insert")
+            }
+
+            Button {
+                if isQueued {
+                    QueueManager.shared.remove(episodeGuid: item.episode.guid, modelContext: modelContext)
+                } else {
+                    enqueueFlowEpisode(item, playNext: false)
+                }
+            } label: {
+                Label(isQueued ? "Remove from Queue" : "Add to Queue", systemImage: isQueued ? "minus.circle" : "plus")
+            }
+
+            Button {
+                shareTarget = ShareTarget(
+                    podcastId: item.podcast.id,
+                    feedUrl: item.podcast.feedUrl,
+                    podcastTitle: item.podcast.title,
+                    artworkUrl: item.podcast.artworkUrl,
+                    episodeGuid: item.episode.guid,
+                    episodeTitle: item.episode.title,
+                    episodeLink: item.episode.link
+                )
+            } label: {
+                Label("Share Episode", systemImage: "square.and.arrow.up")
+            }
+        }
+    }
+
+    private func togglePlayFlow(_ item: MyFlowItem) {
+        if audioManager.currentEpisode?.episodeGuid == item.episode.guid {
+            audioManager.togglePlayPause()
+        } else {
+            guard let enc = item.episode.enclosure_url, !enc.isEmpty else { return }
+            let playable = PlayableEpisode(
+                podcastId: item.podcast.id,
+                podcastTitle: item.podcast.title,
+                podcastArtworkUrl: item.podcast.artworkUrl,
+                episodeGuid: item.episode.guid,
+                episodeTitle: item.episode.title,
+                enclosureUrl: enc,
+                durationSecs: item.episode.duration_secs,
+                feedUrl: item.podcast.feedUrl,
+                episodeLink: item.episode.link
+            )
+            audioManager.play(episode: playable, startAt: -1, source: .podcastFlow(podcastId: item.podcast.id))
+        }
+    }
+
+    private func enqueueFlowEpisode(_ item: MyFlowItem, playNext: Bool) {
+        guard let enc = item.episode.enclosure_url, !enc.isEmpty else { return }
+        let playable = PlayableEpisode(
+            podcastId: item.podcast.id,
+            podcastTitle: item.podcast.title,
+            podcastArtworkUrl: item.podcast.artworkUrl,
+            episodeGuid: item.episode.guid,
+            episodeTitle: item.episode.title,
+            enclosureUrl: enc,
+            durationSecs: item.episode.duration_secs,
+            feedUrl: item.podcast.feedUrl,
+            episodeLink: item.episode.link
+        )
+        QueueManager.shared.addToQueue(episode: playable, playNext: playNext, modelContext: modelContext)
+    }
+
+    private func ensurePodcastCaches() async {
+        let subscribed = allPodcasts.filter { $0.isSubscribed }
+        var hasNewCache = false
+        for pod in subscribed {
+            if EpisodeCacheManager.shared.getCachedEpisodes(for: pod.id) == nil {
+                if let eps = try? await APIClient.shared.fetchPodcastEpisodes(podcastId: pod.id) {
+                    EpisodeCacheManager.shared.saveEpisodes(eps, for: pod.id)
+                    hasNewCache = true
+                }
+            }
+        }
+        if hasNewCache {
+            await MainActor.run {
+                cacheReloadTrigger += 1
+            }
+        }
+    }
+
+    private func formatDuration(seconds: Int) -> String {
+        let hrs = seconds / 3600
+        let mins = (seconds % 3600) / 60
+        if hrs > 0 {
+            return "\(hrs)h \(mins)m"
+        }
+        return "\(mins)m"
     }
 }

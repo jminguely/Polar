@@ -4,7 +4,7 @@ from sqlalchemy import desc
 from typing import List
 
 from ...database import get_db
-from ...models import NewEpisode, Podcast, QueueItem
+from ...models import NewEpisode, Podcast, QueueItem, EpisodeProgress
 from ...schemas import NewEpisodeResponse, QueueItemResponse
 from ...services.sync_service import check_all_podcasts_sync
 
@@ -82,9 +82,13 @@ def queue_inbox_episode(episode_id: int, db: Session = Depends(get_db)):
             added_at=existing_queue.added_at
         )
 
-    # Determine next position
+    # Determine next position and unified progress
     last_item = db.query(QueueItem).order_by(desc(QueueItem.position)).first()
     next_pos = (last_item.position + 1) if last_item else 0
+    ep_prog = db.query(EpisodeProgress).filter(
+        EpisodeProgress.podcast_id == episode.podcast_id,
+        EpisodeProgress.episode_guid == episode.episode_guid
+    ).first()
 
     queue_item = QueueItem(
         podcast_id=episode.podcast_id,
@@ -93,7 +97,7 @@ def queue_inbox_episode(episode_id: int, db: Session = Depends(get_db)):
         enclosure_url=episode.enclosure_url,
         duration_secs=episode.duration_secs,
         position=next_pos,
-        progress_secs=0
+        progress_secs=ep_prog.progress_secs if ep_prog else 0
     )
     db.add(queue_item)
     episode.is_queued = True

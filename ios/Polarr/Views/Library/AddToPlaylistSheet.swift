@@ -11,6 +11,7 @@ public struct AddToPlaylistSheet: View {
     public let podcastId: Int?
     public let podcastTitle: String
     public let podcastArtworkUrl: String?
+    public let feedUrl: String?
     public let enclosureUrl: String?
     public let durationSecs: Int?
 
@@ -23,6 +24,7 @@ public struct AddToPlaylistSheet: View {
         podcastId: Int? = nil,
         podcastTitle: String,
         podcastArtworkUrl: String? = nil,
+        feedUrl: String? = nil,
         enclosureUrl: String? = nil,
         durationSecs: Int? = nil
     ) {
@@ -31,6 +33,7 @@ public struct AddToPlaylistSheet: View {
         self.podcastId = podcastId
         self.podcastTitle = podcastTitle
         self.podcastArtworkUrl = podcastArtworkUrl
+        self.feedUrl = feedUrl
         self.enclosureUrl = enclosureUrl
         self.durationSecs = durationSecs
     }
@@ -185,6 +188,27 @@ public struct AddToPlaylistSheet: View {
     private func togglePlaylistMembership(_ pl: PlaylistItem) {
         if pl.episodeGuids.contains(episodeGuid) {
             PlaylistManager.shared.removeEpisode(guid: episodeGuid, from: pl, modelContext: modelContext)
+        } else if (podcastId ?? 0) <= 0, let feed = feedUrl, !feed.isEmpty {
+            Task { @MainActor in
+                let ensuredId = await QueueManager.shared.ensurePodcastId(
+                    podcastId: 0,
+                    feedUrl: feed,
+                    title: podcastTitle,
+                    artworkUrl: podcastArtworkUrl,
+                    modelContext: modelContext
+                )
+                PlaylistManager.shared.addEpisode(
+                    guid: episodeGuid,
+                    title: episodeTitle,
+                    podcastId: ensuredId > 0 ? ensuredId : nil,
+                    podcastTitle: podcastTitle,
+                    podcastArtworkUrl: podcastArtworkUrl,
+                    enclosureUrl: enclosureUrl,
+                    durationSecs: durationSecs,
+                    to: pl,
+                    modelContext: modelContext
+                )
+            }
         } else {
             PlaylistManager.shared.addEpisode(
                 guid: episodeGuid,

@@ -1,13 +1,33 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, desc
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
+from pydantic import BaseModel
 
 from ...database import get_db
 from ...models import Podcast, PlayHistory
 from ...services.podcastindex import search_podcasts, is_podcastindex_configured
+from ...services.feed_parser import fetch_feed_preview
 
 router = APIRouter(prefix="/search", tags=["API Search"])
+
+class SearchPreviewRequest(BaseModel):
+    feed_url: str
+
+@router.post("/preview")
+def preview_podcast(payload: SearchPreviewRequest, db: Session = Depends(get_db)):
+    """Fetch podcast metadata and recent episodes from upstream RSS feed for preview."""
+    clean_url = payload.feed_url.strip()
+    data = fetch_feed_preview(clean_url)
+
+    existing = db.query(Podcast).filter(Podcast.feed_url == clean_url).first()
+    data["subscribed"] = existing.subscribed if existing else False
+    if existing:
+        data["podcast_id"] = existing.id
+    else:
+        data["podcast_id"] = None
+
+    return data
 
 @router.get("")
 def search_directory(q: str = Query(..., min_length=1), db: Session = Depends(get_db)):

@@ -191,34 +191,26 @@ public actor ArtworkColorExtractor {
         }
 
         // Anchor background gradient tone (grounded dark shade of dominant)
+        // Keep dominant and dark anchor within deep, atmospheric ranges so that
+        // the player modal canvas is always deeply immersive and never washed out or bright.
+        let domAnchorRGB = hsbToRgb(
+            h: domH,
+            s: min(0.70, max(0.20, domS)),
+            b: min(0.28, max(0.10, domV * 0.35))
+        )
         let darkAnchorRGB = hsbToRgb(
             h: domH,
-            s: min(1.0, domS * 1.15),
-            b: max(0.06, domV * 0.32)
+            s: min(0.85, domS * 1.15),
+            b: max(0.04, min(0.09, domV * 0.14))
         )
 
         // MARK: - WCAG 2.1 Contrast Calculations
-        let domLuminance = relativeLuminance(r: avgDomR, g: avgDomG, b: avgDomB)
-        let whiteLuminance = 1.0
-        let whiteContrastRatio = contrastRatio(l1: domLuminance, l2: whiteLuminance)
-
-        let isBackgroundLight = whiteContrastRatio < 4.5
-
-        let textPrimary: Color
-        let textSecondary: Color
-        let textMuted: Color
-
-        if isBackgroundLight {
-            // Bright background: Use deep rich charcoal/black
-            textPrimary = Color(red: 15/255, green: 23/255, blue: 42/255) // #0F172A
-            textSecondary = Color(red: 51/255, green: 65/255, blue: 85/255) // #334155
-            textMuted = Color(red: 100/255, green: 116/255, blue: 139/255) // #64748B
-        } else {
-            // Dark/Medium background: Use crisp white and high-contrast silver
-            textPrimary = Color.white
-            textSecondary = Color(red: 226/255, green: 232/255, blue: 240/255) // #E2E8F0
-            textMuted = Color(red: 148/255, green: 163/255, blue: 184/255) // #94A3B8
-        }
+        // Polarr's player modal is an immersive dark canvas.
+        // Typography is calibrated to crisp white and high-contrast silver (>= 12:1 ratio).
+        let textPrimary = Color.white
+        let textSecondary = Color(red: 226/255, green: 232/255, blue: 240/255) // #E2E8F0
+        let textMuted = Color(red: 160/255, green: 174/255, blue: 192/255) // #A0AEC0
+        let isBackgroundLight = false
 
         // Compute high-contrast control color on top of Accent
         let accentLuminance = relativeLuminance(r: accentRGB.r, g: accentRGB.g, b: accentRGB.b)
@@ -227,7 +219,7 @@ public actor ArtworkColorExtractor {
         let controlOnAccent: Color = accentBlackContrast >= accentWhiteContrast ? Color.black : Color.white
 
         return ArtworkPalette(
-            dominant: Color(red: avgDomR, green: avgDomG, blue: avgDomB),
+            dominant: Color(red: domAnchorRGB.r, green: domAnchorRGB.g, blue: domAnchorRGB.b),
             dominantDark: Color(red: darkAnchorRGB.r, green: darkAnchorRGB.g, blue: darkAnchorRGB.b),
             secondary: Color(red: secondaryRGB.r, green: secondaryRGB.g, blue: secondaryRGB.b),
             accent: Color(red: accentRGB.r, green: accentRGB.g, blue: accentRGB.b),

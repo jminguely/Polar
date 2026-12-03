@@ -6,6 +6,8 @@ public struct APIPodcast: Codable, Identifiable {
     public let title: String
     public let feed_url: String
     public let artwork_url: String?
+    public let itunes_id: String?
+    public let website_url: String?
     public let subscribed: Bool
     public let sync_order: String?
     public let sync_limit: Int?
@@ -30,6 +32,81 @@ public struct APIEpisode: Codable, Identifiable {
     public let played_at: String?
     public let rating: Int?
     public let is_queued: Bool
+    public let progress_secs: Int?
+    public let progress_updated_at: String?
+
+    public var progressSecs: Int { progress_secs ?? 0 }
+
+    public init(
+        guid: String,
+        title: String,
+        description: String? = nil,
+        pub_date: String? = nil,
+        link: String? = nil,
+        enclosure_url: String? = nil,
+        duration_secs: Int? = nil,
+        played: Bool = false,
+        skipped: Bool = false,
+        completion_type: String? = nil,
+        played_at: String? = nil,
+        rating: Int? = nil,
+        is_queued: Bool = false,
+        progress_secs: Int? = nil,
+        progress_updated_at: String? = nil
+    ) {
+        self.guid = guid
+        self.title = title
+        self.description = description
+        self.pub_date = pub_date
+        self.link = link
+        self.enclosure_url = enclosure_url
+        self.duration_secs = duration_secs
+        self.played = played
+        self.skipped = skipped
+        self.completion_type = completion_type
+        self.played_at = played_at
+        self.rating = rating
+        self.is_queued = is_queued
+        self.progress_secs = progress_secs
+        self.progress_updated_at = progress_updated_at
+    }
+}
+
+public struct APIEpisodeProgress: Codable {
+    public let podcast_id: Int
+    public let episode_guid: String
+    public let progress_secs: Int
+    public let duration_secs: Int?
+    public let updated_at: String?
+}
+
+public struct APIPodcastBrowseResponse: Codable {
+    public let podcast_id: Int?
+    public let title: String
+    public let feed_url: String
+    public let artwork_url: String?
+    public let author: String?
+    public let description: String?
+    public let website_url: String?
+    public let itunes_id: String?
+    public let subscribed: Bool
+    public let sync_order: String
+    public let listened_count: Int
+    public let episodes: [APIEpisode]
+}
+
+public struct APIShareLinkItem: Codable, Identifiable {
+    public var id: String { "\(service)_\(url)" }
+    public let service: String
+    public let label: String
+    public let url: String
+    public let is_episode_specific: Bool
+}
+
+public struct APIShareLinksResponse: Codable {
+    public let target_type: String
+    public let title: String
+    public let links: [APIShareLinkItem]
 }
 
 public struct APINewEpisode: Codable, Identifiable {
@@ -96,6 +173,29 @@ public struct APISearchResult: Codable, Identifiable {
     public let author: String?
     public let episode_count: Int?
     public let subscribed: Bool
+}
+
+public struct APISearchPreviewEpisode: Codable, Identifiable {
+    public var id: String { guid }
+    public let guid: String
+    public let title: String
+    public let description: String?
+    public let pub_date: String?
+    public let link: String?
+    public let enclosure_url: String?
+    public let duration_secs: Int?
+}
+
+public struct APISearchPreviewResponse: Codable {
+    public let title: String?
+    public let feed_url: String
+    public let description: String?
+    public let artwork_url: String?
+    public let author: String?
+    public let episode_count: Int
+    public let subscribed: Bool
+    public let podcast_id: Int?
+    public let episodes: [APISearchPreviewEpisode]
 }
 
 public struct APISearchContainer: Codable {
@@ -183,7 +283,9 @@ public struct APISyncPullResponse: Codable {
     public let sync_token: String
     public let journal_entries: [APIJournalEntry]
     public let subscriptions: [APIPodcast]
+    public let referenced_podcasts: [APIPodcast]?
     public let queue_items: [APIQueueItem]
+    public let episode_progress: [APIEpisodeProgress]?
 }
 
 // MARK: - API Client Implementation
@@ -293,6 +395,38 @@ public final class APIClient {
         return try await perform(endpoint: "/podcasts/\(podcastId)/episodes")
     }
 
+    public func fetchPodcast(podcastId: Int) async throws -> APIPodcast {
+        return try await perform(endpoint: "/podcasts/\(podcastId)")
+    }
+
+    public func browsePodcast(feedUrl: String) async throws -> APIPodcastBrowseResponse {
+        let payload = ["feed_url": feedUrl]
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        return try await perform(endpoint: "/podcasts/browse", method: "POST", body: body)
+    }
+
+    public func ensurePodcast(
+        feedUrl: String,
+        title: String? = nil,
+        artworkUrl: String? = nil,
+        websiteUrl: String? = nil,
+        itunesId: String? = nil
+    ) async throws -> APIPodcast {
+        var payload: [String: Any] = ["feed_url": feedUrl]
+        if let t = title { payload["title"] = t }
+        if let a = artworkUrl { payload["artwork_url"] = a }
+        if let w = websiteUrl { payload["website_url"] = w }
+        if let i = itunesId { payload["itunes_id"] = i }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        return try await perform(endpoint: "/podcasts/ensure", method: "POST", body: body)
+    }
+
+    public func updatePodcastSyncOrder(podcastId: Int, syncOrder: String) async throws -> APIPodcast {
+        let payload: [String: Any] = ["sync_order": syncOrder]
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        return try await perform(endpoint: "/podcasts/\(podcastId)", method: "PATCH", body: body)
+    }
+
     public func toggleEpisodeSkipped(podcastId: Int, episodeGuid: String) async throws -> Bool {
         guard let encoded = episodeGuid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
             return false
@@ -390,21 +524,33 @@ public final class APIClient {
         episodeGuid: String,
         episodeTitle: String,
         enclosureUrl: String?,
-        durationSecs: Int?
+        durationSecs: Int?,
+        playNext: Bool = false,
+        insertAfterGuid: String? = nil,
+        progressSecs: Int? = nil
     ) async throws -> APIQueueItem {
         var payload: [String: Any] = [
             "podcast_id": podcastId,
             "episode_guid": episodeGuid,
-            "episode_title": episodeTitle
+            "episode_title": episodeTitle,
+            "play_next": playNext
         ]
         if let enc = enclosureUrl { payload["enclosure_url"] = enc }
         if let dur = durationSecs { payload["duration_secs"] = dur }
+        if let after = insertAfterGuid { payload["insert_after_guid"] = after }
+        if let prog = progressSecs { payload["progress_secs"] = prog }
         let body = try JSONSerialization.data(withJSONObject: payload)
         return try await perform(endpoint: "/queue", method: "POST", body: body)
     }
 
     public func reorderQueue(itemIds: [Int]) async throws {
         let payload = ["item_ids": itemIds]
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        try await performVoid(endpoint: "/queue/reorder", method: "PATCH", body: body)
+    }
+
+    public func reorderQueueByGuids(episodeGuids: [String]) async throws {
+        let payload = ["episode_guids": episodeGuids]
         let body = try JSONSerialization.data(withJSONObject: payload)
         try await performVoid(endpoint: "/queue/reorder", method: "PATCH", body: body)
     }
@@ -419,8 +565,65 @@ public final class APIClient {
         try await performVoid(endpoint: "/queue/\(itemId)", method: "DELETE")
     }
 
+    public func deleteQueueItemByGuid(episodeGuid: String, podcastId: Int? = nil) async throws {
+        guard let encoded = episodeGuid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+            return
+        }
+        var ep = "/queue/by-guid/\(encoded)"
+        if let pid = podcastId {
+            ep += "?podcast_id=\(pid)"
+        }
+        try await performVoid(endpoint: ep, method: "DELETE")
+    }
+
     public func clearQueue() async throws {
         try await performVoid(endpoint: "/queue/clear", method: "POST")
+    }
+
+    // MARK: - Episode Progress API
+    public func updateEpisodeProgress(
+        podcastId: Int,
+        episodeGuid: String,
+        progressSecs: Int,
+        durationSecs: Int? = nil,
+        updatedAt: Date = Date()
+    ) async throws {
+        var payload: [String: Any] = [
+            "podcast_id": podcastId,
+            "episode_guid": episodeGuid,
+            "progress_secs": max(0, progressSecs),
+            "updated_at": ISO8601DateFormatter().string(from: updatedAt)
+        ]
+        if let dur = durationSecs { payload["duration_secs"] = dur }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        try await performVoid(endpoint: "/progress", method: "PUT", body: body)
+    }
+
+    public func clearEpisodeProgress(podcastId: Int, episodeGuid: String) async throws {
+        guard let encoded = episodeGuid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+            return
+        }
+        try await performVoid(endpoint: "/progress/\(podcastId)/\(encoded)", method: "DELETE")
+    }
+
+    // MARK: - Share API
+    public func resolveShareLinks(
+        podcastId: Int? = nil,
+        feedUrl: String? = nil,
+        podcastTitle: String? = nil,
+        episodeGuid: String? = nil,
+        episodeTitle: String? = nil,
+        episodeLink: String? = nil
+    ) async throws -> APIShareLinksResponse {
+        var payload: [String: Any] = [:]
+        if let pid = podcastId, pid > 0 { payload["podcast_id"] = pid }
+        if let f = feedUrl, !f.isEmpty { payload["feed_url"] = f }
+        if let pt = podcastTitle, !pt.isEmpty { payload["podcast_title"] = pt }
+        if let eg = episodeGuid, !eg.isEmpty { payload["episode_guid"] = eg }
+        if let et = episodeTitle, !et.isEmpty { payload["episode_title"] = et }
+        if let el = episodeLink, !el.isEmpty { payload["episode_link"] = el }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        return try await perform(endpoint: "/share/resolve", method: "POST", body: body)
     }
 
     // MARK: - Search API
@@ -432,6 +635,12 @@ public final class APIClient {
         return container.results
     }
 
+    public func previewPodcast(feedUrl: String) async throws -> APISearchPreviewResponse {
+        let payload = ["feed_url": feedUrl]
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        return try await perform(endpoint: "/search/preview", method: "POST", body: body)
+    }
+
     // MARK: - Sync API
     public func syncPull(since: String? = nil) async throws -> APISyncPullResponse {
         var ep = "/sync/pull"
@@ -441,13 +650,20 @@ public final class APIClient {
         return try await perform(endpoint: ep)
     }
 
-    public func syncPush(journalPayloads: [[String: Any]], queuePayloads: [[String: Any]]? = nil) async throws {
+    public func syncPush(
+        journalPayloads: [[String: Any]],
+        queuePayloads: [[String: Any]]? = nil,
+        progressPayloads: [[String: Any]]? = nil
+    ) async throws {
         var payload: [String: Any] = [
             "device_id": deviceId,
             "journal_entries": journalPayloads
         ]
         if let qp = queuePayloads {
             payload["queue_items"] = qp
+        }
+        if let pp = progressPayloads {
+            payload["episode_progress"] = pp
         }
         let body = try JSONSerialization.data(withJSONObject: payload)
         try await performVoid(endpoint: "/sync/push", method: "POST", body: body)

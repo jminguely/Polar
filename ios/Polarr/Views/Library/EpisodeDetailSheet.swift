@@ -5,23 +5,32 @@ public struct EpisodeDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
 
-    public let podcast: PodcastItem
+    public let target: PodcastTarget
     public let episode: APIEpisode
+
+    @Query(sort: \QueueEpisodeItem.position) private var queueItems: [QueueEpisodeItem]
 
     @Bindable var audioManager = AudioManager.shared
     @Bindable var downloadManager = DownloadManager.shared
 
-    @State private var isQueued: Bool = false
-    @State private var isSkipped: Bool = false
-    @State private var isPlayed: Bool = false
+    @State private var isSkipped: Bool
+    @State private var isPlayed: Bool
     @State private var showAddToPlaylistSheet: Bool = false
+    @State private var showShareSheet: Bool = false
 
     public init(podcast: PodcastItem, episode: APIEpisode) {
-        self.podcast = podcast
+        self.init(target: PodcastTarget(podcast: podcast), episode: episode)
+    }
+
+    public init(target: PodcastTarget, episode: APIEpisode) {
+        self.target = target
         self.episode = episode
-        self._isQueued = State(initialValue: episode.is_queued)
         self._isSkipped = State(initialValue: episode.skipped)
         self._isPlayed = State(initialValue: episode.played)
+    }
+
+    private var isQueued: Bool {
+        queueItems.contains(where: { $0.episodeGuid == episode.guid })
     }
 
     private var isCurrentPlaying: Bool {
@@ -29,10 +38,25 @@ public struct EpisodeDetailSheet: View {
     }
 
     private var currentProgress: Double {
-        if isCurrentPlaying {
+        if isCurrentPlaying && audioManager.currentTime > 0 {
             return audioManager.currentTime
         }
-        return audioManager.getSavedProgress(for: episode.guid) ?? 0
+        if let local = audioManager.getSavedProgress(for: episode.guid), local > 0 {
+            return local
+        }
+        return Double(episode.progressSecs)
+    }
+
+    private var shareTarget: ShareTarget {
+        ShareTarget(
+            podcastId: target.podcastId,
+            feedUrl: target.feedUrl,
+            podcastTitle: target.title,
+            artworkUrl: target.artworkUrl,
+            episodeGuid: episode.guid,
+            episodeTitle: episode.title,
+            episodeLink: episode.link
+        )
     }
 
     public var body: some View {
@@ -42,80 +66,90 @@ public struct EpisodeDetailSheet: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        // Header: Artwork + Titles
-                        HStack(alignment: .top, spacing: 16) {
-                            AsyncArtworkView(urlString: podcast.artworkUrl, size: 84, cornerRadius: 16)
-                                .shadow(color: BrandTheme.cyan.opacity(0.2), radius: 10, x: 0, y: 4)
+                        // Header: Artwork + Titles (Tappable to View Parent Podcast — works even when unsubscribed!)
+                        NavigationLink(destination: PodcastDetailView(target: target)) {
+                            HStack(alignment: .top, spacing: 16) {
+                                AsyncArtworkView(urlString: target.artworkUrl, size: 84, cornerRadius: 16)
+                                    .shadow(color: BrandTheme.cyan.opacity(0.2), radius: 10, x: 0, y: 4)
 
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(podcast.title)
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(BrandTheme.cyan)
-                                    .lineLimit(1)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 4) {
+                                        Text(target.title)
+                                            .font(.system(size: 13, weight: .bold))
+                                            .foregroundStyle(BrandTheme.cyan)
+                                            .lineLimit(1)
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundStyle(BrandTheme.cyan.opacity(0.8))
+                                    }
 
-                                Text(episode.title)
-                                    .font(.system(size: 17, weight: .bold))
-                                    .foregroundStyle(BrandTheme.textPrimary)
-                                    .lineLimit(3)
+                                    Text(episode.title)
+                                        .font(.system(size: 17, weight: .bold))
+                                        .foregroundStyle(BrandTheme.textPrimary)
+                                        .lineLimit(3)
+                                        .multilineTextAlignment(.leading)
+                                }
                             }
                         }
+                        .buttonStyle(.plain)
 
-                        // Metadata Badges (Duration, Date, Status, Offline)
-                        HStack(spacing: 8) {
-                            if let dur = episode.durationSecs {
-                                Label(formatTime(seconds: dur), systemImage: "clock")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(BrandTheme.textSecondary)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(BrandTheme.bgSecondary)
-                                    .clipShape(Capsule())
-                            }
+                        // Metadata Badges
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                if let dur = episode.durationSecs {
+                                    Label(formatTime(seconds: dur), systemImage: "clock")
+                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(BrandTheme.textSecondary)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(BrandTheme.bgSecondary)
+                                        .clipShape(Capsule())
+                                }
 
-                            if let pub = episode.pub_date, let date = parseServerDate(pub) {
-                                Label(date.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(BrandTheme.textSecondary)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(BrandTheme.bgSecondary)
-                                    .clipShape(Capsule())
-                            }
+                                if let pub = episode.pub_date, let date = SyncManager.parseServerDate(pub) {
+                                    Label(date.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(BrandTheme.textSecondary)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(BrandTheme.bgSecondary)
+                                        .clipShape(Capsule())
+                                }
 
-                            if episode.played && !isSkipped {
-                                Label("Listened", systemImage: "checkmark.circle.fill")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(BrandTheme.emerald)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(BrandTheme.emerald.opacity(0.12))
-                                    .clipShape(Capsule())
-                            } else if isSkipped {
-                                Label("Skipped", systemImage: "slash.circle.fill")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(BrandTheme.amber)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(BrandTheme.amber.opacity(0.15))
-                                    .clipShape(Capsule())
-                            }
+                                if isPlayed && !isSkipped {
+                                    Label("Listened", systemImage: "checkmark.circle.fill")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(BrandTheme.emerald)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(BrandTheme.emerald.opacity(0.12))
+                                        .clipShape(Capsule())
+                                } else if isSkipped {
+                                    Label("Skipped", systemImage: "slash.circle.fill")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(BrandTheme.amber)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(BrandTheme.amber.opacity(0.15))
+                                        .clipShape(Capsule())
+                                }
 
-                            if downloadManager.isDownloaded(guid: episode.guid) {
-                                Label("Downloaded", systemImage: "arrow.down.circle.fill")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(BrandTheme.cyan)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(BrandTheme.cyan.opacity(0.15))
-                                    .clipShape(Capsule())
+                                if downloadManager.isDownloaded(guid: episode.guid) {
+                                    Label("Downloaded", systemImage: "arrow.down.circle.fill")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(BrandTheme.cyan)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(BrandTheme.cyan.opacity(0.15))
+                                        .clipShape(Capsule())
+                                }
                             }
                         }
 
                         // Playback Action Buttons (Resume vs Play from Start)
                         let savedProgress = currentProgress
-                        if savedProgress > 10 && !(episode.played || isSkipped) {
+                        if savedProgress > 10 && !(isPlayed || isSkipped) {
                             HStack(spacing: 10) {
-                                // Resume Button
                                 Button {
                                     playEpisode(startAt: savedProgress)
                                     dismiss()
@@ -133,7 +167,6 @@ public struct EpisodeDetailSheet: View {
                                     .clipShape(Capsule())
                                 }
 
-                                // Play from Start
                                 Button {
                                     playEpisode(startAt: 0)
                                     dismiss()
@@ -173,9 +206,49 @@ public struct EpisodeDetailSheet: View {
                             }
                         }
 
-                        // Secondary Action Buttons: Listened, Queue, Download, and Skip
+                        // Queue Controls: Play Next & Add/Remove Queue
+                        HStack(spacing: 10) {
+                            Button {
+                                enqueueEpisode(playNext: true)
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "text.insert")
+                                        .font(.system(size: 12, weight: .bold))
+                                    Text("Play Next")
+                                        .font(.system(size: 13, weight: .semibold))
+                                }
+                                .foregroundStyle(BrandTheme.cyan)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(BrandTheme.bgCard)
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule().stroke(BrandTheme.cyan.opacity(0.4), lineWidth: 1)
+                                )
+                            }
+
+                            Button {
+                                toggleQueue()
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: isQueued ? "checkmark" : "plus")
+                                        .font(.system(size: 12, weight: .bold))
+                                    Text(isQueued ? "In Queue" : "Add to Queue")
+                                        .font(.system(size: 13, weight: .semibold))
+                                }
+                                .foregroundStyle(isQueued ? BrandTheme.emerald : BrandTheme.textPrimary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(BrandTheme.bgCard)
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule().stroke(isQueued ? BrandTheme.emerald.opacity(0.5) : BrandTheme.border, lineWidth: 1)
+                                )
+                            }
+                        }
+
+                        // Secondary Actions: Listened, Download, Skip, Playlist
                         HStack(spacing: 8) {
-                            // Mark Listened Toggle
                             Button {
                                 toggleListened()
                             } label: {
@@ -195,27 +268,6 @@ public struct EpisodeDetailSheet: View {
                                 )
                             }
 
-                            // Queue Toggle
-                            Button {
-                                toggleQueue()
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: isQueued ? "checkmark" : "plus")
-                                        .font(.system(size: 11, weight: .bold))
-                                    Text(isQueued ? "Queued" : "Queue")
-                                        .font(.system(size: 12, weight: .semibold))
-                                }
-                                .foregroundStyle(isQueued ? BrandTheme.emerald : BrandTheme.textPrimary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(BrandTheme.bgCard)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule().stroke(BrandTheme.border, lineWidth: 1)
-                                )
-                            }
-
-                            // Download Toggle
                             Button {
                                 toggleDownload()
                             } label: {
@@ -243,7 +295,6 @@ public struct EpisodeDetailSheet: View {
                                 )
                             }
 
-                            // Skip Toggle
                             Button {
                                 toggleSkip()
                             } label: {
@@ -264,25 +315,71 @@ public struct EpisodeDetailSheet: View {
                             }
                         }
 
-                        // Add to Playlist Button
-                        Button {
-                            showAddToPlaylistSheet = true
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "music.note.list")
-                                    .font(.system(size: 13, weight: .bold))
-                                Text("Add to Playlist")
-                                    .font(.system(size: 13, weight: .semibold))
+                        // Playlist & Share Row
+                        HStack(spacing: 10) {
+                            Button {
+                                showAddToPlaylistSheet = true
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "music.note.list")
+                                        .font(.system(size: 13, weight: .bold))
+                                    Text("Add to Playlist")
+                                        .font(.system(size: 13, weight: .semibold))
+                                }
+                                .foregroundStyle(Color.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(BrandTheme.bgCard)
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule().stroke(BrandTheme.border, lineWidth: 1)
+                                )
                             }
-                            .foregroundStyle(Color.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(BrandTheme.bgCard)
-                            .clipShape(Capsule())
-                            .overlay(
-                                Capsule().stroke(BrandTheme.border, lineWidth: 1)
-                            )
+
+                            Button {
+                                showShareSheet = true
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "square.and.arrow.up")
+                                        .font(.system(size: 13, weight: .bold))
+                                    Text("Share")
+                                        .font(.system(size: 13, weight: .semibold))
+                                }
+                                .foregroundStyle(BrandTheme.cyan)
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 10)
+                                .background(BrandTheme.bgCard)
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule().stroke(BrandTheme.border, lineWidth: 1)
+                                )
+                            }
                         }
+
+                        // Go to Podcast
+                        NavigationLink(destination: PodcastDetailView(target: target)) {
+                            HStack(spacing: 10) {
+                                Image(systemName: "radio")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundStyle(BrandTheme.cyan)
+
+                                Text("View All Episodes of \(target.title)")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(BrandTheme.textPrimary)
+                                    .lineLimit(1)
+
+                                Spacer()
+
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(BrandTheme.cyan.opacity(0.8))
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                            .background(BrandTheme.bgSecondary)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                        }
+                        .buttonStyle(.plain)
 
                         Divider().background(BrandTheme.border)
 
@@ -318,33 +415,67 @@ public struct EpisodeDetailSheet: View {
                     }
                     .foregroundStyle(BrandTheme.cyan)
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showShareSheet = true
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(BrandTheme.cyan)
+                    }
+                }
             }
             .sheet(isPresented: $showAddToPlaylistSheet) {
                 AddToPlaylistSheet(
                     episodeGuid: episode.guid,
                     episodeTitle: episode.title,
-                    podcastId: podcast.id,
-                    podcastTitle: podcast.title,
-                    podcastArtworkUrl: podcast.artworkUrl,
+                    podcastId: target.podcastId,
+                    podcastTitle: target.title,
+                    podcastArtworkUrl: target.artworkUrl,
+                    feedUrl: target.feedUrl,
                     enclosureUrl: episode.enclosure_url,
                     durationSecs: episode.duration_secs
                 )
             }
+            .sheet(isPresented: $showShareSheet) {
+                ShareLinksSheet(target: shareTarget)
+            }
         }
     }
 
-    private func playEpisode(startAt: Double = 0) {
-        guard let enc = episode.enclosure_url, !enc.isEmpty else { return }
-        let playable = PlayableEpisode(
-            podcastId: podcast.id,
-            podcastTitle: podcast.title,
-            podcastArtworkUrl: podcast.artworkUrl,
+    private func makePlayable() -> PlayableEpisode {
+        PlayableEpisode(
+            podcastId: target.podcastId ?? 0,
+            podcastTitle: target.title,
+            podcastArtworkUrl: target.artworkUrl,
             episodeGuid: episode.guid,
             episodeTitle: episode.title,
-            enclosureUrl: enc,
-            durationSecs: episode.durationSecs
+            enclosureUrl: episode.enclosure_url ?? "",
+            durationSecs: episode.durationSecs,
+            feedUrl: target.feedUrl,
+            episodeLink: episode.link
         )
-        audioManager.play(episode: playable, startAt: startAt)
+    }
+
+    private func playEpisode(startAt: Double = -1) {
+        guard let enc = episode.enclosure_url, !enc.isEmpty else { return }
+        let playable = makePlayable()
+        audioManager.play(episode: playable, startAt: startAt, source: .standalone)
+
+        if (target.podcastId ?? 0) <= 0, let feed = target.feedUrl, !feed.isEmpty {
+            Task { @MainActor in
+                let newId = await QueueManager.shared.ensurePodcastId(
+                    podcastId: 0,
+                    feedUrl: feed,
+                    title: target.title,
+                    artworkUrl: target.artworkUrl,
+                    modelContext: modelContext
+                )
+                if newId > 0 {
+                    audioManager.updateCurrentEpisodePodcastId(newId)
+                }
+            }
+        }
     }
 
     private func toggleDownload() {
@@ -355,31 +486,16 @@ public struct EpisodeDetailSheet: View {
         }
     }
 
-    private func toggleQueue() {
-        isQueued.toggle()
-        if isQueued {
-            let qItem = QueueEpisodeItem(
-                id: Int.random(in: 100_000...999_999),
-                podcastId: podcast.id,
-                podcastTitle: podcast.title,
-                podcastArtworkUrl: podcast.artworkUrl,
-                episodeGuid: episode.guid,
-                episodeTitle: episode.title,
-                enclosureUrl: episode.enclosure_url,
-                durationSecs: episode.durationSecs
-            )
-            modelContext.insert(qItem)
-            try? modelContext.save()
+    private func enqueueEpisode(playNext: Bool) {
+        guard let enc = episode.enclosure_url, !enc.isEmpty else { return }
+        QueueManager.shared.addToQueue(episode: makePlayable(), playNext: playNext, modelContext: modelContext)
+    }
 
-            Task {
-                try? await APIClient.shared.addToQueue(
-                    podcastId: podcast.id,
-                    episodeGuid: episode.guid,
-                    episodeTitle: episode.title,
-                    enclosureUrl: episode.enclosure_url,
-                    durationSecs: episode.durationSecs
-                )
-            }
+    private func toggleQueue() {
+        if isQueued {
+            QueueManager.shared.remove(episodeGuid: episode.guid, modelContext: modelContext)
+        } else {
+            enqueueEpisode(playNext: false)
         }
     }
 
@@ -387,18 +503,9 @@ public struct EpisodeDetailSheet: View {
         isPlayed.toggle()
         if isPlayed {
             isSkipped = false
-            let playable = PlayableEpisode(
-                podcastId: podcast.id,
-                podcastTitle: podcast.title,
-                podcastArtworkUrl: podcast.artworkUrl,
-                episodeGuid: episode.guid,
-                episodeTitle: episode.title,
-                enclosureUrl: episode.enclosure_url ?? "",
-                durationSecs: episode.durationSecs
-            )
             audioManager.clearSavedProgress(for: episode.guid)
             SyncManager.shared.recordPlaybackFinished(
-                episode: playable,
+                episode: makePlayable(),
                 timeListened: Double(episode.durationSecs ?? 0),
                 completionType: "finished",
                 modelContext: modelContext
@@ -407,21 +514,36 @@ public struct EpisodeDetailSheet: View {
             let epGuid = episode.guid
             let jDesc = FetchDescriptor<JournalEntryItem>(predicate: #Predicate { $0.episodeGuid == epGuid })
             if let entries = try? modelContext.fetch(jDesc) {
+                let ids = entries.map(\.id)
                 for item in entries { modelContext.delete(item) }
                 try? modelContext.save()
+                Task {
+                    for id in ids where id < 100_000 {
+                        try? await APIClient.shared.performVoid(endpoint: "/journal/\(id)", method: "DELETE")
+                    }
+                }
             }
         }
     }
 
     private func toggleSkip() {
         isSkipped.toggle()
-        Task {
-            _ = try? await APIClient.shared.toggleEpisodeSkipped(podcastId: podcast.id, episodeGuid: episode.guid)
-            await SyncManager.shared.sync(modelContext: modelContext)
+        if isSkipped {
+            isPlayed = false
+            audioManager.clearSavedProgress(for: episode.guid)
+            QueueManager.shared.remove(episodeGuid: episode.guid, modelContext: modelContext)
         }
-    }
-
-    private func parseServerDate(_ str: String) -> Date? {
-        SyncManager.parseServerDate(str)
+        Task { @MainActor in
+            let pid = await QueueManager.shared.ensurePodcastId(
+                podcastId: target.podcastId ?? 0,
+                feedUrl: target.feedUrl,
+                title: target.title,
+                artworkUrl: target.artworkUrl,
+                modelContext: modelContext
+            )
+            guard pid > 0 else { return }
+            _ = try? await APIClient.shared.toggleEpisodeSkipped(podcastId: pid, episodeGuid: episode.guid)
+            await SyncManager.shared.sync(modelContext: modelContext, force: true)
+        }
     }
 }

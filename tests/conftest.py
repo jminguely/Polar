@@ -6,7 +6,20 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import app
-from app.models import Podcast, PlayHistory, ListeningJournal, NewEpisode, QueueItem, ChapterBookmark, DeviceSync, AppSetting, Playlist, PlaylistEpisode
+from app.models import (
+    Podcast,
+    PlayHistory,
+    ListeningJournal,
+    NewEpisode,
+    QueueItem,
+    EpisodeProgress,
+    ChapterBookmark,
+    DeviceSync,
+    AppSetting,
+    Playlist,
+    PlaylistEpisode,
+)
+import app.main as app_main
 
 # Use in-memory SQLite for testing
 TEST_DATABASE_URL = "sqlite:///:memory:"
@@ -32,13 +45,17 @@ def db_session():
         db.close()
 
 @pytest.fixture
-def client(db_session):
+def client(db_session, monkeypatch):
     def override_get_db():
         try:
             yield db_session
         finally:
             pass
 
+    async def _noop_loop():
+        return None
+
+    monkeypatch.setattr(app_main, "check_new_episodes_loop", _noop_loop)
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as test_client:
         yield test_client

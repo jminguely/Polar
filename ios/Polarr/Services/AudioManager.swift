@@ -4,6 +4,38 @@ import MediaPlayer
 import SwiftUI
 import Observation
 
+public enum PlaybackSource: Codable, Equatable {
+    case queue
+    case playlist(id: String)
+    case podcastFlow(podcastId: Int)
+    case standalone
+}
+
+public struct SavedEpisodeProgress: Codable, Equatable {
+    public var podcastId: Int
+    public let episodeGuid: String
+    public var progressSecs: Double
+    public var durationSecs: Double?
+    public var updatedAt: Date
+    public var isSynced: Bool
+
+    public init(
+        podcastId: Int,
+        episodeGuid: String,
+        progressSecs: Double,
+        durationSecs: Double? = nil,
+        updatedAt: Date = Date(),
+        isSynced: Bool = false
+    ) {
+        self.podcastId = podcastId
+        self.episodeGuid = episodeGuid
+        self.progressSecs = progressSecs
+        self.durationSecs = durationSecs
+        self.updatedAt = updatedAt
+        self.isSynced = isSynced
+    }
+}
+
 public struct PlayableEpisode: Codable, Equatable, Identifiable {
     public var id: String { episodeGuid }
     public let podcastId: Int
@@ -13,6 +45,8 @@ public struct PlayableEpisode: Codable, Equatable, Identifiable {
     public let episodeTitle: String
     public let enclosureUrl: String
     public let durationSecs: Int?
+    public let feedUrl: String?
+    public let episodeLink: String?
 
     public init(
         podcastId: Int,
@@ -21,7 +55,9 @@ public struct PlayableEpisode: Codable, Equatable, Identifiable {
         episodeGuid: String,
         episodeTitle: String,
         enclosureUrl: String,
-        durationSecs: Int? = nil
+        durationSecs: Int? = nil,
+        feedUrl: String? = nil,
+        episodeLink: String? = nil
     ) {
         self.podcastId = podcastId
         self.podcastTitle = podcastTitle
@@ -30,6 +66,22 @@ public struct PlayableEpisode: Codable, Equatable, Identifiable {
         self.episodeTitle = episodeTitle
         self.enclosureUrl = enclosureUrl
         self.durationSecs = durationSecs
+        self.feedUrl = feedUrl
+        self.episodeLink = episodeLink
+    }
+
+    public func withPodcastId(_ newPodcastId: Int) -> PlayableEpisode {
+        PlayableEpisode(
+            podcastId: newPodcastId,
+            podcastTitle: podcastTitle,
+            podcastArtworkUrl: podcastArtworkUrl,
+            episodeGuid: episodeGuid,
+            episodeTitle: episodeTitle,
+            enclosureUrl: enclosureUrl,
+            durationSecs: durationSecs,
+            feedUrl: feedUrl,
+            episodeLink: episodeLink
+        )
     }
 }
 
@@ -38,6 +90,7 @@ public final class AudioManager {
     public static let shared = AudioManager()
 
     public var currentEpisode: PlayableEpisode?
+    public var playbackSource: PlaybackSource = .standalone
     public var currentPalette: ArtworkPalette = .default
     public var currentChapters: [PodcastChapter] = []
     public var currentChapter: PodcastChapter? {
@@ -49,22 +102,37 @@ public final class AudioManager {
     public var duration: Double = 0
     public var playbackRate: Float = 1.0
 
-    public var onEpisodeFinished: ((PlayableEpisode, Double) -> Void)?
+    /// Observable unified per-episode progress store keyed by episodeGuid
+    public private(set) var episodeProgressMap: [String: SavedEpisodeProgress] = [:]
+
+    /// Remaining seconds threshold for auto-completing on pause/switch (0 = Off / 100% only; default 30s, clamped to 5% for short episodes)
+    public var completionThresholdSeconds: Double = 30.0 {
+        didSet {
+            UserDefaults.standard.set(completionThresholdSeconds, forKey: kCompletionThresholdKey)
+        }
+    }
+
+    /// (episode, timeListened, shouldAutoAdvance)
+    public var onEpisodeFinished: ((PlayableEpisode, Double, Bool) -> Void)?
     public var onProgressUpdate: ((PlayableEpisode, Double) -> Void)?
 
     private var player: AVPlayer?
     private var timeObserverToken: Any?
     private var endObserverToken: Any?
+    private var failedObserverToken: Any?
+    private var timeControlStatusObserver: NSKeyValueObservation?
     private var progressCounter: Int = 0
-    private var hasAutoCompletedCurrentEpisode: Bool = false
+    private var completedInSessionGuids: Set<String> = []
 
     // MARK: - Persistence Keys
     private let kLastEpisodeKey = "polarr_last_played_episode"
     private let kLastTimeKey = "polarr_last_played_time"
+    private let kLastSourceKey = "polarr_last_playback_source"
     private let kEpisodeProgressKey = "polarr_episode_progress"
+    private let kEpisodeProgressV2Key = "polarr_episode_progress_v2"
     private let kPlaybackRateKey = "polarr_playback_rate"
+    private let kCompletionThresholdKey = "polarr_completion_threshold_secs"
 
-    private var episodeProgressDict: [String: Double] = [:]
     private var artworkImageCache: [String: UIImage] = [:]
 
     private init() {
@@ -75,10 +143,38 @@ public final class AudioManager {
             playbackRate = 1.0
         }
 
+        if UserDefaults.standard.object(forKey: kCompletionThresholdKey) != nil {
+            completionThresholdSeconds = UserDefaults.standard.double(forKey: kCompletionThresholdKey)
+        } else {
+            completionThresholdSeconds = 30.0
+        }
+
         setupAudioSession()
         setupRemoteCommands()
-        loadSavedProgressDict()
+        loadSavedProgressStore()
         restorePlaybackState()
+    }
+
+    // MARK: - Completion Threshold Logic
+    public func isWithinCompletionThreshold(currentTime: Double, duration: Double) -> Bool {
+        guard completionThresholdSeconds > 0, duration > 0, currentTime > 10 else {
+            return false
+        }
+        let effectiveThreshold = min(completionThresholdSeconds, duration * 0.05)
+        let remaining = duration - currentTime
+        return remaining <= effectiveThreshold
+    }
+
+    private func evaluateCompletionOnStop(for episode: PlayableEpisode, time: Double, duration: Double) -> Bool {
+        guard !completedInSessionGuids.contains(episode.episodeGuid) else { return false }
+        let effectiveDuration = duration > 0 ? duration : Double(episode.durationSecs ?? 0)
+        guard isWithinCompletionThreshold(currentTime: time, duration: effectiveDuration) else {
+            return false
+        }
+        completedInSessionGuids.insert(episode.episodeGuid)
+        clearSavedProgress(for: episode.episodeGuid)
+        onEpisodeFinished?(episode, time, false)
+        return true
     }
 
     // MARK: - Audio Session Setup
@@ -90,31 +186,203 @@ public final class AudioManager {
         } catch {
             print("Failed to configure AVAudioSession: \(error)")
         }
+
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let self = self,
+                  let userInfo = notification.userInfo,
+                  let reasonValue = userInfo[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  let reason = AVAudioSession.RouteChangeReason(rawValue: reasonValue) else { return }
+
+            if reason == .oldDeviceUnavailable {
+                self.pause()
+            }
+        }
+
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let self = self,
+                  let userInfo = notification.userInfo,
+                  let typeValue = userInfo[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
+
+            switch type {
+            case .began:
+                self.pause()
+            case .ended:
+                if let optionsValue = userInfo[AVAudioSessionInterruptionOptionKey] as? UInt {
+                    let options = AVAudioSession.InterruptionOptions(rawValue: optionsValue)
+                    if options.contains(.shouldResume) {
+                        self.resume()
+                    }
+                }
+            @unknown default:
+                break
+            }
+        }
     }
 
-    // MARK: - Playback Progress Persistence
-    private func loadSavedProgressDict() {
-        if let dict = UserDefaults.standard.dictionary(forKey: kEpisodeProgressKey) as? [String: Double] {
-            episodeProgressDict = dict
+    // MARK: - Unified Playback Progress Persistence
+    private func loadSavedProgressStore() {
+        if let data = UserDefaults.standard.data(forKey: kEpisodeProgressV2Key),
+           let decoded = try? JSONDecoder().decode([String: SavedEpisodeProgress].self, from: data) {
+            episodeProgressMap = decoded
+            return
+        }
+
+        // Migrate legacy [String: Double] dictionary if present
+        if let legacy = UserDefaults.standard.dictionary(forKey: kEpisodeProgressKey) as? [String: Double] {
+            var migrated: [String: SavedEpisodeProgress] = [:]
+            for (guid, secs) in legacy where secs > 0 {
+                migrated[guid] = SavedEpisodeProgress(
+                    podcastId: 0,
+                    episodeGuid: guid,
+                    progressSecs: secs,
+                    durationSecs: nil,
+                    updatedAt: Date(),
+                    isSynced: false
+                )
+            }
+            episodeProgressMap = migrated
+            persistProgressStore()
+        }
+    }
+
+    private func persistProgressStore() {
+        if let data = try? JSONEncoder().encode(episodeProgressMap) {
+            UserDefaults.standard.set(data, forKey: kEpisodeProgressV2Key)
         }
     }
 
     public func getSavedProgress(for guid: String) -> Double? {
-        return episodeProgressDict[guid]
+        if currentEpisode?.episodeGuid == guid, currentTime > 0 {
+            return currentTime
+        }
+        return episodeProgressMap[guid]?.progressSecs
     }
 
-    public func saveSavedProgress(for guid: String, time: Double) {
-        episodeProgressDict[guid] = time
-        UserDefaults.standard.set(episodeProgressDict, forKey: kEpisodeProgressKey)
+    public func getSavedProgressEntry(for guid: String) -> SavedEpisodeProgress? {
+        return episodeProgressMap[guid]
+    }
+
+    public func inProgressEntries(for podcastId: Int) -> [SavedEpisodeProgress] {
+        return episodeProgressMap.values
+            .filter { $0.podcastId == podcastId && $0.progressSecs > 10 }
+            .sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    public func unsyncedProgressEntries() -> [SavedEpisodeProgress] {
+        return episodeProgressMap.values.filter { !$0.isSynced && $0.podcastId > 0 && $0.progressSecs > 0 }
+    }
+
+    public func markProgressSynced(for guids: [String]) {
+        var changed = false
+        for g in guids {
+            if var entry = episodeProgressMap[g], !entry.isSynced {
+                entry.isSynced = true
+                episodeProgressMap[g] = entry
+                changed = true
+            }
+        }
+        if changed {
+            persistProgressStore()
+        }
+    }
+
+    public func saveSavedProgress(
+        for guid: String,
+        time: Double,
+        podcastId: Int = 0,
+        durationSecs: Double? = nil,
+        updatedAt: Date = Date(),
+        isSynced: Bool = false
+    ) {
+        let resolvedPodcastId = podcastId > 0 ? podcastId : (episodeProgressMap[guid]?.podcastId ?? 0)
+        let resolvedDuration = durationSecs ?? episodeProgressMap[guid]?.durationSecs
+        episodeProgressMap[guid] = SavedEpisodeProgress(
+            podcastId: resolvedPodcastId,
+            episodeGuid: guid,
+            progressSecs: max(0, time),
+            durationSecs: resolvedDuration,
+            updatedAt: updatedAt,
+            isSynced: isSynced
+        )
+        persistProgressStore()
+    }
+
+    /// Merge remote server progress using last-write-wins by updatedAt.
+    public func mergeServerProgress(_ remoteItems: [APIEpisodeProgress], finishedGuids: Set<String>) {
+        var changed = false
+        for guid in finishedGuids {
+            if episodeProgressMap.removeValue(forKey: guid) != nil {
+                changed = true
+            }
+        }
+
+        for remote in remoteItems {
+            let guid = remote.episode_guid.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !guid.isEmpty, remote.progress_secs > 0, !finishedGuids.contains(guid) else { continue }
+            let remoteDate = SyncManager.parseServerDate(remote.updated_at) ?? Date.distantPast
+            let remoteDur = remote.duration_secs.map(Double.init)
+
+            if let local = episodeProgressMap[guid] {
+                if remoteDate > local.updatedAt || (local.podcastId == 0 && remote.podcast_id > 0) {
+                    let chosenSecs = remoteDate > local.updatedAt ? Double(remote.progress_secs) : local.progressSecs
+                    let chosenDate = max(remoteDate, local.updatedAt)
+                    episodeProgressMap[guid] = SavedEpisodeProgress(
+                        podcastId: remote.podcast_id,
+                        episodeGuid: guid,
+                        progressSecs: chosenSecs,
+                        durationSecs: remoteDur ?? local.durationSecs,
+                        updatedAt: chosenDate,
+                        isSynced: remoteDate >= local.updatedAt
+                    )
+                    changed = true
+                }
+            } else {
+                episodeProgressMap[guid] = SavedEpisodeProgress(
+                    podcastId: remote.podcast_id,
+                    episodeGuid: guid,
+                    progressSecs: Double(remote.progress_secs),
+                    durationSecs: remoteDur,
+                    updatedAt: remoteDate,
+                    isSynced: true
+                )
+                changed = true
+            }
+        }
+
+        if changed {
+            persistProgressStore()
+        }
     }
 
     public func clearSavedProgress(for guid: String) {
-        episodeProgressDict.removeValue(forKey: guid)
-        UserDefaults.standard.set(episodeProgressDict, forKey: kEpisodeProgressKey)
+        episodeProgressMap.removeValue(forKey: guid)
+        persistProgressStore()
         if currentEpisode?.episodeGuid == guid {
             UserDefaults.standard.removeObject(forKey: kLastEpisodeKey)
             UserDefaults.standard.removeObject(forKey: kLastTimeKey)
         }
+    }
+
+    public func updateCurrentEpisodePodcastId(_ newPodcastId: Int) {
+        guard newPodcastId > 0, let ep = currentEpisode, ep.podcastId != newPodcastId else { return }
+        let updated = ep.withPodcastId(newPodcastId)
+        currentEpisode = updated
+        if var entry = episodeProgressMap[ep.episodeGuid] {
+            entry.podcastId = newPodcastId
+            entry.isSynced = false
+            episodeProgressMap[ep.episodeGuid] = entry
+            persistProgressStore()
+        }
+        savePlaybackState()
     }
 
     public func savePlaybackState() {
@@ -122,9 +390,20 @@ public final class AudioManager {
         if let data = try? JSONEncoder().encode(ep) {
             UserDefaults.standard.set(data, forKey: kLastEpisodeKey)
         }
+        if let srcData = try? JSONEncoder().encode(playbackSource) {
+            UserDefaults.standard.set(srcData, forKey: kLastSourceKey)
+        }
         UserDefaults.standard.set(currentTime, forKey: kLastTimeKey)
-        if currentTime > 5 {
-            saveSavedProgress(for: ep.episodeGuid, time: currentTime)
+        if currentTime > 5 && !completedInSessionGuids.contains(ep.episodeGuid) {
+            let dur = duration > 0 ? duration : ep.durationSecs.map(Double.init)
+            saveSavedProgress(
+                for: ep.episodeGuid,
+                time: currentTime,
+                podcastId: ep.podcastId,
+                durationSecs: dur,
+                updatedAt: Date(),
+                isSynced: false
+            )
         }
     }
 
@@ -134,14 +413,21 @@ public final class AudioManager {
             return
         }
 
-        let savedTime = UserDefaults.standard.double(forKey: kLastTimeKey)
+        if let srcData = UserDefaults.standard.data(forKey: kLastSourceKey),
+           let restoredSource = try? JSONDecoder().decode(PlaybackSource.self, from: srcData) {
+            playbackSource = restoredSource
+        }
+
+        let savedTime = max(
+            UserDefaults.standard.double(forKey: kLastTimeKey),
+            episodeProgressMap[ep.episodeGuid]?.progressSecs ?? 0
+        )
         currentEpisode = ep
         currentTime = savedTime
         duration = Double(ep.durationSecs ?? 0)
         isPlaying = false
         isLoading = false
 
-        // Determine audio URL (local download prioritized for offline playback)
         let targetURL: URL?
         if let localURL = DownloadManager.shared.localFileURL(for: ep.episodeGuid) {
             targetURL = localURL
@@ -165,25 +451,58 @@ public final class AudioManager {
     }
 
     // MARK: - Playback Control
-    public func play(episode: PlayableEpisode, startAt: Double = -1) {
+    public func play(
+        episode: PlayableEpisode,
+        startAt: Double = -1,
+        source: PlaybackSource = .standalone
+    ) {
+        // Keep PlaylistManager active state aligned with explicit playback source
+        if case .playlist = source {
+            // Caller already set PlaylistManager active playlist
+        } else if PlaylistManager.shared.activePlaylistId != nil {
+            PlaylistManager.shared.setActivePlaylist(nil)
+        }
+
+        // If switching away from another episode, check completion threshold or persist progress first
+        if let prevEp = currentEpisode, prevEp.episodeGuid != episode.episodeGuid {
+            let prevTime = currentTime
+            let prevDur = duration > 0 ? duration : Double(prevEp.durationSecs ?? 0)
+            let didAutoComplete = evaluateCompletionOnStop(for: prevEp, time: prevTime, duration: prevDur)
+            if !didAutoComplete && prevTime > 5 {
+                savePlaybackState()
+                onProgressUpdate?(prevEp, prevTime)
+            }
+        }
+
+        // If same episode is already loaded
         if currentEpisode?.episodeGuid == episode.episodeGuid, let _ = player {
+            playbackSource = source
+            completedInSessionGuids.remove(episode.episodeGuid)
+            if startAt >= 0 {
+                seek(to: startAt)
+            }
             if !isPlaying {
                 resume()
             }
+            savePlaybackState()
             return
         }
 
         cleanupPlayer()
+        completedInSessionGuids.remove(episode.episodeGuid)
         currentEpisode = episode
-        hasAutoCompletedCurrentEpisode = false
+        playbackSource = source
         isLoading = true
 
-        // Determine resume timestamp
+        // Resolve resume timestamp from explicit startAt or unified progress store
         let resolvedStartAt: Double
+        let effectiveDur = Double(episode.durationSecs ?? 0)
         if startAt >= 0 {
             resolvedStartAt = startAt
-        } else if let saved = getSavedProgress(for: episode.episodeGuid), saved > 10 {
-            if let dur = episode.durationSecs, saved >= Double(dur - 15) {
+        } else if let saved = episodeProgressMap[episode.episodeGuid]?.progressSecs, saved > 10 {
+            if effectiveDur > 0 && isWithinCompletionThreshold(currentTime: saved, duration: effectiveDur) {
+                resolvedStartAt = 0
+            } else if effectiveDur > 0 && saved >= (effectiveDur - 10) {
                 resolvedStartAt = 0
             } else {
                 resolvedStartAt = saved
@@ -193,9 +512,8 @@ public final class AudioManager {
         }
 
         currentTime = resolvedStartAt
-        duration = Double(episode.durationSecs ?? 0)
+        duration = effectiveDur
 
-        // Prioritize offline downloaded audio file if available
         let audioURL: URL?
         if let local = DownloadManager.shared.localFileURL(for: episode.episodeGuid) {
             audioURL = local
@@ -243,6 +561,9 @@ public final class AudioManager {
 
     public func resume() {
         guard let player = player else { return }
+        if let ep = currentEpisode {
+            completedInSessionGuids.remove(ep.episodeGuid)
+        }
         player.rate = playbackRate
         isPlaying = true
         updateNowPlayingPlaybackState()
@@ -252,7 +573,20 @@ public final class AudioManager {
         guard let player = player else { return }
         player.pause()
         isPlaying = false
-        savePlaybackState()
+
+        if let ep = currentEpisode {
+            let effectiveDur = duration > 0 ? duration : Double(ep.durationSecs ?? 0)
+            let didAutoComplete = evaluateCompletionOnStop(for: ep, time: currentTime, duration: effectiveDur)
+            if !didAutoComplete {
+                savePlaybackState()
+                if currentTime > 5 {
+                    onProgressUpdate?(ep, currentTime)
+                }
+            }
+        } else {
+            savePlaybackState()
+        }
+
         updateNowPlayingPlaybackState()
     }
 
@@ -269,8 +603,12 @@ public final class AudioManager {
         let clamped = max(0, min(seconds, duration > 0 ? duration : Double.infinity))
         currentTime = clamped
         player.seek(to: CMTime(seconds: clamped, preferredTimescale: 1)) { [weak self] _ in
-            self?.savePlaybackState()
-            self?.updateNowPlayingInfo()
+            guard let self = self else { return }
+            self.savePlaybackState()
+            self.updateNowPlayingInfo()
+            if let ep = self.currentEpisode, clamped > 5 {
+                self.onProgressUpdate?(ep, clamped)
+            }
         }
     }
 
@@ -350,6 +688,22 @@ public final class AudioManager {
         extractChapters(from: item)
         applyAudioEffects()
 
+        timeControlStatusObserver = player?.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] p, _ in
+            Task { @MainActor [weak self] in
+                guard let self = self else { return }
+                let isNowPlaying = (p.timeControlStatus == .playing)
+                if self.isPlaying != isNowPlaying {
+                    self.isPlaying = isNowPlaying
+                    self.updateNowPlayingPlaybackState()
+                }
+                if p.timeControlStatus == .waitingToPlayAtSpecifiedRate {
+                    self.isLoading = true
+                } else {
+                    self.isLoading = false
+                }
+            }
+        }
+
         // Time observer (every 0.5s)
         let interval = CMTime(seconds: 0.5, preferredTimescale: CMTimeScale(NSEC_PER_SEC))
         timeObserverToken = player?.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
@@ -370,31 +724,44 @@ public final class AudioManager {
             if self.progressCounter % 20 == 0, let ep = self.currentEpisode {
                 self.onProgressUpdate?(ep, self.currentTime)
             }
-
-            // Auto-complete episode when reaching >= 92% of duration or within 20s of the end
-            if self.duration > 60 && self.currentTime >= max(self.duration - 20, self.duration * 0.92) {
-                if !self.hasAutoCompletedCurrentEpisode, let ep = self.currentEpisode {
-                    self.hasAutoCompletedCurrentEpisode = true
-                    self.clearSavedProgress(for: ep.episodeGuid)
-                    self.onEpisodeFinished?(ep, self.currentTime)
-                }
-            }
         }
 
-        // End of playback observer
+        // End of playback observer (natural finish -> shouldAutoAdvance = true)
         endObserverToken = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime,
             object: item,
             queue: .main
         ) { [weak self] _ in
             guard let self = self, let ep = self.currentEpisode else { return }
+            guard !self.completedInSessionGuids.contains(ep.episodeGuid) else { return }
+            self.completedInSessionGuids.insert(ep.episodeGuid)
             self.isPlaying = false
             self.clearSavedProgress(for: ep.episodeGuid)
-            self.onEpisodeFinished?(ep, self.currentTime)
+            self.onEpisodeFinished?(ep, self.currentTime, true)
+        }
+
+        // Playback failure fallback (stream closed right at the end)
+        failedObserverToken = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemFailedToPlayToEndTime,
+            object: item,
+            queue: .main
+        ) { [weak self] notif in
+            guard let self = self, let ep = self.currentEpisode else { return }
+            print("[AudioManager] Failed to play to end time: \(String(describing: notif.userInfo))")
+            if self.duration > 0 && self.currentTime >= (self.duration - 2.0) {
+                guard !self.completedInSessionGuids.contains(ep.episodeGuid) else { return }
+                self.completedInSessionGuids.insert(ep.episodeGuid)
+                self.isPlaying = false
+                self.clearSavedProgress(for: ep.episodeGuid)
+                self.onEpisodeFinished?(ep, self.currentTime, true)
+            }
         }
     }
 
     private func cleanupPlayer() {
+        timeControlStatusObserver?.invalidate()
+        timeControlStatusObserver = nil
+
         if let token = timeObserverToken {
             player?.removeTimeObserver(token)
             timeObserverToken = nil
@@ -402,6 +769,10 @@ public final class AudioManager {
         if let token = endObserverToken {
             NotificationCenter.default.removeObserver(token)
             endObserverToken = nil
+        }
+        if let token = failedObserverToken {
+            NotificationCenter.default.removeObserver(token)
+            failedObserverToken = nil
         }
         player?.pause()
         player = nil
@@ -427,7 +798,6 @@ public final class AudioManager {
             return .success
         }
 
-        // Interval Skips (iOS Lock Screen standard)
         center.skipForwardCommand.isEnabled = true
         center.skipForwardCommand.preferredIntervals = [30]
         center.skipForwardCommand.addTarget { [weak self] _ in
@@ -441,8 +811,6 @@ public final class AudioManager {
             return .success
         }
 
-        // Bluetooth Headphone Track Gestures (Sony, AirPods, Bose AVRCP)
-        // Headphone forward/backward swipe gestures trigger nextTrack / previousTrack
         center.nextTrackCommand.isEnabled = true
         center.nextTrackCommand.addTarget { [weak self] _ in
             self?.skipForward(seconds: 30)
@@ -454,7 +822,6 @@ public final class AudioManager {
             return .success
         }
 
-        // Press-and-hold gestures
         center.seekForwardCommand.isEnabled = true
         center.seekForwardCommand.addTarget { [weak self] event in
             guard let seekEvent = event as? MPSeekCommandEvent else { return .commandFailed }

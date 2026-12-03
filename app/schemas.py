@@ -26,10 +26,22 @@ class PodcastUpdate(BaseModel):
 class PodcastResponse(PodcastBase):
     id: int
     subscribed: bool
+    itunes_id: Optional[str] = None
+    website_url: Optional[str] = None
     created_at: Optional[datetime] = None
     listened_count: int = 0
 
     model_config = ConfigDict(from_attributes=True)
+
+class PodcastEnsureRequest(BaseModel):
+    feed_url: str
+    title: Optional[str] = None
+    artwork_url: Optional[str] = None
+    website_url: Optional[str] = None
+    itunes_id: Optional[str] = None
+
+class PodcastBrowseRequest(BaseModel):
+    feed_url: str
 
 # --- Episode Schemas ---
 class EpisodeResponse(BaseModel):
@@ -46,6 +58,22 @@ class EpisodeResponse(BaseModel):
     played_at: Optional[datetime] = None
     rating: Optional[int] = None
     is_queued: bool = False
+    progress_secs: int = 0
+    progress_updated_at: Optional[datetime] = None
+
+class PodcastBrowseResponse(BaseModel):
+    podcast_id: Optional[int] = None
+    title: str
+    feed_url: str
+    artwork_url: Optional[str] = None
+    author: Optional[str] = None
+    description: Optional[str] = None
+    website_url: Optional[str] = None
+    itunes_id: Optional[str] = None
+    subscribed: bool = False
+    sync_order: str = "newest_first"
+    listened_count: int = 0
+    episodes: List[EpisodeResponse] = []
 
 class NewEpisodeResponse(BaseModel):
     id: int
@@ -124,6 +152,8 @@ class QueueItemBase(BaseModel):
 class QueueItemCreate(QueueItemBase):
     position: Optional[int] = None
     progress_secs: Optional[int] = 0
+    play_next: bool = False
+    insert_after_guid: Optional[str] = None
 
 class QueueItemResponse(QueueItemBase):
     id: int
@@ -139,7 +169,45 @@ class QueueProgressUpdate(BaseModel):
     progress_secs: int
 
 class QueueReorderRequest(BaseModel):
-    item_ids: List[int]
+    item_ids: Optional[List[int]] = None
+    episode_guids: Optional[List[str]] = None
+
+# --- Episode Progress Schemas ---
+class EpisodeProgressUpdate(BaseModel):
+    podcast_id: int
+    episode_guid: str
+    progress_secs: int
+    duration_secs: Optional[int] = None
+    updated_at: Optional[datetime] = None
+
+class EpisodeProgressResponse(BaseModel):
+    podcast_id: int
+    episode_guid: str
+    progress_secs: int
+    duration_secs: Optional[int] = None
+    updated_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+# --- Share Link Schemas ---
+class ShareLinksRequest(BaseModel):
+    podcast_id: Optional[int] = None
+    feed_url: Optional[str] = None
+    podcast_title: Optional[str] = None
+    episode_guid: Optional[str] = None
+    episode_title: Optional[str] = None
+    episode_link: Optional[str] = None
+
+class ShareLinkItem(BaseModel):
+    service: str
+    label: str
+    url: str
+    is_episode_specific: bool = False
+
+class ShareLinksResponse(BaseModel):
+    target_type: str
+    title: str
+    links: List[ShareLinkItem] = []
 
 # --- Sync Schemas ---
 class DeviceRegisterRequest(BaseModel):
@@ -150,12 +218,15 @@ class SyncPushRequest(BaseModel):
     device_id: str
     journal_entries: List[JournalEntryCreate] = []
     queue_items: Optional[List[QueueItemCreate]] = None
+    episode_progress: Optional[List[EpisodeProgressUpdate]] = None
 
 class SyncPullResponse(BaseModel):
     sync_token: str
     journal_entries: List[JournalEntryResponse] = []
     subscriptions: List[PodcastResponse] = []
+    referenced_podcasts: List[PodcastResponse] = []
     queue_items: List[QueueItemResponse] = []
+    episode_progress: List[EpisodeProgressResponse] = []
 
 # --- Stats Schemas ---
 class StatsOverviewResponse(BaseModel):

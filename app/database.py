@@ -34,9 +34,22 @@ def init_db():
             if engine.dialect.name == "sqlite":
                 # Check podcasts columns
                 pod_cols = [row[1] for row in conn.execute(text("PRAGMA table_info(podcasts)")).fetchall()]
-                if pod_cols and "artwork_url" not in pod_cols:
-                    conn.execute(text("ALTER TABLE podcasts ADD COLUMN artwork_url VARCHAR"))
-                    conn.commit()
+                if pod_cols:
+                    for col_name, col_type in [
+                        ("artwork_url", "VARCHAR"),
+                        ("itunes_id", "VARCHAR"),
+                        ("website_url", "VARCHAR"),
+                    ]:
+                        if col_name not in pod_cols:
+                            conn.execute(text(f"ALTER TABLE podcasts ADD COLUMN {col_name} {col_type}"))
+                            conn.commit()
+
+                # Ensure unique index on episode_progress(podcast_id, episode_guid)
+                conn.execute(text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_episode_progress_pod_guid "
+                    "ON episode_progress (podcast_id, episode_guid)"
+                ))
+                conn.commit()
 
                 # Check play_history columns
                 hist_cols = [row[1] for row in conn.execute(text("PRAGMA table_info(play_history)")).fetchall()]

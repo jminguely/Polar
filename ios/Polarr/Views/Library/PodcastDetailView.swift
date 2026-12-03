@@ -2,8 +2,14 @@ import SwiftUI
 import SwiftData
 
 public struct PodcastDetailView: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
-    public let podcast: PodcastItem
+
+    public let target: PodcastTarget
+
+    @Query private var allPodcasts: [PodcastItem]
+    @Query private var journalEntries: [JournalEntryItem]
+    @Query(sort: \QueueEpisodeItem.position) private var queueItems: [QueueEpisodeItem]
 
     @Bindable var audioManager = AudioManager.shared
     @Bindable var downloadManager = DownloadManager.shared
@@ -11,13 +17,29 @@ public struct PodcastDetailView: View {
     @State private var episodes: [APIEpisode] = []
     @State private var isLoading: Bool = true
     @State private var isOffline: Bool = false
-    @State private var filterMode: FilterMode = .all
-    @State private var isAscendingOrder: Bool = false
+    @State private var filterMode: FilterMode
+    @State private var syncOrder: String
+
+    @State private var resolvedPodcastId: Int?
+    @State private var resolvedFeedUrl: String
+    @State private var resolvedTitle: String
+    @State private var resolvedArtworkUrl: String?
+    @State private var resolvedAuthor: String?
+    @State private var resolvedDescription: String?
+    @State private var isSubscribed: Bool
+    @State private var listenedCount: Int
+
+    @State private var isDescriptionExpanded: Bool = false
     @State private var selectedEpisode: APIEpisode?
     @State private var selectedEpisodeForPlaylist: APIEpisode? = nil
+    @State private var shareTarget: ShareTarget? = nil
     @State private var errorMessage: String?
+    @State private var showUnsubscribeConfirm: Bool = false
+    @State private var isSubscribing: Bool = false
+    @State private var isUnsubscribing: Bool = false
 
     public enum FilterMode: String, CaseIterable {
+        case flow = "Flow"
         case all = "All"
         case unplayed = "Unplayed"
         case played = "Listened"
@@ -26,18 +48,93 @@ public struct PodcastDetailView: View {
     }
 
     public init(podcast: PodcastItem) {
-        self.podcast = podcast
+        self.init(target: PodcastTarget(podcast: podcast))
+    }
+
+    public init(target: PodcastTarget) {
+        self.target = target
+        self._resolvedPodcastId = State(initialValue: target.podcastId)
+        self._resolvedFeedUrl = State(initialValue: target.feedUrl ?? "")
+        self._resolvedTitle = State(initialValue: target.title)
+        self._resolvedArtworkUrl = State(initialValue: target.artworkUrl)
+        self._resolvedAuthor = State(initialValue: target.author)
+        self._resolvedDescription = State(initialValue: target.podcastDescription)
+        self._isSubscribed = State(initialValue: target.isSubscribedHint)
+        self._syncOrder = State(initialValue: target.syncOrderHint)
+        self._listenedCount = State(initialValue: 0)
+        self._filterMode = State(initialValue: target.isSubscribedHint ? .flow : .all)
+    }
+
+    private var matchingLocalPodcast: PodcastItem? {
+        if let pid = resolvedPodcastId, pid > 0,
+           let byId = allPodcasts.first(where: { $0.id == pid }) {
+            return byId
+        }
+        let cleanFeed = resolvedFeedUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if !cleanFeed.isEmpty {
+            return allPodcasts.first(where: {
+                $0.feedUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/")) == cleanFeed
+            })
+        }
+        return nil
+    }
+
+    private var currentTarget: PodcastTarget {
+        PodcastTarget(
+            podcastId: resolvedPodcastId,
+            feedUrl: resolvedFeedUrl.isEmpty ? nil : resolvedFeedUrl,
+            title: resolvedTitle,
+            artworkUrl: resolvedArtworkUrl,
+            author: resolvedAuthor,
+            podcastDescription: resolvedDescription,
+            isSubscribedHint: isSubscribed,
+            syncOrderHint: syncOrder
+        )
+    }
+
+    private var isAscendingOrder: Bool {
+        syncOrder == "oldest_first"
+    }
+
+    private var finishedGuids: Set<String> {
+        Set(
+            journalEntries
+                .filter { $0.isSkipped || $0.completionType == "finished" || $0.completionType == "skipped" }
+                .map(\.episodeGuid)
+        )
+    }
+
+    private var queuedGuids: Set<String> {
+        Set(queueItems.map(\.episodeGuid))
+    }
+
+    private var flowResult: PodcastFlowResult {
+        FlowHelper.computeFlow(
+            episodes: episodes,
+            syncOrder: syncOrder,
+            finishedGuids: finishedGuids,
+            progressMap: audioManager.episodeProgressMap,
+            currentEpisodeGuid: audioManager.currentEpisode?.episodeGuid,
+            currentEpisodeTime: audioManager.currentTime
+        )
     }
 
     public var sortedAndFilteredEpisodes: [APIEpisode] {
         var list: [APIEpisode]
         switch filterMode {
+        case .flow:
+            return flowResult.continueListening + flowResult.upNext
         case .all:
             list = episodes
         case .unplayed:
-            list = episodes.filter { !$0.played && !$0.skipped }
+            list = episodes.filter { !$0.played && !$0.skipped && !finishedGuids.contains($0.guid) }
         case .played:
-            list = episodes.filter { $0.played && !$0.skipped }
+            let listenedGuids = Set(
+                journalEntries
+                    .filter { !$0.isSkipped && $0.completionType == "finished" }
+                    .map(\.episodeGuid)
+            )
+            list = episodes.filter { ($0.played && !$0.skipped) || listenedGuids.contains($0.guid) }
         case .skipped:
             list = episodes.filter { $0.skipped }
         case .downloaded:
@@ -45,10 +142,8 @@ public struct PodcastDetailView: View {
         }
 
         if isAscendingOrder {
-            // Oldest to newest
             return list.reversed()
         } else {
-            // Newest to oldest (default)
             return list
         }
     }
@@ -60,49 +155,23 @@ public struct PodcastDetailView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     // Header Card
-                    VStack(spacing: 14) {
-                        AsyncArtworkView(urlString: podcast.artworkUrl, size: 140, cornerRadius: 20)
-                            .shadow(color: BrandTheme.cyan.opacity(0.3), radius: 20, x: 0, y: 6)
+                    headerSection
 
-                        VStack(spacing: 6) {
-                            Text(podcast.title)
-                                .font(.system(size: 20, weight: .bold))
-                                .foregroundStyle(BrandTheme.textPrimary)
-                                .multilineTextAlignment(.center)
-
-                            HStack(spacing: 12) {
-                                Label("\(episodes.count) episodes", systemImage: "music.note.list")
-                                Label("\(podcast.listenedCount) listened", systemImage: "checkmark.circle")
-                            }
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(BrandTheme.textSecondary)
-
-                            if isOffline {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "wifi.slash")
-                                    Text("Offline Mode (Cached Data)")
-                                }
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(BrandTheme.amber)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
-                                .background(BrandTheme.amber.opacity(0.12))
-                                .clipShape(Capsule())
-                                .padding(.top, 2)
-                            }
-                        }
-                    }
-                    .padding(.top, 12)
-
-                    // Horizontal Filter Capsules & Sort Order Toggle
+                    // Horizontal Filter Capsules & Persisted Asc/Desc Toggle
                     HStack(spacing: 10) {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(FilterMode.allCases, id: \.self) { mode in
                                     Button {
-                                        filterMode = mode
+                                        withAnimation(.easeInOut(duration: 0.18)) {
+                                            filterMode = mode
+                                        }
                                     } label: {
                                         HStack(spacing: 4) {
+                                            if mode == .flow {
+                                                Image(systemName: "sparkles")
+                                                    .font(.system(size: 11, weight: .bold))
+                                            }
                                             Text(mode.rawValue)
                                             if mode == .downloaded {
                                                 let count = episodes.filter { downloadManager.isDownloaded(guid: $0.guid) }.count
@@ -123,13 +192,9 @@ public struct PodcastDetailView: View {
                             }
                         }
 
-                        Spacer()
-
-                        // 1-Tap Sort Order Toggle (Newest ⇄ Oldest)
+                        // Unified Asc/Desc Order Toggle (persisted to podcast.sync_order)
                         Button {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                isAscendingOrder.toggle()
-                            }
+                            toggleSyncOrder()
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: isAscendingOrder ? "arrow.up" : "arrow.down")
@@ -146,11 +211,30 @@ public struct PodcastDetailView: View {
                     }
                     .padding(.horizontal, 16)
 
-                    // Episode List
+                    // Episode Content (Flow View vs Filtered List)
                     if isLoading && episodes.isEmpty {
                         ProgressView()
                             .tint(BrandTheme.cyan)
                             .padding(.top, 40)
+                    } else if let error = errorMessage, episodes.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "exclamationmark.triangle")
+                                .font(.system(size: 34))
+                                .foregroundStyle(BrandTheme.rose)
+                            Text(error)
+                                .font(.system(size: 13))
+                                .foregroundStyle(BrandTheme.textSecondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 32)
+                            Button("Retry") {
+                                Task { await loadEpisodes() }
+                            }
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(BrandTheme.cyan)
+                        }
+                        .padding(.top, 36)
+                    } else if filterMode == .flow {
+                        flowViewSection
                     } else if sortedAndFilteredEpisodes.isEmpty {
                         Text("No episodes in this section")
                             .font(.system(size: 14))
@@ -159,67 +243,7 @@ public struct PodcastDetailView: View {
                     } else {
                         LazyVStack(spacing: 10) {
                             ForEach(sortedAndFilteredEpisodes) { ep in
-                                Button {
-                                    selectedEpisode = ep
-                                } label: {
-                                    episodeRow(ep)
-                                }
-                                .buttonStyle(.plain)
-                                .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                    Button {
-                                        addToQueue(ep)
-                                    } label: {
-                                        Label("Queue", systemImage: "text.badge.plus")
-                                    }
-                                    .tint(BrandTheme.emerald)
-
-                                    Button {
-                                        selectedEpisodeForPlaylist = ep
-                                    } label: {
-                                        Label("Playlist", systemImage: "music.note.list")
-                                    }
-                                    .tint(Color.white)
-                                }
-                                .contextMenu {
-                                    Button {
-                                        selectedEpisodeForPlaylist = ep
-                                    } label: {
-                                        Label("Add to Playlist", systemImage: "music.note.list")
-                                    }
-
-                                    Button {
-                                        addToQueue(ep)
-                                    } label: {
-                                        Label("Add to Queue", systemImage: "text.badge.plus")
-                                    }
-
-                                    Button {
-                                        togglePlayed(ep)
-                                    } label: {
-                                        Label(ep.played ? "Mark Unplayed" : "Mark Listened", systemImage: ep.played ? "arrow.uturn.backward" : "checkmark.circle")
-                                    }
-
-                                    Button {
-                                        toggleSkip(ep)
-                                    } label: {
-                                        Label(ep.skipped ? "Unskip" : "Skip", systemImage: ep.skipped ? "arrow.uturn.backward" : "slash.circle")
-                                    }
-                                }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button {
-                                        toggleSkip(ep)
-                                    } label: {
-                                        Label(ep.skipped ? "Unskip" : "Skip", systemImage: ep.skipped ? "arrow.uturn.backward" : "slash.circle")
-                                    }
-                                    .tint(BrandTheme.amber)
-
-                                    Button {
-                                        togglePlayed(ep)
-                                    } label: {
-                                        Label(ep.played ? "Unplay" : "Listened", systemImage: ep.played ? "arrow.uturn.backward" : "checkmark.circle.fill")
-                                    }
-                                    .tint(Color.white.opacity(0.3))
-                                }
+                                episodeCardItem(ep, fromFlow: false)
                             }
                         }
                         .padding(.horizontal, 16)
@@ -228,25 +252,105 @@ public struct PodcastDetailView: View {
                 }
             }
         }
-        .navigationTitle(podcast.title)
+        .navigationTitle(resolvedTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 10) {
+                    // Share Podcast Button
+                    Button {
+                        shareTarget = ShareTarget(
+                            podcastId: resolvedPodcastId,
+                            feedUrl: resolvedFeedUrl.isEmpty ? nil : resolvedFeedUrl,
+                            podcastTitle: resolvedTitle,
+                            artworkUrl: resolvedArtworkUrl
+                        )
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(BrandTheme.cyan)
+                    }
+
+                    Menu {
+                        Button {
+                            Task { await refreshFeed() }
+                        } label: {
+                            Label("Refresh Episodes", systemImage: "arrow.clockwise")
+                        }
+
+                        Button {
+                            toggleSyncOrder()
+                        } label: {
+                            Label(
+                                isAscendingOrder ? "Order: Oldest First" : "Order: Newest First",
+                                systemImage: "arrow.up.arrow.down"
+                            )
+                        }
+
+                        Button {
+                            shareTarget = ShareTarget(
+                                podcastId: resolvedPodcastId,
+                                feedUrl: resolvedFeedUrl.isEmpty ? nil : resolvedFeedUrl,
+                                podcastTitle: resolvedTitle,
+                                artworkUrl: resolvedArtworkUrl
+                            )
+                        } label: {
+                            Label("Share Podcast", systemImage: "square.and.arrow.up")
+                        }
+
+                        if isSubscribed {
+                            Divider()
+                            Button(role: .destructive) {
+                                showUnsubscribeConfirm = true
+                            } label: {
+                                Label("Unsubscribe from Podcast", systemImage: "trash")
+                            }
+                        }
+                    } label: {
+                        if isUnsubscribing {
+                            ProgressView()
+                                .tint(BrandTheme.cyan)
+                                .scaleEffect(0.8)
+                        } else {
+                            Image(systemName: "ellipsis.circle")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(BrandTheme.cyan)
+                        }
+                    }
+                }
+            }
+        }
+        .alert("Unsubscribe from \(resolvedTitle)?", isPresented: $showUnsubscribeConfirm) {
+            Button("Cancel", role: .cancel) {}
+            Button("Unsubscribe", role: .destructive) {
+                unsubscribe()
+            }
+        } message: {
+            Text("This removes the podcast from your Subscriptions and Inbox while keeping your listening history intact.")
+        }
         .sheet(item: $selectedEpisode) { ep in
-            EpisodeDetailSheet(podcast: podcast, episode: ep)
+            EpisodeDetailSheet(target: currentTarget, episode: ep)
         }
         .sheet(item: $selectedEpisodeForPlaylist) { ep in
             AddToPlaylistSheet(
                 episodeGuid: ep.guid,
                 episodeTitle: ep.title,
-                podcastId: podcast.id,
-                podcastTitle: podcast.title,
-                podcastArtworkUrl: podcast.artworkUrl,
+                podcastId: resolvedPodcastId,
+                podcastTitle: resolvedTitle,
+                podcastArtworkUrl: resolvedArtworkUrl,
+                feedUrl: resolvedFeedUrl.isEmpty ? nil : resolvedFeedUrl,
                 enclosureUrl: ep.enclosure_url,
                 durationSecs: ep.duration_secs
             )
         }
+        .sheet(item: $shareTarget) { target in
+            ShareLinksSheet(target: target)
+        }
         .task {
-            // Instant offline load from cache
-            if let cached = EpisodeCacheManager.shared.getCachedEpisodes(for: podcast.id), !cached.isEmpty {
+            syncLocalMetadata()
+            if let pid = resolvedPodcastId, pid > 0,
+               let cached = EpisodeCacheManager.shared.getCachedEpisodes(for: pid),
+               !cached.isEmpty {
                 episodes = cached
                 isLoading = false
             }
@@ -254,20 +358,385 @@ public struct PodcastDetailView: View {
         }
     }
 
-    private func episodeRow(_ ep: APIEpisode) -> some View {
+    // MARK: - Header Section
+
+    private var headerSection: some View {
+        VStack(spacing: 14) {
+            AsyncArtworkView(urlString: resolvedArtworkUrl, size: 140, cornerRadius: 20)
+                .shadow(color: BrandTheme.cyan.opacity(0.3), radius: 20, x: 0, y: 6)
+
+            VStack(spacing: 6) {
+                Text(resolvedTitle)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(BrandTheme.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
+
+                if let author = resolvedAuthor, !author.isEmpty {
+                    Text(author)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(BrandTheme.cyan)
+                        .lineLimit(1)
+                }
+
+                HStack(spacing: 12) {
+                    Label("\(episodes.count) episodes", systemImage: "music.note.list")
+                    if listenedCount > 0 || isSubscribed {
+                        Label("\(listenedCount) listened", systemImage: "checkmark.circle")
+                    }
+                }
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(BrandTheme.textSecondary)
+
+                if isOffline {
+                    HStack(spacing: 4) {
+                        Image(systemName: "wifi.slash")
+                        Text("Offline Mode (Cached Data)")
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(BrandTheme.amber)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(BrandTheme.amber.opacity(0.12))
+                    .clipShape(Capsule())
+                    .padding(.top, 2)
+                }
+            }
+
+            // Prominent Subscribe CTA when browsing an unsubscribed podcast
+            if !isSubscribed {
+                Button {
+                    subscribe()
+                } label: {
+                    HStack(spacing: 8) {
+                        if isSubscribing {
+                            ProgressView()
+                                .tint(.black)
+                                .scaleEffect(0.85)
+                        } else {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.system(size: 15, weight: .bold))
+                        }
+                        Text(isSubscribing ? "Subscribing..." : "Subscribe to Podcast")
+                            .font(.system(size: 14, weight: .bold))
+                    }
+                    .foregroundStyle(Color.black)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 11)
+                    .background(BrandTheme.brandGradient)
+                    .clipShape(Capsule())
+                }
+                .disabled(isSubscribing || resolvedFeedUrl.isEmpty)
+                .buttonStyle(.plain)
+                .padding(.horizontal, 24)
+            }
+
+            // Optional expandable description when available (e.g. browsing from Search)
+            if let desc = resolvedDescription, !desc.isEmpty {
+                let cleaned = cleanHTML(desc)
+                if !cleaned.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(cleaned)
+                            .font(.system(size: 13))
+                            .foregroundStyle(BrandTheme.textSecondary)
+                            .lineLimit(isDescriptionExpanded ? nil : 3)
+                            .multilineTextAlignment(.leading)
+
+                        if cleaned.count > 140 {
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    isDescriptionExpanded.toggle()
+                                }
+                            } label: {
+                                Text(isDescriptionExpanded ? "Show Less" : "Read More")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(BrandTheme.cyan)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .polarrCard(cornerRadius: 14)
+                    .padding(.horizontal, 16)
+                }
+            }
+        }
+        .padding(.top, 12)
+    }
+
+    // MARK: - Flow View Section
+
+    private var flowViewSection: some View {
+        let flow = flowResult
+        return VStack(alignment: .leading, spacing: 18) {
+            if flow.isEmpty {
+                VStack(spacing: 12) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 40))
+                        .foregroundStyle(BrandTheme.emerald)
+                    Text("All Caught Up!")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(BrandTheme.textPrimary)
+                    Text("You've listened to or skipped every episode of this podcast.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(BrandTheme.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 36)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 44)
+            } else {
+                // 1. Continue Listening (In-progress episodes, most recently played first)
+                if !flow.continueListening.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "clock.arrow.circlepath")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(BrandTheme.cyan)
+                            Text("CONTINUE LISTENING")
+                                .font(.system(size: 12, weight: .heavy))
+                                .tracking(1.2)
+                                .foregroundStyle(BrandTheme.textPrimary)
+                            Spacer()
+                        }
+
+                        VStack(spacing: 10) {
+                            ForEach(flow.continueListening) { ep in
+                                flowResumeCard(ep)
+                            }
+                        }
+                    }
+                }
+
+                // 2. Up Next (episodes following the resumable episode in asc/desc order)
+                if !flow.upNext.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(BrandTheme.cyan)
+                            Text("UP NEXT")
+                                .font(.system(size: 12, weight: .heavy))
+                                .tracking(1.2)
+                                .foregroundStyle(BrandTheme.textPrimary)
+
+                            Text(isAscendingOrder ? "Oldest first" : "Newest first")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(isAscendingOrder ? BrandTheme.amber : BrandTheme.cyan)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background((isAscendingOrder ? BrandTheme.amber : BrandTheme.cyan).opacity(0.14))
+                                .clipShape(Capsule())
+
+                            Spacer()
+
+                            Text("\(flow.upNext.count) left")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(BrandTheme.textMuted)
+                        }
+
+                        LazyVStack(spacing: 10) {
+                            ForEach(flow.upNext) { ep in
+                                episodeCardItem(ep, fromFlow: true)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 90)
+    }
+
+    private func flowResumeCard(_ ep: APIEpisode) -> some View {
+        let isCurrent = audioManager.currentEpisode?.episodeGuid == ep.guid
+        let savedProgress = effectiveProgress(for: ep)
+        let totalDur = Double(ep.durationSecs ?? 0)
+        let remainingSecs = totalDur > 0 ? max(0, Int(totalDur - savedProgress)) : nil
+
+        return Button {
+            selectedEpisode = ep
+        } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            Image(systemName: isCurrent && audioManager.isPlaying ? "waveform" : "play.circle.fill")
+                                .font(.system(size: 11, weight: .bold))
+                            Text(isCurrent && audioManager.isPlaying ? "NOW PLAYING" : "RESUME AT \(formatTime(seconds: Int(savedProgress)))")
+                                .font(.system(size: 10, weight: .heavy))
+                                .tracking(0.8)
+                        }
+                        .foregroundStyle(BrandTheme.cyan)
+
+                        Text(ep.title)
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(BrandTheme.textPrimary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+
+                        HStack(spacing: 8) {
+                            if let rem = remainingSecs {
+                                Text("\(formatTime(seconds: rem)) left")
+                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(BrandTheme.textSecondary)
+                            }
+                            if let pub = ep.pub_date, let date = SyncManager.parseServerDate(pub) {
+                                Text("• \(date.formatted(date: .abbreviated, time: .omitted))")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(BrandTheme.textMuted)
+                            }
+                        }
+                    }
+
+                    Spacer()
+
+                    Button {
+                        if isCurrent && audioManager.isPlaying {
+                            audioManager.pause()
+                        } else {
+                            playEpisode(ep, startAt: -1, fromFlow: true)
+                        }
+                    } label: {
+                        ZStack {
+                            Circle()
+                                .fill(BrandTheme.cyan)
+                                .frame(width: 44, height: 44)
+                            Image(systemName: isCurrent && audioManager.isPlaying ? "pause.fill" : "play.fill")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundStyle(Color.black)
+                                .offset(x: isCurrent && audioManager.isPlaying ? 0 : 1)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if totalDur > 0 {
+                    let pct = min(1.0, max(0.0, savedProgress / totalDur))
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.14))
+                            Capsule().fill(BrandTheme.cyan).frame(width: geo.size.width * CGFloat(pct))
+                        }
+                    }
+                    .frame(height: 4)
+                }
+            }
+            .padding(16)
+            .polarrCard(cornerRadius: 16)
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(BrandTheme.cyan.opacity(0.55), lineWidth: 1.5)
+            )
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            episodeContextMenu(ep, fromFlow: true)
+        }
+    }
+
+    // MARK: - Episode Row & Actions
+
+    private func episodeCardItem(_ ep: APIEpisode, fromFlow: Bool) -> some View {
+        Button {
+            selectedEpisode = ep
+        } label: {
+            episodeRow(ep, fromFlow: fromFlow)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            episodeContextMenu(ep, fromFlow: fromFlow)
+        }
+    }
+
+    @ViewBuilder
+    private func episodeContextMenu(_ ep: APIEpisode, fromFlow: Bool) -> some View {
+        let isQueued = queuedGuids.contains(ep.guid)
+
+        Button {
+            playEpisode(ep, startAt: -1, fromFlow: fromFlow)
+        } label: {
+            Label("Play Now", systemImage: "play.fill")
+        }
+
+        Button {
+            enqueueEpisode(ep, playNext: true)
+        } label: {
+            Label("Play Next", systemImage: "text.insert")
+        }
+
+        Button {
+            if isQueued {
+                QueueManager.shared.remove(episodeGuid: ep.guid, modelContext: modelContext)
+            } else {
+                enqueueEpisode(ep, playNext: false)
+            }
+        } label: {
+            Label(isQueued ? "Remove from Queue" : "Add to Queue", systemImage: isQueued ? "minus.circle" : "text.badge.plus")
+        }
+
+        Button {
+            selectedEpisodeForPlaylist = ep
+        } label: {
+            Label("Add to Playlist", systemImage: "music.note.list")
+        }
+
+        Button {
+            shareTarget = ShareTarget(
+                podcastId: resolvedPodcastId,
+                feedUrl: resolvedFeedUrl.isEmpty ? nil : resolvedFeedUrl,
+                podcastTitle: resolvedTitle,
+                artworkUrl: resolvedArtworkUrl,
+                episodeGuid: ep.guid,
+                episodeTitle: ep.title,
+                episodeLink: ep.link
+            )
+        } label: {
+            Label("Share Episode", systemImage: "square.and.arrow.up")
+        }
+
+        Divider()
+
+        Button {
+            togglePlayed(ep)
+        } label: {
+            Label(ep.played ? "Mark Unplayed" : "Mark Listened", systemImage: ep.played ? "arrow.uturn.backward" : "checkmark.circle")
+        }
+
+        Button {
+            toggleSkip(ep)
+        } label: {
+            Label(ep.skipped ? "Unskip" : "Skip", systemImage: ep.skipped ? "arrow.uturn.backward" : "slash.circle")
+        }
+    }
+
+    private func effectiveProgress(for ep: APIEpisode) -> Double {
+        if audioManager.currentEpisode?.episodeGuid == ep.guid, audioManager.currentTime > 0 {
+            return audioManager.currentTime
+        }
+        if let local = audioManager.getSavedProgress(for: ep.guid), local > 0 {
+            return local
+        }
+        return Double(ep.progressSecs)
+    }
+
+    private func episodeRow(_ ep: APIEpisode, fromFlow: Bool) -> some View {
         let isCurrent = audioManager.currentEpisode?.episodeGuid == ep.guid
         let isDownloaded = downloadManager.isDownloaded(guid: ep.guid)
         let downloadState = downloadManager.downloadStates[ep.guid]
-        let savedProgress = isCurrent ? audioManager.currentTime : (audioManager.getSavedProgress(for: ep.guid) ?? 0)
-        let hasResumeProgress = savedProgress > 10 && !(ep.played || ep.skipped)
+        let isDone = ep.played || ep.skipped || finishedGuids.contains(ep.guid)
+        let savedProgress = effectiveProgress(for: ep)
+        let hasResumeProgress = savedProgress > 10 && !isDone
+        let isQueued = queuedGuids.contains(ep.guid)
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(ep.title)
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle((ep.played || ep.skipped) ? BrandTheme.textMuted : BrandTheme.textPrimary)
+                        .foregroundStyle(isDone ? BrandTheme.textMuted : BrandTheme.textPrimary)
                         .lineLimit(2)
+                        .multilineTextAlignment(.leading)
 
                     HStack(spacing: 8) {
                         if let dur = ep.durationSecs {
@@ -292,6 +761,12 @@ public struct PodcastDetailView: View {
                                 .foregroundStyle(BrandTheme.amber)
                         }
 
+                        if isQueued {
+                            Label("Queued", systemImage: "list.bullet")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(BrandTheme.cyan)
+                        }
+
                         if isDownloaded {
                             Label("Offline", systemImage: "arrow.down.circle.fill")
                                 .font(.system(size: 11, weight: .semibold))
@@ -299,7 +774,6 @@ public struct PodcastDetailView: View {
                         }
                     }
 
-                    // In-progress Resume Capsule & Bar
                     if hasResumeProgress {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
@@ -327,9 +801,7 @@ public struct PodcastDetailView: View {
 
                 Spacer()
 
-                // Actions: Download Button & Play/Pause Button
                 HStack(spacing: 8) {
-                    // Download toggle button
                     Button {
                         handleDownloadToggle(for: ep)
                     } label: {
@@ -358,12 +830,11 @@ public struct PodcastDetailView: View {
                     }
                     .buttonStyle(.plain)
 
-                    // Play / Resume Button
                     Button {
                         if isCurrent && audioManager.isPlaying {
                             audioManager.pause()
                         } else {
-                            playEpisode(ep, startAt: hasResumeProgress ? savedProgress : 0)
+                            playEpisode(ep, startAt: -1, fromFlow: fromFlow)
                         }
                     } label: {
                         Image(systemName: isCurrent && audioManager.isPlaying ? "pause.circle.fill" : "play.circle.fill")
@@ -378,6 +849,128 @@ public struct PodcastDetailView: View {
         .polarrCard(cornerRadius: 14)
     }
 
+    // MARK: - Data Loading & Lazy Persistence
+
+    private func syncLocalMetadata() {
+        if let local = matchingLocalPodcast {
+            resolvedPodcastId = local.id
+            if !local.feedUrl.isEmpty { resolvedFeedUrl = local.feedUrl }
+            if !local.title.isEmpty { resolvedTitle = local.title }
+            if let art = local.artworkUrl { resolvedArtworkUrl = art }
+            isSubscribed = local.isSubscribed
+            syncOrder = local.syncOrder
+            listenedCount = local.listenedCount
+        }
+    }
+
+    private func loadEpisodes() async {
+        if episodes.isEmpty { isLoading = true }
+        errorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            // Case 1: Known DB podcast ID
+            if let pid = resolvedPodcastId, pid > 0 {
+                if resolvedFeedUrl.isEmpty {
+                    if let apiPod = try? await APIClient.shared.fetchPodcast(podcastId: pid) {
+                        await MainActor.run {
+                            resolvedFeedUrl = apiPod.feed_url
+                            resolvedTitle = apiPod.title
+                            resolvedArtworkUrl = apiPod.artwork_url ?? resolvedArtworkUrl
+                            isSubscribed = apiPod.subscribed
+                            syncOrder = apiPod.sync_order ?? syncOrder
+                            listenedCount = apiPod.listened_count
+                            QueueManager.shared.upsertLocalPodcast(apiPod, modelContext: modelContext)
+                        }
+                    }
+                }
+                let freshEpisodes = try await APIClient.shared.fetchPodcastEpisodes(podcastId: pid)
+                await MainActor.run {
+                    episodes = freshEpisodes
+                    isOffline = false
+                    EpisodeCacheManager.shared.saveEpisodes(freshEpisodes, for: pid)
+                    mergeEpisodeProgressFromFeed(freshEpisodes, podcastId: pid)
+                }
+                return
+            }
+
+            // Case 2: Unsubscribed feed URL — read-only browse endpoint (no DB row created!)
+            guard !resolvedFeedUrl.isEmpty else {
+                await MainActor.run {
+                    errorMessage = "Missing podcast feed URL."
+                }
+                return
+            }
+
+            let browse = try await APIClient.shared.browsePodcast(feedUrl: resolvedFeedUrl)
+            await MainActor.run {
+                if let pid = browse.podcast_id, pid > 0 {
+                    resolvedPodcastId = pid
+                    EpisodeCacheManager.shared.saveEpisodes(browse.episodes, for: pid)
+                    mergeEpisodeProgressFromFeed(browse.episodes, podcastId: pid)
+                }
+                if !browse.title.isEmpty { resolvedTitle = browse.title }
+                if let art = browse.artwork_url { resolvedArtworkUrl = art }
+                if let auth = browse.author { resolvedAuthor = auth }
+                if let desc = browse.description { resolvedDescription = desc }
+                isSubscribed = browse.subscribed
+                syncOrder = browse.sync_order
+                listenedCount = browse.listened_count
+                episodes = browse.episodes
+                isOffline = false
+            }
+        } catch {
+            print("Failed to load podcast episodes: \(error)")
+            await MainActor.run {
+                if !episodes.isEmpty {
+                    isOffline = true
+                } else {
+                    errorMessage = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private func mergeEpisodeProgressFromFeed(_ eps: [APIEpisode], podcastId: Int) {
+        let remoteProgress = eps.compactMap { ep -> APIEpisodeProgress? in
+            guard ep.progressSecs > 10, !ep.played, !ep.skipped else { return nil }
+            return APIEpisodeProgress(
+                podcast_id: podcastId,
+                episode_guid: ep.guid,
+                progress_secs: ep.progressSecs,
+                duration_secs: ep.durationSecs,
+                updated_at: ep.progress_updated_at
+            )
+        }
+        if !remoteProgress.isEmpty {
+            audioManager.mergeServerProgress(remoteProgress, finishedGuids: finishedGuids)
+        }
+    }
+
+    @MainActor
+    private func ensureBackendPodcast() async -> Int {
+        if let pid = resolvedPodcastId, pid > 0 {
+            return pid
+        }
+        let ensuredId = await QueueManager.shared.ensurePodcastId(
+            podcastId: 0,
+            feedUrl: resolvedFeedUrl,
+            title: resolvedTitle,
+            artworkUrl: resolvedArtworkUrl,
+            modelContext: modelContext
+        )
+        if ensuredId > 0 {
+            resolvedPodcastId = ensuredId
+            if !episodes.isEmpty {
+                EpisodeCacheManager.shared.saveEpisodes(episodes, for: ensuredId)
+            }
+        }
+        return ensuredId
+    }
+
+    // MARK: - Playback & Episode Actions
+
     private func handleDownloadToggle(for ep: APIEpisode) {
         if downloadManager.isDownloaded(guid: ep.guid) {
             downloadManager.deleteDownload(guid: ep.guid)
@@ -386,36 +979,63 @@ public struct PodcastDetailView: View {
         }
     }
 
-    private func playEpisode(_ ep: APIEpisode, startAt: Double = -1) {
+    private func playEpisode(_ ep: APIEpisode, startAt: Double = -1, fromFlow: Bool) {
         guard let enc = ep.enclosure_url, !enc.isEmpty else { return }
+
+        // Seed unified progress if server returned progress not yet cached locally
+        if ep.progressSecs > 10, audioManager.getSavedProgressEntry(for: ep.guid) == nil {
+            audioManager.saveSavedProgress(
+                for: ep.guid,
+                time: Double(ep.progressSecs),
+                podcastId: resolvedPodcastId ?? 0,
+                durationSecs: ep.durationSecs.map(Double.init),
+                isSynced: true
+            )
+        }
+
+        let podId = resolvedPodcastId ?? 0
         let playable = PlayableEpisode(
-            podcastId: podcast.id,
-            podcastTitle: podcast.title,
-            podcastArtworkUrl: podcast.artworkUrl,
+            podcastId: podId,
+            podcastTitle: resolvedTitle,
+            podcastArtworkUrl: resolvedArtworkUrl,
             episodeGuid: ep.guid,
             episodeTitle: ep.title,
             enclosureUrl: enc,
-            durationSecs: ep.durationSecs
+            durationSecs: ep.durationSecs,
+            feedUrl: resolvedFeedUrl.isEmpty ? nil : resolvedFeedUrl,
+            episodeLink: ep.link
         )
-        audioManager.play(episode: playable, startAt: startAt)
-    }
+        let source: PlaybackSource = (fromFlow && podId > 0) ? .podcastFlow(podcastId: podId) : .standalone
+        audioManager.play(episode: playable, startAt: startAt, source: source)
 
-    private func loadEpisodes() async {
-        if episodes.isEmpty { isLoading = true }
-        defer { isLoading = false }
-        do {
-            let freshEpisodes = try await APIClient.shared.fetchPodcastEpisodes(podcastId: podcast.id)
-            episodes = freshEpisodes
-            isOffline = false
-            EpisodeCacheManager.shared.saveEpisodes(freshEpisodes, for: podcast.id)
-        } catch {
-            print("Failed to fetch fresh episodes: \(error)")
-            if !episodes.isEmpty {
-                isOffline = true
-            } else {
-                errorMessage = error.localizedDescription
+        // Lazily create subscribed=False DB record in background if browsing an unsubscribed show
+        if podId <= 0 && !resolvedFeedUrl.isEmpty {
+            Task { @MainActor in
+                let newId = await ensureBackendPodcast()
+                if newId > 0 {
+                    audioManager.updateCurrentEpisodePodcastId(newId)
+                    if fromFlow {
+                        audioManager.playbackSource = .podcastFlow(podcastId: newId)
+                    }
+                }
             }
         }
+    }
+
+    private func enqueueEpisode(_ ep: APIEpisode, playNext: Bool) {
+        guard let enc = ep.enclosure_url, !enc.isEmpty else { return }
+        let playable = PlayableEpisode(
+            podcastId: resolvedPodcastId ?? 0,
+            podcastTitle: resolvedTitle,
+            podcastArtworkUrl: resolvedArtworkUrl,
+            episodeGuid: ep.guid,
+            episodeTitle: ep.title,
+            enclosureUrl: enc,
+            durationSecs: ep.durationSecs,
+            feedUrl: resolvedFeedUrl.isEmpty ? nil : resolvedFeedUrl,
+            episodeLink: ep.link
+        )
+        QueueManager.shared.addToQueue(episode: playable, playNext: playNext, modelContext: modelContext)
     }
 
     private func togglePlayed(_ ep: APIEpisode) {
@@ -435,19 +1055,25 @@ public struct PodcastDetailView: View {
                 completion_type: newPlayed ? "finished" : nil,
                 played_at: newPlayed ? ISO8601DateFormatter().string(from: Date()) : nil,
                 rating: old.rating,
-                is_queued: old.is_queued
+                is_queued: false,
+                progress_secs: 0,
+                progress_updated_at: nil
             )
-            EpisodeCacheManager.shared.saveEpisodes(episodes, for: podcast.id)
+            if let pid = resolvedPodcastId, pid > 0 {
+                EpisodeCacheManager.shared.saveEpisodes(episodes, for: pid)
+            }
         }
 
         let playable = PlayableEpisode(
-            podcastId: podcast.id,
-            podcastTitle: podcast.title,
-            podcastArtworkUrl: podcast.artworkUrl,
+            podcastId: resolvedPodcastId ?? 0,
+            podcastTitle: resolvedTitle,
+            podcastArtworkUrl: resolvedArtworkUrl,
             episodeGuid: ep.guid,
             episodeTitle: ep.title,
             enclosureUrl: ep.enclosure_url ?? "",
-            durationSecs: ep.durationSecs
+            durationSecs: ep.durationSecs,
+            feedUrl: resolvedFeedUrl.isEmpty ? nil : resolvedFeedUrl,
+            episodeLink: ep.link
         )
 
         if newPlayed {
@@ -462,15 +1088,20 @@ public struct PodcastDetailView: View {
             let epGuid = ep.guid
             let jDesc = FetchDescriptor<JournalEntryItem>(predicate: #Predicate { $0.episodeGuid == epGuid })
             if let entries = try? modelContext.fetch(jDesc) {
+                let ids = entries.map(\.id)
                 for item in entries { modelContext.delete(item) }
                 try? modelContext.save()
+                Task {
+                    for id in ids where id < 100_000 {
+                        try? await APIClient.shared.performVoid(endpoint: "/journal/\(id)", method: "DELETE")
+                    }
+                }
             }
         }
     }
 
     private func toggleSkip(_ ep: APIEpisode) {
         let newSkipped = !ep.skipped
-        // Optimistically update local list
         if let idx = episodes.firstIndex(where: { $0.guid == ep.guid }) {
             let old = episodes[idx]
             episodes[idx] = APIEpisode(
@@ -486,40 +1117,102 @@ public struct PodcastDetailView: View {
                 completion_type: newSkipped ? "skipped" : (old.completion_type == "skipped" ? nil : old.completion_type),
                 played_at: old.played_at,
                 rating: old.rating,
-                is_queued: old.is_queued
+                is_queued: newSkipped ? false : old.is_queued,
+                progress_secs: newSkipped ? 0 : old.progress_secs,
+                progress_updated_at: newSkipped ? nil : old.progress_updated_at
             )
-            // Update cache
-            EpisodeCacheManager.shared.saveEpisodes(episodes, for: podcast.id)
+            if let pid = resolvedPodcastId, pid > 0 {
+                EpisodeCacheManager.shared.saveEpisodes(episodes, for: pid)
+            }
         }
 
-        Task {
-            _ = try? await APIClient.shared.toggleEpisodeSkipped(podcastId: podcast.id, episodeGuid: ep.guid)
-            await SyncManager.shared.sync(modelContext: modelContext)
+        if newSkipped {
+            audioManager.clearSavedProgress(for: ep.guid)
+            QueueManager.shared.remove(episodeGuid: ep.guid, modelContext: modelContext)
+        }
+
+        Task { @MainActor in
+            let pid = await ensureBackendPodcast()
+            guard pid > 0 else { return }
+            _ = try? await APIClient.shared.toggleEpisodeSkipped(podcastId: pid, episodeGuid: ep.guid)
+            await SyncManager.shared.sync(modelContext: modelContext, force: true)
         }
     }
 
-    private func addToQueue(_ ep: APIEpisode) {
-        let queueDesc = FetchDescriptor<QueueEpisodeItem>(sortBy: [SortDescriptor(\.position, order: .forward)])
-        let existing = try? modelContext.fetch(queueDesc)
-        if existing?.contains(where: { $0.episodeGuid == ep.guid }) == true {
-            return
+    private func subscribe() {
+        guard !resolvedFeedUrl.isEmpty else { return }
+        isSubscribing = true
+        Task {
+            do {
+                let p = try await APIClient.shared.subscribePodcast(
+                    feedUrl: resolvedFeedUrl,
+                    title: resolvedTitle,
+                    artworkUrl: resolvedArtworkUrl
+                )
+                await MainActor.run {
+                    resolvedPodcastId = p.id
+                    isSubscribed = true
+                    syncOrder = p.sync_order ?? syncOrder
+                    listenedCount = p.listened_count
+                    QueueManager.shared.upsertLocalPodcast(p, modelContext: modelContext)
+                    if !episodes.isEmpty {
+                        EpisodeCacheManager.shared.saveEpisodes(episodes, for: p.id)
+                    }
+                    isSubscribing = false
+                    let generator = UINotificationFeedbackGenerator()
+                    generator.notificationOccurred(.success)
+                }
+                await SyncManager.shared.sync(modelContext: modelContext, force: true)
+            } catch {
+                await MainActor.run {
+                    isSubscribing = false
+                    errorMessage = "Failed to subscribe: \(error.localizedDescription)"
+                }
+            }
         }
-        let pos = (existing?.map(\.position).max() ?? -1) + 1
-        let newItem = QueueEpisodeItem(
-            id: Int.random(in: 100_000...999_999),
-            podcastId: podcast.id,
-            podcastTitle: podcast.title,
-            podcastArtworkUrl: podcast.artworkUrl,
-            episodeGuid: ep.guid,
-            episodeTitle: ep.title,
-            enclosureUrl: ep.enclosure_url,
-            durationSecs: ep.duration_secs,
-            position: pos,
-            progressSecs: 0
-        )
-        modelContext.insert(newItem)
-        try? modelContext.save()
-        let generator = UINotificationFeedbackGenerator()
-        generator.notificationOccurred(.success)
+    }
+
+    private func unsubscribe() {
+        guard let pid = resolvedPodcastId, pid > 0 else { return }
+        isUnsubscribing = true
+        Task {
+            _ = try? await APIClient.shared.unsubscribePodcast(podcastId: pid)
+            await MainActor.run {
+                if let local = matchingLocalPodcast {
+                    local.isSubscribed = false
+                    try? modelContext.save()
+                }
+                isSubscribed = false
+                isUnsubscribing = false
+                let generator = UINotificationFeedbackGenerator()
+                generator.notificationOccurred(.success)
+                dismiss()
+            }
+            await SyncManager.shared.sync(modelContext: modelContext, force: true)
+        }
+    }
+
+    private func toggleSyncOrder() {
+        let newOrder = (syncOrder == "oldest_first") ? "newest_first" : "oldest_first"
+        withAnimation(.easeInOut(duration: 0.2)) {
+            syncOrder = newOrder
+        }
+        if let local = matchingLocalPodcast {
+            local.syncOrder = newOrder
+            try? modelContext.save()
+        }
+        let generator = UIImpactFeedbackGenerator(style: .medium)
+        generator.impactOccurred()
+
+        if let pid = resolvedPodcastId, pid > 0 {
+            Task {
+                _ = try? await APIClient.shared.updatePodcastSyncOrder(podcastId: pid, syncOrder: newOrder)
+            }
+        }
+    }
+
+    private func refreshFeed() async {
+        isLoading = true
+        await loadEpisodes()
     }
 }

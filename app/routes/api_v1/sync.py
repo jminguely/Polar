@@ -1,24 +1,46 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, desc
 from typing import Optional
 from datetime import datetime
 
 from ...database import get_db
-from ...models import DeviceSync, PlayHistory, Podcast, QueueItem
+from ...models import DeviceSync, EpisodeProgress, PlayHistory, Podcast, QueueItem
 from ...schemas import (
     DeviceRegisterRequest,
-    SyncPushRequest,
-    SyncPullResponse,
-    JournalEntryResponse,
+    EpisodeProgressResponse,
     PodcastResponse,
-    QueueItemResponse
+    SyncPullResponse,
+    SyncPushRequest,
 )
 from ...services.sync_service import handle_episode_listened
 from .journal import _format_entry
-from .queue import _format_queue_item
+from .progress import upsert_episode_progress, _normalize_dt
+from .queue import _format_queue_item, _progress_lookup_map, prune_finished_queue_items
 
 router = APIRouter(prefix="/sync", tags=["API Sync"])
+
+
+def _format_sync_podcast(p: Podcast, db: Session) -> PodcastResponse:
+    l_cnt = db.query(PlayHistory).filter(
+        PlayHistory.podcast_id == p.id,
+        PlayHistory.is_skipped == False,
+    ).count()
+    return PodcastResponse(
+        id=p.id,
+        title=p.title,
+        feed_url=p.feed_url,
+        artwork_url=p.artwork_url,
+        itunes_id=p.itunes_id,
+        website_url=p.website_url,
+        subscribed=p.subscribed,
+        sync_order=p.sync_order,
+        sync_limit=p.sync_limit,
+        sync_start_after_guid=p.sync_start_after_guid,
+        created_at=p.created_at,
+        listened_count=l_cnt,
+    )
+
 
 @router.post("/register")
 def register_device(payload: DeviceRegisterRequest, db: Session = Depends(get_db)):
@@ -30,7 +52,7 @@ def register_device(payload: DeviceRegisterRequest, db: Session = Depends(get_db
             device_id=payload.device_id,
             device_name=payload.device_name or "iPhone",
             last_sync_at=now,
-            sync_token=now.isoformat()
+            sync_token=now.isoformat(),
         )
         db.add(device)
     else:
@@ -44,12 +66,13 @@ def register_device(payload: DeviceRegisterRequest, db: Session = Depends(get_db
         "status": "ok",
         "device_id": device.device_id,
         "sync_token": device.sync_token,
-        "last_sync_at": device.last_sync_at.isoformat()
+        "last_sync_at": device.last_sync_at.isoformat(),
     }
+
 
 @router.post("/push")
 def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db)):
-    """Push local journal entries and queue updates from iOS device to cloud."""
+    """Push local journal entries, episode progress, and queue updates from iOS device to cloud."""
     # Update device heartbeat safely
     try:
         dev = db.query(DeviceSync).filter(DeviceSync.device_id == payload.device_id).first()
@@ -59,7 +82,7 @@ def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db)):
             dev = DeviceSync(
                 device_id=payload.device_id,
                 device_name="iOS Device",
-                last_sync_at=datetime.utcnow()
+                last_sync_at=datetime.utcnow(),
             )
             db.add(dev)
         db.commit()
@@ -68,6 +91,7 @@ def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db)):
         from ...core.logger import log_system_event
         log_system_event("WARNING", "Sync", f"Device heartbeat warning: {e}")
 
+    # 1. Process journal entries first (removes finished/skipped from Queue, Inbox, and EpisodeProgress)
     synced_journal = 0
     for entry in payload.journal_entries:
         podcast = db.query(Podcast).filter(Podcast.id == entry.podcast_id).first()
@@ -83,49 +107,105 @@ def sync_push(payload: SyncPushRequest, db: Session = Depends(get_db)):
             time_listened_secs=entry.time_listened_secs,
             rating=entry.rating,
             personal_note=entry.personal_note,
-            db=db
+            db=db,
         )
 
         # Set specific played_at if provided
         if entry.played_at:
             rec = db.query(PlayHistory).filter(
                 PlayHistory.podcast_id == podcast.id,
-                PlayHistory.episode_guid == entry.episode_guid.strip()
+                PlayHistory.episode_guid == entry.episode_guid.strip(),
             ).first()
             if rec:
-                rec.played_at = entry.played_at
+                rec.played_at = _normalize_dt(entry.played_at)
                 db.commit()
         synced_journal += 1
 
-    # If full queue replacement is sent
+    # Collect current history map for conflict checks
+    history_rows = db.query(PlayHistory.podcast_id, PlayHistory.episode_guid, PlayHistory.played_at).all()
+    history_played_at = {
+        (row[0], str(row[1]).strip()): _normalize_dt(row[2])
+        for row in history_rows
+        if row[1]
+    }
+    valid_podcast_ids = {row[0] for row in db.query(Podcast.id).all()}
+
+    # 2. Process unified episode progress updates
+    synced_progress = 0
+    if payload.episode_progress:
+        for prog in payload.episode_progress:
+            if prog.podcast_id not in valid_podcast_ids:
+                continue
+            clean_guid = prog.episode_guid.strip()
+            if not clean_guid:
+                continue
+            pair = (prog.podcast_id, clean_guid)
+            incoming_dt = _normalize_dt(prog.updated_at)
+
+            # Skip stale progress for episodes already finished/skipped
+            if pair in history_played_at and incoming_dt <= history_played_at[pair]:
+                continue
+
+            if prog.progress_secs <= 0:
+                db.query(EpisodeProgress).filter(
+                    EpisodeProgress.podcast_id == prog.podcast_id,
+                    EpisodeProgress.episode_guid == clean_guid,
+                ).delete()
+            else:
+                upsert_episode_progress(
+                    db=db,
+                    podcast_id=prog.podcast_id,
+                    episode_guid=clean_guid,
+                    progress_secs=prog.progress_secs,
+                    duration_secs=prog.duration_secs,
+                    updated_at=incoming_dt,
+                )
+            synced_progress += 1
+        db.commit()
+
+    # 3. Replace queue if sent (handles explicit empty list [] too, and never resurrects finished episodes)
     if payload.queue_items is not None:
+        progress_map = _progress_lookup_map(db)
         db.query(QueueItem).delete()
-        for idx, q in enumerate(payload.queue_items):
+        seen_pairs = set()
+        pos = 0
+        for q in payload.queue_items:
+            if q.podcast_id not in valid_podcast_ids:
+                continue
+            clean_guid = q.episode_guid.strip()
+            pair = (q.podcast_id, clean_guid)
+            if not clean_guid or pair in history_played_at or pair in seen_pairs:
+                continue
+            seen_pairs.add(pair)
+            unified_prog = progress_map.get(pair, q.progress_secs or 0)
             item = QueueItem(
                 podcast_id=q.podcast_id,
-                episode_guid=q.episode_guid.strip(),
+                episode_guid=clean_guid,
                 episode_title=q.episode_title.strip(),
                 enclosure_url=q.enclosure_url,
                 duration_secs=q.duration_secs,
-                position=q.position if q.position is not None else idx,
-                progress_secs=q.progress_secs or 0
+                position=pos,
+                progress_secs=unified_prog,
             )
             db.add(item)
+            pos += 1
         db.commit()
 
     return {
         "status": "ok",
         "synced_journal_entries": synced_journal,
-        "new_sync_token": datetime.utcnow().isoformat()
+        "synced_progress_entries": synced_progress,
+        "new_sync_token": datetime.utcnow().isoformat(),
     }
+
 
 @router.get("/pull", response_model=SyncPullResponse)
 def sync_pull(
     since: Optional[str] = None,
     limit: Optional[int] = Query(None, description="Max entries to return; defaults to all for full sync or 200 for incremental"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
-    """Pull incremental journal entries, all subscriptions, and active queue."""
+    """Pull incremental journal entries, subscriptions, referenced unsubscribed podcasts, active queue, and episode progress."""
     now_token = datetime.utcnow().isoformat()
 
     # 1. Fetch journal entries
@@ -137,7 +217,7 @@ def sync_pull(
                 or_(
                     PlayHistory.played_at >= since_dt,
                     PlayHistory.updated_at >= since_dt,
-                    PlayHistory.created_at >= since_dt
+                    PlayHistory.created_at >= since_dt,
                 )
             )
         except ValueError:
@@ -155,29 +235,55 @@ def sync_pull(
 
     # 2. Fetch subscriptions
     podcasts = db.query(Podcast).filter(Podcast.subscribed == True).order_by(Podcast.title.asc()).all()
-    formatted_subs = []
-    for p in podcasts:
-        l_cnt = db.query(PlayHistory).filter(PlayHistory.podcast_id == p.id, PlayHistory.is_skipped == False).count()
-        formatted_subs.append(PodcastResponse(
-            id=p.id,
-            title=p.title,
-            feed_url=p.feed_url,
-            artwork_url=p.artwork_url,
-            subscribed=p.subscribed,
-            sync_order=p.sync_order,
-            sync_limit=p.sync_limit,
-            sync_start_after_guid=p.sync_start_after_guid,
-            created_at=p.created_at,
-            listened_count=l_cnt
-        ))
+    sub_ids = {p.id for p in podcasts}
+    formatted_subs = [_format_sync_podcast(p, db) for p in podcasts]
 
-    # 3. Fetch queue
+    # 3. Fetch pruned queue with unified progress
+    prune_finished_queue_items(db)
+    progress_map = _progress_lookup_map(db)
     queue_items = db.query(QueueItem).join(Podcast, QueueItem.podcast_id == Podcast.id).order_by(QueueItem.position.asc()).all()
-    formatted_queue = [_format_queue_item(q) for q in queue_items]
+    formatted_queue = [_format_queue_item(q, progress_map) for q in queue_items]
+
+    # 4. Fetch active unified episode progress (excluding finished/skipped)
+    finished_pairs = {
+        (row[0], str(row[1]).strip())
+        for row in db.query(PlayHistory.podcast_id, PlayHistory.episode_guid).all()
+        if row[1]
+    }
+    progress_rows = (
+        db.query(EpisodeProgress)
+        .filter(EpisodeProgress.progress_secs > 0)
+        .order_by(desc(EpisodeProgress.updated_at))
+        .all()
+    )
+    active_progress = [
+        EpisodeProgressResponse.model_validate(pr)
+        for pr in progress_rows
+        if (pr.podcast_id, str(pr.episode_guid).strip()) not in finished_pairs
+    ]
+
+    # 5. Fetch referenced unsubscribed podcasts so iOS can open PodcastDetailView from Queue/Journal/Progress
+    referenced_ids = set()
+    for q in queue_items:
+        if q.podcast_id not in sub_ids:
+            referenced_ids.add(q.podcast_id)
+    for pr in active_progress:
+        if pr.podcast_id not in sub_ids:
+            referenced_ids.add(pr.podcast_id)
+    for e in entries:
+        if e.podcast_id not in sub_ids:
+            referenced_ids.add(e.podcast_id)
+
+    formatted_referenced = []
+    if referenced_ids:
+        ref_pods = db.query(Podcast).filter(Podcast.id.in_(referenced_ids)).order_by(Podcast.title.asc()).all()
+        formatted_referenced = [_format_sync_podcast(p, db) for p in ref_pods]
 
     return SyncPullResponse(
         sync_token=now_token,
         journal_entries=formatted_entries,
         subscriptions=formatted_subs,
-        queue_items=formatted_queue
+        referenced_podcasts=formatted_referenced,
+        queue_items=formatted_queue,
+        episode_progress=active_progress,
     )

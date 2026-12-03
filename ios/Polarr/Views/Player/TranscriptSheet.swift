@@ -65,9 +65,21 @@ public struct TranscriptSheet: View {
                         Spacer()
                     } else if filteredLines.isEmpty {
                         Spacer()
-                        Text("No transcript lines found.")
-                            .font(.system(size: 14))
-                            .foregroundStyle(BrandTheme.textMuted)
+                        VStack(spacing: 12) {
+                            Image(systemName: searchText.isEmpty ? "quote.bubble" : "magnifyingglass")
+                                .font(.system(size: 38))
+                                .foregroundStyle(BrandTheme.textMuted.opacity(0.8))
+
+                            Text(searchText.isEmpty ? "No Transcript Available" : "No Results Found")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Color.white)
+
+                            Text(searchText.isEmpty ? "This episode does not provide an embedded transcript or chapter markers." : "No transcript lines matched \"\(searchText)\".")
+                                .font(.system(size: 13))
+                                .foregroundStyle(BrandTheme.textSecondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 36)
+                        }
                         Spacer()
                     } else {
                         ScrollViewReader { proxy in

@@ -36,31 +36,63 @@ public struct UpNextDrawerSheet: View {
                     } else {
                         List {
                             ForEach(queuedItems) { item in
-                                HStack(spacing: 12) {
-                                    AsyncArtworkView(urlString: item.podcastArtworkUrl, size: 44, cornerRadius: 8)
+                                let isCurrent = audioManager.currentEpisode?.episodeGuid == item.episodeGuid
+                                let savedProg = audioManager.getSavedProgress(for: item.episodeGuid) ?? Double(item.progressSecs)
+                                let hasProgress = savedProg > 10
 
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(item.episodeTitle)
-                                            .font(.system(size: 14, weight: .semibold))
-                                            .foregroundStyle(Color.white)
-                                            .lineLimit(1)
-                                        Text(item.podcastTitle)
-                                            .font(.system(size: 12))
-                                            .foregroundStyle(BrandTheme.textSecondary)
-                                            .lineLimit(1)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 12) {
+                                        AsyncArtworkView(urlString: item.podcastArtworkUrl, size: 44, cornerRadius: 8)
+
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(item.episodeTitle)
+                                                .font(.system(size: 14, weight: .semibold))
+                                                .foregroundStyle(isCurrent ? audioManager.currentPalette.accent : Color.white)
+                                                .lineLimit(1)
+                                            HStack(spacing: 6) {
+                                                Text(item.podcastTitle)
+                                                    .font(.system(size: 12))
+                                                    .foregroundStyle(BrandTheme.textSecondary)
+                                                    .lineLimit(1)
+                                                if hasProgress, let dur = item.durationSecs, dur > 0 {
+                                                    let remaining = max(0, dur - Int(savedProg))
+                                                    Text("• \(formatTime(seconds: remaining)) left")
+                                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                                        .foregroundStyle(audioManager.currentPalette.accent)
+                                                }
+                                            }
+                                        }
+
+                                        Spacer()
+
+                                        if isCurrent {
+                                            Image(systemName: audioManager.isPlaying ? "waveform" : "pause.circle.fill")
+                                                .font(.system(size: 20))
+                                                .foregroundStyle(audioManager.currentPalette.accent)
+                                                .symbolEffect(.variableColor.iterative, isActive: audioManager.isPlaying)
+                                        } else {
+                                            Button {
+                                                QueueManager.shared.playQueuedItem(item, modelContext: modelContext)
+                                                dismiss()
+                                            } label: {
+                                                Image(systemName: "play.circle.fill")
+                                                    .font(.system(size: 24))
+                                                    .foregroundStyle(audioManager.currentPalette.accent)
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
                                     }
 
-                                    Spacer()
-
-                                    Button {
-                                        playQueuedItem(item)
-                                        dismiss()
-                                    } label: {
-                                        Image(systemName: "play.circle.fill")
-                                            .font(.system(size: 24))
-                                            .foregroundStyle(audioManager.currentPalette.accent)
+                                    if hasProgress, let dur = item.durationSecs, dur > 0 {
+                                        let ratio = min(1.0, max(0.0, savedProg / Double(dur)))
+                                        GeometryReader { geo in
+                                            ZStack(alignment: .leading) {
+                                                Capsule().fill(Color.white.opacity(0.12))
+                                                Capsule().fill(audioManager.currentPalette.accent).frame(width: geo.size.width * CGFloat(ratio))
+                                            }
+                                        }
+                                        .frame(height: 3)
                                     }
-                                    .buttonStyle(.plain)
                                 }
                                 .padding(.vertical, 4)
                                 .listRowBackground(BrandTheme.bgSecondary)
@@ -77,8 +109,10 @@ public struct UpNextDrawerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    EditButton()
-                        .foregroundStyle(Color.white)
+                    if !queuedItems.isEmpty {
+                        EditButton()
+                            .foregroundStyle(Color.white)
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") {
@@ -91,44 +125,15 @@ public struct UpNextDrawerSheet: View {
     }
 
     private func deleteQueueItems(at offsets: IndexSet) {
-        for idx in offsets {
-            let item = queuedItems[idx]
-            modelContext.delete(item)
+        let guidsToDelete = offsets.map { queuedItems[$0].episodeGuid }
+        for guid in guidsToDelete {
+            QueueManager.shared.remove(episodeGuid: guid, modelContext: modelContext)
         }
-        reindexQueue()
     }
 
     private func moveQueueItems(from source: IndexSet, to destination: Int) {
         var items = queuedItems
         items.move(fromOffsets: source, toOffset: destination)
-        for (i, item) in items.enumerated() {
-            item.position = i
-        }
-        try? modelContext.save()
-    }
-
-    private func reindexQueue() {
-        try? modelContext.save()
-        let desc = FetchDescriptor<QueueEpisodeItem>(sortBy: [SortDescriptor(\.position, order: .forward)])
-        if let remaining = try? modelContext.fetch(desc) {
-            for (i, item) in remaining.enumerated() {
-                item.position = i
-            }
-            try? modelContext.save()
-        }
-    }
-
-    private func playQueuedItem(_ item: QueueEpisodeItem) {
-        guard let enc = item.enclosureUrl, !enc.isEmpty else { return }
-        let playable = PlayableEpisode(
-            podcastId: item.podcastId,
-            podcastTitle: item.podcastTitle,
-            podcastArtworkUrl: item.podcastArtworkUrl,
-            episodeGuid: item.episodeGuid,
-            episodeTitle: item.episodeTitle,
-            enclosureUrl: enc,
-            durationSecs: item.durationSecs
-        )
-        audioManager.play(episode: playable, startAt: Double(item.progressSecs))
+        QueueManager.shared.reorder(orderedItems: items, modelContext: modelContext)
     }
 }

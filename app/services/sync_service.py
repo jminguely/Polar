@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Optional, List, Dict, Any
 from sqlalchemy.orm import Session
 from ..database import SessionLocal
-from ..models import Podcast, PlayHistory, ListeningJournal, NewEpisode, QueueItem, AppSetting, SyncLog
+from ..models import Podcast, PlayHistory, ListeningJournal, NewEpisode, QueueItem, EpisodeProgress, AppSetting, SyncLog
 from ..core.logger import log_system_event
 from .feed_parser import clear_proxy_cache, fetch_feed_episodes, get_podcast_proxy_url
 
@@ -102,6 +102,12 @@ def handle_episode_listened(
         db.query(QueueItem).filter(
             QueueItem.podcast_id == podcast.id,
             QueueItem.episode_guid == clean_guid
+        ).delete()
+
+        # Clear saved playback progress for completed/skipped episode
+        db.query(EpisodeProgress).filter(
+            EpisodeProgress.podcast_id == podcast.id,
+            EpisodeProgress.episode_guid == clean_guid
         ).delete()
         db.commit()
 

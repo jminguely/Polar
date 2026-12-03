@@ -194,7 +194,7 @@ public final class PlaylistManager {
             )
 
             Task { @MainActor in
-                AudioManager.shared.play(episode: playable, startAt: 0)
+                AudioManager.shared.play(episode: playable, startAt: -1, source: .playlist(id: pId))
             }
         } else {
             // Playlist finished

@@ -10,6 +10,7 @@ public struct SettingsView: View {
     @State private var connectionStatus: String?
     @State private var isTesting: Bool = false
     @Bindable var syncManager = SyncManager.shared
+    @Bindable var audioManager = AudioManager.shared
 
     public init() {}
 
@@ -58,6 +59,25 @@ public struct SettingsView: View {
                                     .foregroundStyle(status.contains("Success") ? BrandTheme.emerald : BrandTheme.rose)
                             }
                         }
+                    }
+                    .listRowBackground(BrandTheme.bgCard)
+
+                    Section {
+                        Picker("Auto-Complete Threshold", selection: $audioManager.completionThresholdSeconds) {
+                            Text("Off (100% only)").tag(0.0)
+                            Text("15s remaining").tag(15.0)
+                            Text("20s remaining").tag(20.0)
+                            Text("30s remaining (Default)").tag(30.0)
+                            Text("45s remaining").tag(45.0)
+                            Text("60s remaining").tag(60.0)
+                        }
+                        .tint(BrandTheme.cyan)
+                    } header: {
+                        Text("Playback")
+                    } footer: {
+                        Text("When pausing or switching episodes within this remaining time (clamped to 5% for episodes under 10 min), Polarr marks the episode completed and removes it from your queue without cutting off active playback.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(BrandTheme.textMuted)
                     }
                     .listRowBackground(BrandTheme.bgCard)
 

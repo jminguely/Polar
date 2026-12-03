@@ -9,7 +9,7 @@ from ..core.config import PROXY_FEED_CACHE_TTL, FEED_CACHE_TTL
 from ..core.logger import log_system_event
 
 PROXY_FEED_CACHE: Dict[int, Tuple[bytes, float]] = {}
-FEED_CACHE: Dict[str, Tuple[List[Dict[str, Any]], float, Optional[str]]] = {}
+FEED_CACHE: Dict[str, Tuple[List[Dict[str, Any]], float, Optional[str], Dict[str, Any]]] = {}
 
 def clear_proxy_cache(podcast_id: Optional[int] = None):
     """Clear cached proxy RSS feed for a podcast, or all if podcast_id is None."""
@@ -54,29 +54,39 @@ def _parse_duration(val) -> Optional[int]:
     except Exception:
         return None
 
-def fetch_feed_episodes(feed_url: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+def fetch_feed_episodes_with_meta(feed_url: str) -> Tuple[List[Dict[str, Any]], Optional[str], Dict[str, Any]]:
     """
-    Fetch and parse all episodes from an RSS feed.
-    Returns (episodes_list, feed_artwork_url).
+    Fetch and parse all episodes plus channel metadata from an RSS feed.
+    Returns (episodes_list, feed_artwork_url, feed_meta_dict).
     """
     now = time.time()
     if feed_url in FEED_CACHE:
-        cached_data, timestamp, artwork = FEED_CACHE[feed_url]
+        cached_data, timestamp, artwork, meta = FEED_CACHE[feed_url]
         if now - timestamp < FEED_CACHE_TTL:
-            return cached_data, artwork
+            return cached_data, artwork, meta
 
     try:
         r = requests.get(feed_url, headers={"User-Agent": "Polarr/2.0"}, timeout=12)
         r.raise_for_status()
         d = feedparser.parse(r.content)
 
-        # Extract feed artwork
+        # Extract feed artwork & channel metadata
         artwork_url = None
-        if hasattr(d, "feed"):
-            if "image" in d.feed and "href" in d.feed.image:
-                artwork_url = d.feed.image.href
-            elif "itunes_image" in d.feed:
-                artwork_url = d.feed.itunes_image
+        feed_info = getattr(d, "feed", {}) if hasattr(d, "feed") else {}
+        if feed_info:
+            if "image" in feed_info and hasattr(feed_info.image, "href"):
+                artwork_url = feed_info.image.href
+            elif "image" in feed_info and isinstance(feed_info.image, dict) and "href" in feed_info.image:
+                artwork_url = feed_info.image["href"]
+            elif "itunes_image" in feed_info:
+                artwork_url = feed_info.itunes_image
+
+        feed_meta = {
+            "title": feed_info.get("title", "") if feed_info else "",
+            "description": (feed_info.get("description") or feed_info.get("summary") or "") if feed_info else "",
+            "author": (feed_info.get("author") or feed_info.get("itunes_author") or "") if feed_info else "",
+            "website_url": feed_info.get("link", "") if feed_info else "",
+        }
 
         episodes = []
         for entry in d.entries:
@@ -103,11 +113,88 @@ def fetch_feed_episodes(feed_url: str) -> Tuple[List[Dict[str, Any]], Optional[s
                 "duration_secs": _parse_duration(entry.get("itunes_duration")),
             })
 
-        FEED_CACHE[feed_url] = (episodes, now, artwork_url)
-        return episodes, artwork_url
+        FEED_CACHE[feed_url] = (episodes, now, artwork_url, feed_meta)
+        return episodes, artwork_url, feed_meta
     except Exception as e:
         log_system_event("ERROR", "Feed", f"Error fetching RSS feed '{feed_url}': {e}")
-        return [], None
+        return [], None, {"title": "", "description": "", "author": "", "website_url": ""}
+
+
+def fetch_feed_episodes(feed_url: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+    """
+    Fetch and parse all episodes from an RSS feed.
+    Returns (episodes_list, feed_artwork_url).
+    """
+    episodes, artwork_url, _ = fetch_feed_episodes_with_meta(feed_url)
+    return episodes, artwork_url
+
+def fetch_feed_preview(feed_url: str) -> Dict[str, Any]:
+    """
+    Fetch feed metadata (title, author, description, artwork) and recent episodes for preview.
+    """
+    try:
+        r = requests.get(feed_url, headers={"User-Agent": "Polarr/2.0"}, timeout=12)
+        r.raise_for_status()
+        d = feedparser.parse(r.content)
+
+        feed_info = getattr(d, "feed", {})
+        title = feed_info.get("title", "")
+        description = feed_info.get("description") or feed_info.get("summary") or ""
+        author = feed_info.get("author") or feed_info.get("itunes_author") or ""
+
+        artwork_url = None
+        if "image" in feed_info and hasattr(feed_info.image, "href"):
+            artwork_url = feed_info.image.href
+        elif "image" in feed_info and isinstance(feed_info.image, dict) and "href" in feed_info.image:
+            artwork_url = feed_info.image["href"]
+        elif "itunes_image" in feed_info:
+            artwork_url = feed_info.itunes_image
+
+        episodes = []
+        for entry in d.entries[:40]:
+            guid = entry.get("id") or entry.get("guid") or ""
+            pub_date = None
+            if hasattr(entry, "published_parsed") and entry.published_parsed:
+                pub_date = datetime(*entry.published_parsed[:6])
+            elif hasattr(entry, "updated_parsed") and entry.updated_parsed:
+                pub_date = datetime(*entry.updated_parsed[:6])
+
+            enclosure_url = ""
+            for enc in entry.get("enclosures", []):
+                if enc.get("href"):
+                    enclosure_url = enc.get("href")
+                    break
+
+            episodes.append({
+                "guid": str(guid).strip(),
+                "title": entry.get("title", "Untitled Episode"),
+                "description": entry.get("summary", ""),
+                "pub_date": pub_date.isoformat() if pub_date else None,
+                "link": entry.get("link", ""),
+                "enclosure_url": enclosure_url,
+                "duration_secs": _parse_duration(entry.get("itunes_duration")),
+            })
+
+        return {
+            "title": title,
+            "feed_url": feed_url,
+            "description": description,
+            "artwork_url": artwork_url,
+            "author": author,
+            "episode_count": len(d.entries),
+            "episodes": episodes
+        }
+    except Exception as e:
+        log_system_event("ERROR", "Feed", f"Error previewing RSS feed '{feed_url}': {e}")
+        return {
+            "title": "",
+            "feed_url": feed_url,
+            "description": "",
+            "artwork_url": None,
+            "author": "",
+            "episode_count": 0,
+            "episodes": []
+        }
 
 def generate_proxy_feed_xml(podcast, played_guids: Set[str]) -> Optional[bytes]:
     """

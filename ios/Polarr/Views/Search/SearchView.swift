@@ -3,7 +3,7 @@ import SwiftData
 
 public struct SearchView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(filter: #Predicate<PodcastItem> { $0.isSubscribed }) private var subscribedPodcasts: [PodcastItem]
+    @Query private var allPodcasts: [PodcastItem]
 
     @State private var queryText: String = ""
     @State private var results: [APISearchResult] = []
@@ -13,8 +13,23 @@ public struct SearchView: View {
     @State private var showSettings: Bool = false
     @State private var directRSSUrl: String = ""
     @State private var isSubscribing: Bool = false
+    @State private var browseTarget: PodcastTarget? = nil
 
     public init() {}
+
+    private var subscribedPodcasts: [PodcastItem] {
+        allPodcasts.filter { $0.isSubscribed }
+    }
+
+    private func target(for item: APISearchResult) -> PodcastTarget {
+        let cleanTarget = item.feed_url.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if let local = allPodcasts.first(where: {
+            $0.feedUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/")) == cleanTarget
+        }) {
+            return PodcastTarget(podcast: local)
+        }
+        return PodcastTarget(searchResult: item)
+    }
 
     public var body: some View {
         NavigationStack {
@@ -60,6 +75,9 @@ public struct SearchView: View {
             .onSubmit(of: .search) {
                 performSearch()
             }
+            .navigationDestination(item: $browseTarget) { target in
+                PodcastDetailView(target: target)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
@@ -93,40 +111,51 @@ public struct SearchView: View {
         let isAlreadySubscribed = subscribedPodcasts.contains {
             $0.feedUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/")) == item.feed_url.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         }
+        let targetPod = target(for: item)
 
         return HStack(spacing: 12) {
-            AsyncArtworkView(urlString: item.artwork_url, size: 56, cornerRadius: 12)
+            NavigationLink(destination: PodcastDetailView(target: targetPod)) {
+                HStack(spacing: 12) {
+                    AsyncArtworkView(urlString: item.artwork_url, size: 56, cornerRadius: 12)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title ?? "Untitled")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(BrandTheme.textPrimary)
-                    .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.title ?? "Untitled")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(BrandTheme.textPrimary)
+                            .lineLimit(1)
+                            .multilineTextAlignment(.leading)
 
-                if let author = item.author, !author.isEmpty {
-                    Text(author)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(BrandTheme.textSecondary)
-                        .lineLimit(1)
-                }
+                        if let author = item.author, !author.isEmpty {
+                            Text(author)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(BrandTheme.textSecondary)
+                                .lineLimit(1)
+                                .multilineTextAlignment(.leading)
+                        }
 
-                if let epCount = item.episode_count {
-                    Text("\(epCount) episodes")
-                        .font(.system(size: 11))
-                        .foregroundStyle(BrandTheme.textMuted)
+                        if let epCount = item.episode_count {
+                            Text("\(epCount) episodes")
+                                .font(.system(size: 11))
+                                .foregroundStyle(BrandTheme.textMuted)
+                        }
+                    }
                 }
             }
+            .buttonStyle(.plain)
 
             Spacer()
 
             if isAlreadySubscribed {
-                Label("Subscribed", systemImage: "checkmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(BrandTheme.emerald)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(BrandTheme.emerald.opacity(0.15))
-                    .clipShape(Capsule())
+                NavigationLink(destination: PodcastDetailView(target: targetPod)) {
+                    Label("Subscribed", systemImage: "checkmark")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(BrandTheme.emerald)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(BrandTheme.emerald.opacity(0.15))
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
             } else {
                 Button {
                     subscribe(to: item)
@@ -157,7 +186,7 @@ public struct SearchView: View {
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(BrandTheme.textPrimary)
 
-            Text("Search across millions of podcasts powered by the open PodcastIndex directory, or add any private RSS feed directly.")
+            Text("Search across millions of podcasts powered by PodcastIndex, browse episodes without subscribing, or open any RSS feed directly.")
                 .font(.system(size: 14))
                 .foregroundStyle(BrandTheme.textSecondary)
                 .multilineTextAlignment(.center)
@@ -168,7 +197,7 @@ public struct SearchView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "link")
-                    Text("Subscribe by RSS Feed URL")
+                    Text("Open or Subscribe by RSS URL")
                 }
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(BrandTheme.cyan)
@@ -188,7 +217,7 @@ public struct SearchView: View {
                 BrandTheme.bgPrimary.ignoresSafeArea()
 
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("Enter the RSS Feed URL of any podcast to subscribe directly.")
+                    Text("Enter the RSS Feed URL of any podcast to browse its episodes or subscribe directly.")
                         .font(.system(size: 14))
                         .foregroundStyle(BrandTheme.textSecondary)
 
@@ -207,24 +236,43 @@ public struct SearchView: View {
 
                     Spacer()
 
-                    Button {
-                        subscribeDirectRSS()
-                    } label: {
-                        HStack {
-                            if isSubscribing {
-                                ProgressView().tint(.black)
-                            } else {
-                                Text("Subscribe")
-                            }
+                    VStack(spacing: 10) {
+                        Button {
+                            let url = directRSSUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !url.isEmpty else { return }
+                            showRSSSheet = false
+                            directRSSUrl = ""
+                            browseTarget = PodcastTarget(feedUrl: url, title: "Podcast")
+                        } label: {
+                            Text("Browse Without Subscribing")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(BrandTheme.cyan)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 13)
+                                .background(BrandTheme.bgSecondary)
+                                .clipShape(RoundedRectangle(cornerRadius: 14))
                         }
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.black)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(BrandTheme.brandGradient)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .disabled(directRSSUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubscribing)
+
+                        Button {
+                            subscribeDirectRSS()
+                        } label: {
+                            HStack {
+                                if isSubscribing {
+                                    ProgressView().tint(.black)
+                                } else {
+                                    Text("Subscribe")
+                                }
+                            }
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(Color.black)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(BrandTheme.brandGradient)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                        }
+                        .disabled(directRSSUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubscribing)
                     }
-                    .disabled(directRSSUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubscribing)
                 }
                 .padding(20)
             }
@@ -263,7 +311,7 @@ public struct SearchView: View {
                     title: item.title,
                     artworkUrl: item.artwork_url
                 )
-                await SyncManager.shared.sync(modelContext: modelContext)
+                await SyncManager.shared.sync(modelContext: modelContext, force: true)
             } catch {
                 print("Failed to subscribe: \(error)")
             }
@@ -278,7 +326,7 @@ public struct SearchView: View {
         Task {
             do {
                 _ = try await APIClient.shared.subscribePodcast(feedUrl: url)
-                await SyncManager.shared.sync(modelContext: modelContext)
+                await SyncManager.shared.sync(modelContext: modelContext, force: true)
                 isSubscribing = false
                 showRSSSheet = false
                 directRSSUrl = ""

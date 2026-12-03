@@ -11,9 +11,11 @@
 		0C18B4E2456D015A7F9EADE5 /* JournalEntryDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE182F25C17CACCBD5B3B08F /* JournalEntryDetailView.swift */; };
 		0EC5260FCAE8150DD1A048E6 /* AudioEffectsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ECD5E4485788454FF08D077 /* AudioEffectsManager.swift */; };
 		17B8C87A2445ABDFAF0A5AF9 /* EpisodeDetailSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC398E359BAC06B44043BA7F /* EpisodeDetailSheet.swift */; };
+		1E5E23809646CE59B6FB6ED5 /* PodcastTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18371F536939F06ED46FB3E1 /* PodcastTarget.swift */; };
 		1F3ECE11717C7EFD01FE841A /* PlaylistDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B884593570F178B82C07B2DD /* PlaylistDetailView.swift */; };
 		266022147C3C5B7E9DA6D46B /* AddToPlaylistSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06D75CAF65652020597D08A1 /* AddToPlaylistSheet.swift */; };
 		2790DD3B1548C497C9C84523 /* QueueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E096CFEE2444856A0033814 /* QueueView.swift */; };
+		281F58237D787FB871D88052 /* ShareLinksSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 270E643ED226AF4409CB8EE9 /* ShareLinksSheet.swift */; };
 		3007F5E64E5631D4F75F8095 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45EAE42A79C76F58D25A2072 /* SettingsView.swift */; };
 		3F27EC186E4F1B32A0C5623E /* MiniPlayerBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0F3D9343D131855DF7AE3D5 /* MiniPlayerBar.swift */; };
 		495471E7F9B325C023CB83EC /* AudioEffectsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8FFB552BB06860C9661F6FC /* AudioEffectsSheet.swift */; };
@@ -26,6 +28,7 @@
 		5EEBE0A5F91AF0FFD8D12C82 /* SleepTimerManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 263562E64EB9CC822A49C652 /* SleepTimerManager.swift */; };
 		6A478FA042AA6C1A536FBAAC /* ArtworkColorExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CCB35395593CC3DB55890CD /* ArtworkColorExtractor.swift */; };
 		70FCF8ABF5DFF529E09B19E1 /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A2666C194AE4DABC8D606F5 /* NowPlayingView.swift */; };
+		73EF9C757607F314FDC8B308 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 45822CAD5487862D3675F0BA /* Assets.xcassets */; };
 		7CB12113ABC4413D074A38DB /* PlaylistItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD60F6BE53A9F98C4D1883A2 /* PlaylistItem.swift */; };
 		8E859B08DB300D7C163E2877 /* EpisodeCacheManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F28290B79B03CC9CE661BE17 /* EpisodeCacheManager.swift */; };
 		913044ED34727E39871AA758 /* BrandTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68784F064389D4D370E58E58 /* BrandTheme.swift */; };
@@ -35,6 +38,7 @@
 		A495597B70E537C6B4217DD6 /* TranscriptLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A948147153EF10647DFAD99C /* TranscriptLine.swift */; };
 		A4CEBFF97035B03EDABF1AA0 /* QueueEpisodeItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00D990F5ABB6DBE3C8C22E88 /* QueueEpisodeItem.swift */; };
 		B15080D6973726C3F42EB834 /* UpNextDrawerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD92CFECE598E4D406EB087 /* UpNextDrawerSheet.swift */; };
+		B24730F9CE212144C69A98C3 /* FlowHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780B6CE9A27D0A360F80FB13 /* FlowHelper.swift */; };
 		B433F56E7FE0B055B53EF8CD /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11DAD964B4A004605207AE7 /* APIClient.swift */; };
 		B65B61249EEF21D695F91DD6 /* SleepTimerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E11A8884F27DED958D23411B /* SleepTimerSheet.swift */; };
 		BC17AF0DB33CF4E665BEA2DF /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74E07A54024B294B238A4126 /* SearchView.swift */; };
@@ -50,6 +54,7 @@
 		D1DFE15C6A2E770849976961 /* ArtworkPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EC90E880B3D312D9FA4E58B /* ArtworkPalette.swift */; };
 		D7BEC0FA4BB75707F4E4F878 /* CarDrivingModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E58CA69DE30EBC19D8105E94 /* CarDrivingModeView.swift */; };
 		DFD68424900EA7E51DC98002 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C7298A9F47DC76D3310BB26 /* LibraryView.swift */; };
+		E74D6868AC0898C02C203523 /* QueueManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F58CB6BA8BF43861B86B114 /* QueueManager.swift */; };
 		E83F33B2848D2AFB911E29BC /* PlaylistEpisodeItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C360D0101726D63AD989500 /* PlaylistEpisodeItem.swift */; };
 		E85B17C3AA860D2C28638281 /* JournalNoteSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 633530DA6FF9C3907A0A7BF1 /* JournalNoteSheet.swift */; };
 		F4DBFADE5F87BA89A07DC975 /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89B2D786C1AF773A33332FEE /* DownloadManager.swift */; };
@@ -61,12 +66,16 @@
 		00D990F5ABB6DBE3C8C22E88 /* QueueEpisodeItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueEpisodeItem.swift; sourceTree = "<group>"; };
 		06D75CAF65652020597D08A1 /* AddToPlaylistSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddToPlaylistSheet.swift; sourceTree = "<group>"; };
 		0CD2CAED1B0C21EBF72A9249 /* StatsDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsDashboardView.swift; sourceTree = "<group>"; };
+		18371F536939F06ED46FB3E1 /* PodcastTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastTarget.swift; sourceTree = "<group>"; };
 		1C4B88A4777507BD5DBE26ED /* JournalEntryItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalEntryItem.swift; sourceTree = "<group>"; };
 		2209A320F9644FC7FE379FB6 /* PodcastDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastDetailView.swift; sourceTree = "<group>"; };
 		263562E64EB9CC822A49C652 /* SleepTimerManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepTimerManager.swift; sourceTree = "<group>"; };
+		270E643ED226AF4409CB8EE9 /* ShareLinksSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareLinksSheet.swift; sourceTree = "<group>"; };
 		2C7298A9F47DC76D3310BB26 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		3779A1C1F737F29799891A0D /* PolarrAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolarrAppIntents.swift; sourceTree = "<group>"; };
+		3F58CB6BA8BF43861B86B114 /* QueueManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueManager.swift; sourceTree = "<group>"; };
 		40473F7F1A3844BCC64B1C83 /* SyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncManager.swift; sourceTree = "<group>"; };
+		45822CAD5487862D3675F0BA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		45EAE42A79C76F58D25A2072 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		4EC90E880B3D312D9FA4E58B /* ArtworkPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkPalette.swift; sourceTree = "<group>"; };
 		633530DA6FF9C3907A0A7BF1 /* JournalNoteSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalNoteSheet.swift; sourceTree = "<group>"; };
@@ -75,6 +84,7 @@
 		68784F064389D4D370E58E58 /* BrandTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandTheme.swift; sourceTree = "<group>"; };
 		68B19B5FAB091DAF665DF582 /* PlaylistsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistsView.swift; sourceTree = "<group>"; };
 		74E07A54024B294B238A4126 /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
+		780B6CE9A27D0A360F80FB13 /* FlowHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowHelper.swift; sourceTree = "<group>"; };
 		7C360D0101726D63AD989500 /* PlaylistEpisodeItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistEpisodeItem.swift; sourceTree = "<group>"; };
 		82A5073B2CD2408035682F53 /* PodcastItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastItem.swift; sourceTree = "<group>"; };
 		89B2D786C1AF773A33332FEE /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadManager.swift; sourceTree = "<group>"; };
@@ -137,6 +147,7 @@
 				CD60F6BE53A9F98C4D1883A2 /* PlaylistItem.swift */,
 				D2FFC245C39C5280B0AC69DA /* PodcastChapter.swift */,
 				82A5073B2CD2408035682F53 /* PodcastItem.swift */,
+				18371F536939F06ED46FB3E1 /* PodcastTarget.swift */,
 				00D990F5ABB6DBE3C8C22E88 /* QueueEpisodeItem.swift */,
 				A948147153EF10647DFAD99C /* TranscriptLine.swift */,
 			);
@@ -146,6 +157,7 @@
 		3B30F47FC3A6E5D31F4D292D /* Polarr */ = {
 			isa = PBXGroup;
 			children = (
+				45822CAD5487862D3675F0BA /* Assets.xcassets */,
 				9931CEC8491A21FE0BAFA19E /* Info.plist */,
 				71AB53CE09BE259D93E1E88F /* App */,
 				9C03BEEED9F599D3B38EF75A /* AppIntents */,
@@ -264,7 +276,9 @@
 				FB21FAD887A81B855BEAD911 /* AudioManager.swift */,
 				89B2D786C1AF773A33332FEE /* DownloadManager.swift */,
 				F28290B79B03CC9CE661BE17 /* EpisodeCacheManager.swift */,
+				780B6CE9A27D0A360F80FB13 /* FlowHelper.swift */,
 				8F2FEC286FC32E3634E0BDBB /* PlaylistManager.swift */,
+				3F58CB6BA8BF43861B86B114 /* QueueManager.swift */,
 				263562E64EB9CC822A49C652 /* SleepTimerManager.swift */,
 				40473F7F1A3844BCC64B1C83 /* SyncManager.swift */,
 				FBC31F240FD47324D7E28FA8 /* TranscriptService.swift */,
@@ -288,6 +302,7 @@
 				E58CA69DE30EBC19D8105E94 /* CarDrivingModeView.swift */,
 				633530DA6FF9C3907A0A7BF1 /* JournalNoteSheet.swift */,
 				9A2666C194AE4DABC8D606F5 /* NowPlayingView.swift */,
+				270E643ED226AF4409CB8EE9 /* ShareLinksSheet.swift */,
 				E11A8884F27DED958D23411B /* SleepTimerSheet.swift */,
 				9FA6D913AD2F956320933BCA /* TranscriptSheet.swift */,
 				AAD92CFECE598E4D406EB087 /* UpNextDrawerSheet.swift */,
@@ -303,6 +318,7 @@
 			buildConfigurationList = 99725381A745BA6D7BD55469 /* Build configuration list for PBXNativeTarget "Polarr" */;
 			buildPhases = (
 				FFF1FE7DB62116E477DF688A /* Sources */,
+				40D2A97703FCD1B65400FE11 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -325,7 +341,7 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					AEBECF485834A5F58FA7D8DF = {
-						DevelopmentTeam = JM65HN37L3;
+						DevelopmentTeam = 7Q735N778K;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -349,6 +365,17 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		40D2A97703FCD1B65400FE11 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				73EF9C757607F314FDC8B308 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		FFF1FE7DB62116E477DF688A /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -370,6 +397,7 @@
 				F4DBFADE5F87BA89A07DC975 /* DownloadManager.swift in Sources */,
 				8E859B08DB300D7C163E2877 /* EpisodeCacheManager.swift in Sources */,
 				17B8C87A2445ABDFAF0A5AF9 /* EpisodeDetailSheet.swift in Sources */,
+				B24730F9CE212144C69A98C3 /* FlowHelper.swift in Sources */,
 				522E267E1F8BBF834F1A5BFF /* InboxView.swift in Sources */,
 				0C18B4E2456D015A7F9EADE5 /* JournalEntryDetailView.swift in Sources */,
 				D143ACF4ABBD736F6B38859F /* JournalEntryItem.swift in Sources */,
@@ -387,13 +415,16 @@
 				C723F1902DA8A4EB61BC0545 /* PodcastChapter.swift in Sources */,
 				5952E7757C8AC39EB3A08F2F /* PodcastDetailView.swift in Sources */,
 				93C07FAB3C0E645501E7821E /* PodcastItem.swift in Sources */,
+				1E5E23809646CE59B6FB6ED5 /* PodcastTarget.swift in Sources */,
 				C29F69D3BA00BCCCBB76274B /* PolarrApp.swift in Sources */,
 				56CAFD4DC878BC13525B657C /* PolarrAppIntents.swift in Sources */,
 				A4CEBFF97035B03EDABF1AA0 /* QueueEpisodeItem.swift in Sources */,
+				E74D6868AC0898C02C203523 /* QueueManager.swift in Sources */,
 				2790DD3B1548C497C9C84523 /* QueueView.swift in Sources */,
 				532628709B105FBC62937300 /* RatingView.swift in Sources */,
 				BC17AF0DB33CF4E665BEA2DF /* SearchView.swift in Sources */,
 				3007F5E64E5631D4F75F8095 /* SettingsView.swift in Sources */,
+				281F58237D787FB871D88052 /* ShareLinksSheet.swift in Sources */,
 				5EEBE0A5F91AF0FFD8D12C82 /* SleepTimerManager.swift in Sources */,
 				B65B61249EEF21D695F91DD6 /* SleepTimerSheet.swift in Sources */,
 				FCC0504094CBBD8A4D221F33 /* StatsDashboardView.swift in Sources */,
@@ -475,9 +506,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = JM65HN37L3;
+				DEVELOPMENT_TEAM = 7Q735N778K;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = Polarr/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -551,9 +583,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = JM65HN37L3;
+				DEVELOPMENT_TEAM = 7Q735N778K;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = Polarr/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;

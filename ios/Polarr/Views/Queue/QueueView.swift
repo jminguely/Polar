@@ -4,9 +4,12 @@ import SwiftData
 public struct QueueView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \QueueEpisodeItem.position) private var queueItems: [QueueEpisodeItem]
+    @Query private var allPodcasts: [PodcastItem]
 
     @Bindable var audioManager = AudioManager.shared
     @Bindable var syncManager = SyncManager.shared
+
+    @State private var shareTarget: ShareTarget? = nil
 
     public init() {}
 
@@ -44,55 +47,120 @@ public struct QueueView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     if !queueItems.isEmpty {
                         Button("Clear") {
-                            clearQueue()
+                            QueueManager.shared.clear(modelContext: modelContext)
                         }
                         .foregroundStyle(BrandTheme.rose)
                     }
                 }
             }
+            .sheet(item: $shareTarget) { target in
+                ShareLinksSheet(target: target)
+            }
+            .onAppear {
+                QueueManager.shared.pruneCompletedEpisodes(modelContext: modelContext)
+            }
         }
+    }
+
+    private func podcastTarget(for item: QueueEpisodeItem) -> PodcastTarget {
+        if let pod = allPodcasts.first(where: { $0.id == item.podcastId }) {
+            return PodcastTarget(podcast: pod)
+        }
+        return PodcastTarget(
+            podcastId: item.podcastId,
+            title: item.podcastTitle,
+            artworkUrl: item.podcastArtworkUrl
+        )
     }
 
     private func queueRow(_ item: QueueEpisodeItem) -> some View {
         let isCurrent = audioManager.currentEpisode?.episodeGuid == item.episodeGuid
+        let matchingPod = allPodcasts.first(where: { $0.id == item.podcastId })
+        let podTarget = podcastTarget(for: item)
+        let savedProg = audioManager.getSavedProgress(for: item.episodeGuid) ?? Double(item.progressSecs)
+        let hasProgress = savedProg > 10
 
-        return HStack(spacing: 12) {
-            AsyncArtworkView(urlString: item.podcastArtworkUrl, size: 48, cornerRadius: 10)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                NavigationLink(destination: PodcastDetailView(target: podTarget)) {
+                    AsyncArtworkView(urlString: item.podcastArtworkUrl, size: 48, cornerRadius: 10)
+                }
+                .buttonStyle(.plain)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.episodeTitle)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(isCurrent ? BrandTheme.cyan : BrandTheme.textPrimary)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.episodeTitle)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(isCurrent ? BrandTheme.cyan : BrandTheme.textPrimary)
+                        .lineLimit(1)
 
-                Text(item.podcastTitle)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(BrandTheme.textSecondary)
-                    .lineLimit(1)
+                    NavigationLink(destination: PodcastDetailView(target: podTarget)) {
+                        HStack(spacing: 3) {
+                            Text(item.podcastTitle)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(BrandTheme.textSecondary)
+                                .lineLimit(1)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(BrandTheme.textMuted)
+                        }
+                    }
+                    .buttonStyle(.plain)
 
-                if let dur = item.durationSecs {
-                    Text(formatTime(seconds: dur))
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundStyle(BrandTheme.textMuted)
+                    HStack(spacing: 8) {
+                        if hasProgress, let dur = item.durationSecs, dur > 0 {
+                            let remaining = max(0, dur - Int(savedProg))
+                            Text("\(formatTime(seconds: remaining)) left")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundStyle(BrandTheme.cyan)
+                            Text("• \(formatTime(seconds: Int(savedProg))) / \(formatTime(seconds: dur))")
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                .foregroundStyle(BrandTheme.textMuted)
+                        } else if hasProgress {
+                            Text("Resume at \(formatTime(seconds: Int(savedProg)))")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundStyle(BrandTheme.cyan)
+                        } else if let dur = item.durationSecs {
+                            Text(formatTime(seconds: dur))
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                .foregroundStyle(BrandTheme.textMuted)
+                        }
+                    }
+                }
+
+                Spacer()
+
+                if isCurrent {
+                    Button {
+                        audioManager.togglePlayPause()
+                    } label: {
+                        Image(systemName: audioManager.isPlaying ? "waveform" : "pause.circle.fill")
+                            .font(.system(size: 20))
+                            .foregroundStyle(BrandTheme.cyan)
+                            .symbolEffect(.variableColor.iterative, isActive: audioManager.isPlaying)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button {
+                        QueueManager.shared.playQueuedItem(item, modelContext: modelContext)
+                    } label: {
+                        Image(systemName: "play.circle")
+                            .font(.system(size: 24))
+                            .foregroundStyle(BrandTheme.textSecondary)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
 
-            Spacer()
-
-            if isCurrent {
-                Image(systemName: audioManager.isPlaying ? "waveform" : "pause.circle.fill")
-                    .font(.system(size: 20))
-                    .foregroundStyle(BrandTheme.cyan)
-                    .symbolEffect(.variableColor.iterative, isActive: audioManager.isPlaying)
-            } else {
-                Button {
-                    playQueueItem(item)
-                } label: {
-                    Image(systemName: "play.circle")
-                        .font(.system(size: 24))
-                        .foregroundStyle(BrandTheme.textSecondary)
+            // Progress bar on partially played queue items
+            if hasProgress, let dur = item.durationSecs, dur > 0 {
+                let ratio = min(1.0, max(0.0, savedProg / Double(dur)))
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.12))
+                        Capsule().fill(BrandTheme.cyan).frame(width: geo.size.width * CGFloat(ratio))
+                    }
                 }
-                .buttonStyle(.plain)
+                .frame(height: 3)
             }
         }
         .padding(12)
@@ -101,6 +169,44 @@ public struct QueueView: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(isCurrent ? BrandTheme.cyan.opacity(0.6) : Color.clear, lineWidth: 1.5)
         )
+        .contextMenu {
+            NavigationLink(destination: PodcastDetailView(target: podTarget)) {
+                Label("View Podcast (\(item.podcastTitle))", systemImage: "radio")
+            }
+
+            Button {
+                QueueManager.shared.playQueuedItem(item, modelContext: modelContext)
+            } label: {
+                Label(hasProgress ? "Resume Now" : "Play Now", systemImage: "play.fill")
+            }
+
+            Button {
+                QueueManager.shared.moveToTop(episodeGuid: item.episodeGuid, modelContext: modelContext)
+            } label: {
+                Label("Move to Top", systemImage: "arrow.up.to.line")
+            }
+
+            Button {
+                shareTarget = ShareTarget(
+                    podcastId: item.podcastId,
+                    feedUrl: matchingPod?.feedUrl,
+                    podcastTitle: item.podcastTitle,
+                    artworkUrl: item.podcastArtworkUrl,
+                    episodeGuid: item.episodeGuid,
+                    episodeTitle: item.episodeTitle
+                )
+            } label: {
+                Label("Share Episode", systemImage: "square.and.arrow.up")
+            }
+
+            Divider()
+
+            Button(role: .destructive) {
+                QueueManager.shared.remove(episodeGuid: item.episodeGuid, modelContext: modelContext)
+            } label: {
+                Label("Remove from Queue", systemImage: "trash")
+            }
+        }
     }
 
     private var emptyQueueView: some View {
@@ -121,53 +227,16 @@ public struct QueueView: View {
         }
     }
 
-    private func playQueueItem(_ item: QueueEpisodeItem) {
-        guard let enc = item.enclosureUrl, !enc.isEmpty else { return }
-        let playable = PlayableEpisode(
-            podcastId: item.podcastId,
-            podcastTitle: item.podcastTitle,
-            podcastArtworkUrl: item.podcastArtworkUrl,
-            episodeGuid: item.episodeGuid,
-            episodeTitle: item.episodeTitle,
-            enclosureUrl: enc,
-            durationSecs: item.durationSecs
-        )
-        audioManager.play(episode: playable, startAt: Double(item.progressSecs))
-    }
-
     private func moveItems(from source: IndexSet, to destination: Int) {
         var items = queueItems
         items.move(fromOffsets: source, toOffset: destination)
-        for (idx, it) in items.enumerated() {
-            it.position = idx
-        }
-        try? modelContext.save()
-
-        let ids = items.map { $0.id }
-        Task {
-            try? await APIClient.shared.reorderQueue(itemIds: ids)
-        }
+        QueueManager.shared.reorder(orderedItems: items, modelContext: modelContext)
     }
 
     private func deleteItems(at offsets: IndexSet) {
-        for idx in offsets {
-            let item = queueItems[idx]
-            let id = item.id
-            modelContext.delete(item)
-            Task {
-                try? await APIClient.shared.deleteQueueItem(itemId: id)
-            }
-        }
-        try? modelContext.save()
-    }
-
-    private func clearQueue() {
-        for it in queueItems {
-            modelContext.delete(it)
-        }
-        try? modelContext.save()
-        Task {
-            try? await APIClient.shared.clearQueue()
+        let guids = offsets.map { queueItems[$0].episodeGuid }
+        for guid in guids {
+            QueueManager.shared.remove(episodeGuid: guid, modelContext: modelContext)
         }
     }
 }

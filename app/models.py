@@ -10,6 +10,8 @@ class Podcast(Base):
     feed_url = Column(String, unique=True, index=True)
     artwork_url = Column(String, nullable=True)
     abs_id = Column(String, unique=True, nullable=True)  # Kept for backward compatibility, deprecated
+    itunes_id = Column(String, nullable=True)
+    website_url = Column(String, nullable=True)
     subscribed = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -21,6 +23,7 @@ class Podcast(Base):
     history = relationship("PlayHistory", back_populates="podcast", cascade="all, delete-orphan")
     new_episodes = relationship("NewEpisode", back_populates="podcast", cascade="all, delete-orphan")
     queue_items = relationship("QueueItem", back_populates="podcast", cascade="all, delete-orphan")
+    progress_items = relationship("EpisodeProgress", back_populates="podcast", cascade="all, delete-orphan")
 
 class PlayHistory(Base):
     __tablename__ = "play_history"
@@ -85,6 +88,17 @@ class QueueItem(Base):
     added_at = Column(DateTime, default=datetime.utcnow)
 
     podcast = relationship("Podcast", back_populates="queue_items")
+
+class EpisodeProgress(Base):
+    __tablename__ = "episode_progress"
+    id = Column(Integer, primary_key=True, index=True)
+    podcast_id = Column(Integer, ForeignKey("podcasts.id", ondelete="CASCADE"), index=True, nullable=False)
+    episode_guid = Column(String, index=True, nullable=False)
+    progress_secs = Column(Integer, default=0, nullable=False)
+    duration_secs = Column(Integer, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    podcast = relationship("Podcast", back_populates="progress_items")
 
 class DeviceSync(Base):
     __tablename__ = "device_syncs"

@@ -1,15 +1,108 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import datetime
 
 from ...database import get_db
-from ...models import Podcast, PlayHistory, QueueItem, NewEpisode, AppSetting
-from ...schemas import PodcastResponse, PodcastCreate, PodcastUpdate, EpisodeResponse
-from ...services.feed_parser import fetch_feed_episodes, clear_proxy_cache
+from ...models import Podcast, PlayHistory, QueueItem, NewEpisode, EpisodeProgress, AppSetting
+from ...schemas import (
+    PodcastResponse,
+    PodcastCreate,
+    PodcastUpdate,
+    PodcastEnsureRequest,
+    PodcastBrowseRequest,
+    PodcastBrowseResponse,
+    EpisodeResponse,
+)
+from ...services.feed_parser import (
+    fetch_feed_episodes,
+    fetch_feed_episodes_with_meta,
+    clear_proxy_cache,
+)
 from ...services.sync_service import poll_podcast_for_new_episodes
 
 router = APIRouter(prefix="/podcasts", tags=["API Podcasts"])
+
+
+def _format_podcast_response(p: Podcast, listened_count: int) -> PodcastResponse:
+    return PodcastResponse(
+        id=p.id,
+        title=p.title,
+        feed_url=p.feed_url,
+        artwork_url=p.artwork_url,
+        itunes_id=p.itunes_id,
+        website_url=p.website_url,
+        subscribed=p.subscribed,
+        sync_order=p.sync_order,
+        sync_limit=p.sync_limit,
+        sync_start_after_guid=p.sync_start_after_guid,
+        created_at=p.created_at,
+        listened_count=listened_count,
+    )
+
+
+def _find_podcast_by_feed_url(db: Session, feed_url: str) -> Optional[Podcast]:
+    clean = feed_url.strip()
+    if not clean:
+        return None
+    existing = db.query(Podcast).filter(Podcast.feed_url == clean).first()
+    if existing:
+        return existing
+    stripped = clean.rstrip("/")
+    alt = stripped if clean.endswith("/") else f"{stripped}/"
+    return db.query(Podcast).filter(Podcast.feed_url == alt).first()
+
+
+def _build_episode_responses(
+    feed_episodes: List[dict],
+    podcast_id: Optional[int],
+    db: Session,
+) -> List[EpisodeResponse]:
+    history_by_guid = {}
+    queue_guids = set()
+    progress_by_guid = {}
+
+    if podcast_id is not None:
+        history_records = db.query(PlayHistory).filter(PlayHistory.podcast_id == podcast_id).all()
+        history_by_guid = {h.episode_guid: h for h in history_records if h.episode_guid}
+
+        queue_guids = {
+            row[0]
+            for row in db.query(QueueItem.episode_guid).filter(QueueItem.podcast_id == podcast_id).all()
+            if row[0]
+        }
+
+        progress_records = db.query(EpisodeProgress).filter(EpisodeProgress.podcast_id == podcast_id).all()
+        progress_by_guid = {pr.episode_guid: pr for pr in progress_records if pr.episode_guid}
+
+    results = []
+    for ep in feed_episodes:
+        guid = ep["guid"]
+        h = history_by_guid.get(guid)
+        pr = progress_by_guid.get(guid)
+        is_played = h is not None and not h.is_skipped
+        is_skipped = h is not None and h.is_skipped
+        results.append(
+            EpisodeResponse(
+                guid=guid,
+                title=ep.get("title", "Untitled Episode"),
+                description=ep.get("description", ""),
+                pub_date=ep.get("pub_date"),
+                link=ep.get("link", ""),
+                enclosure_url=ep.get("enclosure_url", ""),
+                duration_secs=ep.get("duration_secs"),
+                played=is_played,
+                skipped=is_skipped,
+                completion_type=h.completion_type if h else None,
+                played_at=h.played_at if h else None,
+                rating=h.rating if h else None,
+                is_queued=guid in queue_guids,
+                progress_secs=0 if (is_played or is_skipped) else (pr.progress_secs if pr else 0),
+                progress_updated_at=None if (is_played or is_skipped) else (pr.updated_at if pr else None),
+            )
+        )
+    return results
+
 
 @router.get("", response_model=List[PodcastResponse])
 def list_podcasts(subscribed_only: bool = False, db: Session = Depends(get_db)):
@@ -23,65 +116,148 @@ def list_podcasts(subscribed_only: bool = False, db: Session = Depends(get_db)):
     for p in podcasts:
         listened_count = db.query(PlayHistory).filter(
             PlayHistory.podcast_id == p.id,
-            PlayHistory.is_skipped == False
+            PlayHistory.is_skipped == False,
         ).count()
-        results.append(PodcastResponse(
-            id=p.id,
-            title=p.title,
-            feed_url=p.feed_url,
-            artwork_url=p.artwork_url,
-            subscribed=p.subscribed,
-            sync_order=p.sync_order,
-            sync_limit=p.sync_limit,
-            sync_start_after_guid=p.sync_start_after_guid,
-            created_at=p.created_at,
-            listened_count=listened_count
-        ))
+        results.append(_format_podcast_response(p, listened_count))
     return results
+
+
+@router.post("/browse", response_model=PodcastBrowseResponse)
+def browse_podcast_by_feed_url(payload: PodcastBrowseRequest, db: Session = Depends(get_db)):
+    """
+    Read-only endpoint to inspect any podcast by RSS feed URL without creating a DB row.
+    Cross-references existing history/queue/progress if a Podcast record already exists.
+    """
+    clean_url = payload.feed_url.strip()
+    if not clean_url:
+        raise HTTPException(status_code=400, detail="feed_url is required")
+
+    feed_episodes, artwork_url, feed_meta = fetch_feed_episodes_with_meta(clean_url)
+    existing = _find_podcast_by_feed_url(db, clean_url)
+
+    podcast_id = existing.id if existing else None
+    listened_count = 0
+    if existing:
+        listened_count = db.query(PlayHistory).filter(
+            PlayHistory.podcast_id == existing.id,
+            PlayHistory.is_skipped == False,
+        ).count()
+
+    episodes = _build_episode_responses(feed_episodes, podcast_id, db)
+
+    return PodcastBrowseResponse(
+        podcast_id=podcast_id,
+        title=(existing.title if existing and existing.title else feed_meta.get("title") or "Podcast"),
+        feed_url=existing.feed_url if existing else clean_url,
+        artwork_url=(existing.artwork_url if existing and existing.artwork_url else artwork_url),
+        author=feed_meta.get("author") or None,
+        description=feed_meta.get("description") or None,
+        website_url=(existing.website_url if existing and existing.website_url else (feed_meta.get("website_url") or None)),
+        itunes_id=existing.itunes_id if existing else None,
+        subscribed=existing.subscribed if existing else False,
+        sync_order=existing.sync_order if existing else "newest_first",
+        listened_count=listened_count,
+        episodes=episodes,
+    )
+
+
+@router.post("/ensure", response_model=PodcastResponse)
+def ensure_podcast(payload: PodcastEnsureRequest, db: Session = Depends(get_db)):
+    """
+    Lazily ensure a Podcast DB row exists for an unsubscribed podcast interaction
+    (play, queue, playlist, progress, journal) without subscribing to it.
+    """
+    clean_url = payload.feed_url.strip()
+    if not clean_url:
+        raise HTTPException(status_code=400, detail="feed_url is required")
+
+    existing = _find_podcast_by_feed_url(db, clean_url)
+    if existing:
+        changed = False
+        if payload.artwork_url and not existing.artwork_url:
+            existing.artwork_url = payload.artwork_url
+            changed = True
+        if payload.website_url and not existing.website_url:
+            existing.website_url = payload.website_url
+            changed = True
+        if payload.itunes_id and not existing.itunes_id:
+            existing.itunes_id = payload.itunes_id
+            changed = True
+        if changed:
+            db.commit()
+            db.refresh(existing)
+        listened_count = db.query(PlayHistory).filter(
+            PlayHistory.podcast_id == existing.id,
+            PlayHistory.is_skipped == False,
+        ).count()
+        return _format_podcast_response(existing, listened_count)
+
+    title = payload.title
+    artwork_url = payload.artwork_url
+    website_url = payload.website_url
+
+    if not title or not artwork_url or not website_url:
+        _, feed_art, feed_meta = fetch_feed_episodes_with_meta(clean_url)
+        if feed_art and not artwork_url:
+            artwork_url = feed_art
+        if feed_meta.get("title") and not title:
+            title = feed_meta["title"]
+        if feed_meta.get("website_url") and not website_url:
+            website_url = feed_meta["website_url"]
+
+    sync_order_setting = db.query(AppSetting).filter(AppSetting.key == "default_sync_order").first()
+    sync_limit_setting = db.query(AppSetting).filter(AppSetting.key == "default_sync_limit").first()
+
+    podcast = Podcast(
+        title=(title or "Podcast").strip(),
+        feed_url=clean_url,
+        artwork_url=artwork_url,
+        website_url=website_url,
+        itunes_id=payload.itunes_id,
+        subscribed=False,
+        sync_order=sync_order_setting.value if sync_order_setting else "oldest_first",
+        sync_limit=int(sync_limit_setting.value) if sync_limit_setting else 5,
+        created_at=datetime.utcnow(),
+    )
+    db.add(podcast)
+    db.commit()
+    db.refresh(podcast)
+    return _format_podcast_response(podcast, 0)
+
 
 @router.post("", response_model=PodcastResponse, status_code=201)
 def create_podcast(
     payload: PodcastCreate,
     background_tasks: BackgroundTasks,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """Subscribe to a new podcast by feed URL."""
     feed_url = payload.feed_url.strip()
-    existing = db.query(Podcast).filter(Podcast.feed_url == feed_url).first()
+    existing = _find_podcast_by_feed_url(db, feed_url)
     if existing:
         if not existing.subscribed:
             existing.subscribed = True
             db.commit()
             background_tasks.add_task(poll_podcast_for_new_episodes, existing, db)
-        return PodcastResponse(
-            id=existing.id,
-            title=existing.title,
-            feed_url=existing.feed_url,
-            artwork_url=existing.artwork_url,
-            subscribed=existing.subscribed,
-            sync_order=existing.sync_order,
-            sync_limit=existing.sync_limit,
-            sync_start_after_guid=existing.sync_start_after_guid,
-            created_at=existing.created_at,
-            listened_count=0
-        )
+        listened_count = db.query(PlayHistory).filter(
+            PlayHistory.podcast_id == existing.id,
+            PlayHistory.is_skipped == False,
+        ).count()
+        return _format_podcast_response(existing, listened_count)
 
     title = payload.title
     artwork_url = payload.artwork_url
+    website_url = None
 
     # If title or artwork not provided, parse upstream RSS feed
     if not title or not artwork_url:
-        feed_eps, feed_art = fetch_feed_episodes(feed_url)
+        _, feed_art, feed_meta = fetch_feed_episodes_with_meta(feed_url)
         if feed_art and not artwork_url:
             artwork_url = feed_art
+        if feed_meta.get("website_url"):
+            website_url = feed_meta["website_url"]
         if not title:
-            # Fallback title from feed
-            import feedparser
-            d = feedparser.parse(feed_url)
-            if hasattr(d, "feed") and "title" in d.feed:
-                title = d.feed.title
-            else:
-                title = "New Podcast"
+            title = feed_meta.get("title") or "New Podcast"
 
     sync_order_setting = db.query(AppSetting).filter(AppSetting.key == "default_sync_order").first()
     sync_limit_setting = db.query(AppSetting).filter(AppSetting.key == "default_sync_limit").first()
@@ -93,11 +269,12 @@ def create_podcast(
         title=title,
         feed_url=feed_url,
         artwork_url=artwork_url,
+        website_url=website_url,
         subscribed=True,
         sync_order=default_sync_order,
         sync_limit=default_sync_limit,
         sync_start_after_guid=payload.sync_start_after_guid,
-        created_at=datetime.utcnow()
+        created_at=datetime.utcnow(),
     )
     db.add(podcast)
     db.commit()
@@ -105,18 +282,8 @@ def create_podcast(
 
     background_tasks.add_task(poll_podcast_for_new_episodes, podcast, db)
 
-    return PodcastResponse(
-        id=podcast.id,
-        title=podcast.title,
-        feed_url=podcast.feed_url,
-        artwork_url=podcast.artwork_url,
-        subscribed=podcast.subscribed,
-        sync_order=podcast.sync_order,
-        sync_limit=podcast.sync_limit,
-        sync_start_after_guid=podcast.sync_start_after_guid,
-        created_at=podcast.created_at,
-        listened_count=0
-    )
+    return _format_podcast_response(podcast, 0)
+
 
 @router.get("/{podcast_id}", response_model=PodcastResponse)
 def get_podcast(podcast_id: int, db: Session = Depends(get_db)):
@@ -127,21 +294,11 @@ def get_podcast(podcast_id: int, db: Session = Depends(get_db)):
 
     listened_count = db.query(PlayHistory).filter(
         PlayHistory.podcast_id == podcast.id,
-        PlayHistory.is_skipped == False
+        PlayHistory.is_skipped == False,
     ).count()
 
-    return PodcastResponse(
-        id=podcast.id,
-        title=podcast.title,
-        feed_url=podcast.feed_url,
-        artwork_url=podcast.artwork_url,
-        subscribed=podcast.subscribed,
-        sync_order=podcast.sync_order,
-        sync_limit=podcast.sync_limit,
-        sync_start_after_guid=podcast.sync_start_after_guid,
-        created_at=podcast.created_at,
-        listened_count=listened_count
-    )
+    return _format_podcast_response(podcast, listened_count)
+
 
 @router.patch("/{podcast_id}", response_model=PodcastResponse)
 def update_podcast(podcast_id: int, payload: PodcastUpdate, db: Session = Depends(get_db)):
@@ -170,21 +327,11 @@ def update_podcast(podcast_id: int, payload: PodcastUpdate, db: Session = Depend
 
     listened_count = db.query(PlayHistory).filter(
         PlayHistory.podcast_id == podcast.id,
-        PlayHistory.is_skipped == False
+        PlayHistory.is_skipped == False,
     ).count()
 
-    return PodcastResponse(
-        id=podcast.id,
-        title=podcast.title,
-        feed_url=podcast.feed_url,
-        artwork_url=podcast.artwork_url,
-        subscribed=podcast.subscribed,
-        sync_order=podcast.sync_order,
-        sync_limit=podcast.sync_limit,
-        sync_start_after_guid=podcast.sync_start_after_guid,
-        created_at=podcast.created_at,
-        listened_count=listened_count
-    )
+    return _format_podcast_response(podcast, listened_count)
+
 
 @router.delete("/{podcast_id}")
 def delete_podcast(podcast_id: int, hard: bool = False, db: Session = Depends(get_db)):
@@ -203,47 +350,27 @@ def delete_podcast(podcast_id: int, hard: bool = False, db: Session = Depends(ge
         db.commit()
         return {"status": "ok", "message": f"Unsubscribed from '{podcast.title}'."}
 
+
 @router.get("/{podcast_id}/episodes", response_model=List[EpisodeResponse])
 def get_podcast_episodes(podcast_id: int, db: Session = Depends(get_db)):
-    """Fetch feed episodes cross-referenced with PlayHistory and QueueItem."""
+    """Fetch feed episodes cross-referenced with PlayHistory, QueueItem, and EpisodeProgress."""
     podcast = db.query(Podcast).filter(Podcast.id == podcast_id).first()
     if not podcast:
         raise HTTPException(status_code=404, detail="Podcast not found")
 
-    feed_episodes, artwork = fetch_feed_episodes(podcast.feed_url)
+    feed_episodes, artwork, feed_meta = fetch_feed_episodes_with_meta(podcast.feed_url)
+    changed = False
     if artwork and not podcast.artwork_url:
         podcast.artwork_url = artwork
+        changed = True
+    if feed_meta.get("website_url") and not podcast.website_url:
+        podcast.website_url = feed_meta["website_url"]
+        changed = True
+    if changed:
         db.commit()
 
-    # Load history for this podcast
-    history_records = db.query(PlayHistory).filter(PlayHistory.podcast_id == podcast_id).all()
-    history_by_guid = {h.episode_guid: h for h in history_records if h.episode_guid}
+    return _build_episode_responses(feed_episodes, podcast_id, db)
 
-    # Load queue items for this podcast
-    queue_guids = {
-        row[0] for row in db.query(QueueItem.episode_guid).filter(QueueItem.podcast_id == podcast_id).all() if row[0]
-    }
-
-    results = []
-    for ep in feed_episodes:
-        guid = ep["guid"]
-        h = history_by_guid.get(guid)
-        results.append(EpisodeResponse(
-            guid=guid,
-            title=ep.get("title", "Untitled Episode"),
-            description=ep.get("description", ""),
-            pub_date=ep.get("pub_date"),
-            link=ep.get("link", ""),
-            enclosure_url=ep.get("enclosure_url", ""),
-            duration_secs=ep.get("duration_secs"),
-            played=h is not None and not h.is_skipped,
-            skipped=h is not None and h.is_skipped,
-            completion_type=h.completion_type if h else None,
-            played_at=h.played_at if h else None,
-            rating=h.rating if h else None,
-            is_queued=guid in queue_guids
-        ))
-    return results
 
 @router.post("/{podcast_id}/episodes/{episode_guid:path}/toggle-skip")
 def toggle_episode_skip(podcast_id: int, episode_guid: str, db: Session = Depends(get_db)):
@@ -255,7 +382,7 @@ def toggle_episode_skip(podcast_id: int, episode_guid: str, db: Session = Depend
     clean_guid = str(episode_guid).strip()
     existing = db.query(PlayHistory).filter(
         PlayHistory.podcast_id == podcast_id,
-        PlayHistory.episode_guid == clean_guid
+        PlayHistory.episode_guid == clean_guid,
     ).first()
 
     if existing:
@@ -266,9 +393,21 @@ def toggle_episode_skip(podcast_id: int, episode_guid: str, db: Session = Depend
             clear_proxy_cache(podcast.id)
             return {"status": "ok", "skipped": False, "message": "Marked as unskipped"}
         else:
-            # Switch to skipped
+            # Switch to skipped and purge from Queue, Inbox, and EpisodeProgress
             existing.is_skipped = True
             existing.completion_type = "skipped"
+            db.query(QueueItem).filter(
+                QueueItem.podcast_id == podcast_id,
+                QueueItem.episode_guid == clean_guid,
+            ).delete()
+            db.query(NewEpisode).filter(
+                NewEpisode.podcast_id == podcast_id,
+                NewEpisode.episode_guid == clean_guid,
+            ).delete()
+            db.query(EpisodeProgress).filter(
+                EpisodeProgress.podcast_id == podcast_id,
+                EpisodeProgress.episode_guid == clean_guid,
+            ).delete()
             db.commit()
             clear_proxy_cache(podcast.id)
             return {"status": "ok", "skipped": True, "message": "Marked as skipped"}
@@ -281,14 +420,18 @@ def toggle_episode_skip(podcast_id: int, episode_guid: str, db: Session = Depend
             completion_type="skipped",
         )
         db.add(history)
-        # Also delete from Queue and Inbox if present
+        # Also delete from Queue, Inbox, and EpisodeProgress if present
         db.query(QueueItem).filter(
             QueueItem.podcast_id == podcast_id,
-            QueueItem.episode_guid == clean_guid
+            QueueItem.episode_guid == clean_guid,
         ).delete()
         db.query(NewEpisode).filter(
             NewEpisode.podcast_id == podcast_id,
-            NewEpisode.episode_guid == clean_guid
+            NewEpisode.episode_guid == clean_guid,
+        ).delete()
+        db.query(EpisodeProgress).filter(
+            EpisodeProgress.podcast_id == podcast_id,
+            EpisodeProgress.episode_guid == clean_guid,
         ).delete()
         db.commit()
         clear_proxy_cache(podcast.id)

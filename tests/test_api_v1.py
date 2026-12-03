@@ -336,3 +336,48 @@ def test_toggle_episode_skip(client, db_session):
 
     hist2 = db_session.query(PlayHistory).filter(PlayHistory.podcast_id == pod.id, PlayHistory.episode_guid == "test-guid-123").first()
     assert hist2 is None
+
+def test_search_preview_and_local(client, db_session, monkeypatch):
+    pod = Podcast(title="Discover Pod", feed_url="https://example.com/discover.xml", subscribed=True)
+    db_session.add(pod)
+    db_session.commit()
+
+    # Local search
+    res = client.get("/api/v1/search/local?q=Discover")
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data["podcasts"]) == 1
+    assert data["podcasts"][0]["title"] == "Discover Pod"
+
+    # Preview endpoint with mock response
+    sample_xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0">
+      <channel>
+        <title>Preview Show</title>
+        <description>Preview Description</description>
+        <link>https://example.com</link>
+        <item>
+          <title>Ep 1</title>
+          <guid>ep-1</guid>
+          <enclosure url="https://example.com/ep1.mp3" type="audio/mpeg" />
+        </item>
+      </channel>
+    </rss>"""
+
+    class MockResponse:
+        content = sample_xml
+        status_code = 200
+        def raise_for_status(self): pass
+
+    import requests
+    monkeypatch.setattr(requests, "get", lambda *args, **kwargs: MockResponse())
+
+    prev_res = client.post("/api/v1/search/preview", json={"feed_url": "https://example.com/preview.xml"})
+    assert prev_res.status_code == 200
+    prev_data = prev_res.json()
+    assert prev_data["title"] == "Preview Show"
+    assert prev_data["description"] == "Preview Description"
+    assert prev_data["subscribed"] is False
+    assert len(prev_data["episodes"]) == 1
+    assert prev_data["episodes"][0]["guid"] == "ep-1"
+

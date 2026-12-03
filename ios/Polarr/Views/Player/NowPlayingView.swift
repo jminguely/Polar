@@ -25,7 +25,8 @@ public struct NowPlayingView: View {
     @State private var showTranscriptSheet: Bool = false
     @State private var showUpNextSheet: Bool = false
     @State private var showAddToPlaylistSheet: Bool = false
-    @State private var selectedPodcastForDetail: PodcastItem? = nil
+    @State private var selectedPodcastTarget: PodcastTarget? = nil
+    @State private var shareTarget: ShareTarget? = nil
 
     public init() {}
 
@@ -49,31 +50,39 @@ public struct NowPlayingView: View {
                         } label: {
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 18, weight: .bold))
-                                .foregroundStyle(palette.textSecondary)
+                                .foregroundStyle(Color.white.opacity(0.85))
                                 .frame(width: 44, height: 44)
                         }
 
                         Spacer()
 
-                        // Tappable Podcast Navigation in Center
+                        // Tappable Podcast Navigation in Center (works for BOTH subscribed & unsubscribed podcasts!)
                         Button {
                             if let found = allPodcasts.first(where: { $0.id == episode.podcastId }) {
-                                selectedPodcastForDetail = found
+                                selectedPodcastTarget = PodcastTarget(podcast: found)
+                            } else {
+                                selectedPodcastTarget = PodcastTarget(
+                                    podcastId: episode.podcastId,
+                                    feedUrl: episode.feedUrl,
+                                    title: episode.podcastTitle,
+                                    artworkUrl: episode.podcastArtworkUrl,
+                                    isSubscribedHint: false
+                                )
                             }
                         } label: {
                             VStack(spacing: 2) {
                                 Text("NOW PLAYING")
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(.system(size: 10, weight: .bold))
                                     .tracking(1.5)
-                                    .foregroundStyle(palette.accent)
+                                    .foregroundStyle(Color.white.opacity(0.60))
                                 HStack(spacing: 4) {
                                     Text(episode.podcastTitle)
-                                        .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(palette.textSecondary)
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(Color.white.opacity(0.95))
                                         .lineLimit(1)
                                     Image(systemName: "chevron.right")
                                         .font(.system(size: 9, weight: .semibold))
-                                        .foregroundStyle(palette.textMuted)
+                                        .foregroundStyle(Color.white.opacity(0.50))
                                 }
                             }
                         }
@@ -88,7 +97,7 @@ public struct NowPlayingView: View {
                             } label: {
                                 Image(systemName: "quote.bubble.fill")
                                     .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(palette.accent)
+                                    .foregroundStyle(Color.white.opacity(0.85))
                                     .frame(width: 36, height: 44)
                             }
 
@@ -98,12 +107,41 @@ public struct NowPlayingView: View {
                             } label: {
                                 Image(systemName: "waveform")
                                     .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(effectsManager.isSilenceTrimmingEnabled || effectsManager.isVoiceBoostEnabled ? palette.accent : palette.textSecondary)
+                                    .foregroundStyle(effectsManager.isSilenceTrimmingEnabled || effectsManager.isVoiceBoostEnabled ? palette.accent : Color.white.opacity(0.85))
                                     .frame(width: 36, height: 44)
                             }
 
                             // More Options Menu
                             Menu {
+                                Button {
+                                    let pod = allPodcasts.first(where: { $0.id == episode.podcastId })
+                                    shareTarget = ShareTarget(
+                                        podcastId: episode.podcastId,
+                                        feedUrl: episode.feedUrl ?? pod?.feedUrl,
+                                        podcastTitle: episode.podcastTitle,
+                                        artworkUrl: episode.podcastArtworkUrl,
+                                        episodeGuid: episode.episodeGuid,
+                                        episodeTitle: episode.episodeTitle,
+                                        episodeLink: episode.episodeLink
+                                    )
+                                } label: {
+                                    Label("Share Episode", systemImage: "square.and.arrow.up")
+                                }
+
+                                Button {
+                                    let pod = allPodcasts.first(where: { $0.id == episode.podcastId })
+                                    shareTarget = ShareTarget(
+                                        podcastId: episode.podcastId,
+                                        feedUrl: episode.feedUrl ?? pod?.feedUrl,
+                                        podcastTitle: episode.podcastTitle,
+                                        artworkUrl: episode.podcastArtworkUrl
+                                    )
+                                } label: {
+                                    Label("Share Podcast", systemImage: "radio")
+                                }
+
+                                Divider()
+
                                 Button {
                                     showAddToPlaylistSheet = true
                                 } label: {
@@ -130,7 +168,7 @@ public struct NowPlayingView: View {
                             } label: {
                                 Image(systemName: "ellipsis.circle")
                                     .font(.system(size: 17, weight: .semibold))
-                                    .foregroundStyle(palette.accent)
+                                    .foregroundStyle(Color.white.opacity(0.85))
                                     .frame(width: 36, height: 44)
                             }
                         }
@@ -148,17 +186,17 @@ public struct NowPlayingView: View {
                     }
                     .padding(.horizontal, 32)
 
-                    if let plTitle = playlistManager.activePlaylistTitle {
+                    if let badge = playbackSourceBadge {
                         HStack(spacing: 5) {
-                            Image(systemName: "music.note.list")
+                            Image(systemName: badge.icon)
                                 .font(.system(size: 10, weight: .bold))
-                            Text("Playing from: \(plTitle)")
+                            Text(badge.label)
                                 .font(.system(size: 11, weight: .semibold))
                         }
                         .foregroundStyle(palette.accent)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 3)
-                        .background(palette.secondary.opacity(0.4))
+                        .background(Color.white.opacity(0.12))
                         .clipShape(Capsule())
                         .padding(.top, 8)
                     }
@@ -169,7 +207,7 @@ public struct NowPlayingView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(episode.episodeTitle)
                             .font(.system(size: 20, weight: .bold))
-                            .foregroundStyle(palette.textPrimary)
+                            .foregroundStyle(Color.white)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
 
@@ -192,12 +230,12 @@ public struct NowPlayingView: View {
                                     .foregroundStyle(palette.accent)
                                 Text(chapter.title)
                                     .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(palette.textPrimary)
+                                    .foregroundStyle(Color.white)
                                     .lineLimit(1)
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 3)
-                            .background(palette.secondary.opacity(0.4))
+                            .background(Color.white.opacity(0.12))
                             .clipShape(Capsule())
                         }
 
@@ -214,7 +252,7 @@ public struct NowPlayingView: View {
                                 }
                                 Text(formatTime(seconds: Int(dragSecs)))
                                     .font(.system(size: 13, weight: .heavy, design: .monospaced))
-                                    .foregroundStyle(palette.textPrimary)
+                                    .foregroundStyle(Color.white)
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 5)
@@ -271,14 +309,14 @@ public struct NowPlayingView: View {
                         HStack {
                             Text(formatTime(seconds: Int(isDraggingSlider ? sliderValue : audioManager.currentTime)))
                                 .font(.system(size: 12, weight: .medium, design: .monospaced))
-                                .foregroundStyle(palette.textSecondary)
+                                .foregroundStyle(Color.white.opacity(0.70))
 
                             Spacer()
 
                             let remaining = max(0, audioManager.duration - (isDraggingSlider ? sliderValue : audioManager.currentTime))
                             Text("-" + formatTime(seconds: Int(remaining)))
                                 .font(.system(size: 12, weight: .medium, design: .monospaced))
-                                .foregroundStyle(palette.textSecondary)
+                                .foregroundStyle(Color.white.opacity(0.70))
                         }
                     }
                     .padding(.horizontal, 28)
@@ -293,7 +331,7 @@ public struct NowPlayingView: View {
                         } label: {
                             Image(systemName: "gobackward.15")
                                 .font(.system(size: 26, weight: .semibold))
-                                .foregroundStyle(palette.textPrimary)
+                                .foregroundStyle(Color.white)
                         }
 
                         // Play / Pause Button
@@ -323,7 +361,7 @@ public struct NowPlayingView: View {
                         } label: {
                             Image(systemName: "goforward.30")
                                 .font(.system(size: 26, weight: .semibold))
-                                .foregroundStyle(palette.textPrimary)
+                                .foregroundStyle(Color.white)
                         }
                     }
 
@@ -338,7 +376,7 @@ public struct NowPlayingView: View {
                             } label: {
                                 Image(systemName: "minus")
                                     .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(palette.textSecondary)
+                                    .foregroundStyle(Color.white.opacity(0.75))
                                     .frame(width: 28, height: 32)
                                     .contentShape(Rectangle())
                             }
@@ -360,7 +398,7 @@ public struct NowPlayingView: View {
                             } label: {
                                 Text(String(format: "%.1fx", audioManager.playbackRate))
                                     .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(abs(audioManager.playbackRate - 1.0) > 0.05 ? palette.accent : palette.textSecondary)
+                                    .foregroundStyle(abs(audioManager.playbackRate - 1.0) > 0.05 ? palette.accent : Color.white)
                                     .frame(minWidth: 42, minHeight: 32)
                                     .contentShape(Rectangle())
                             }
@@ -370,14 +408,14 @@ public struct NowPlayingView: View {
                             } label: {
                                 Image(systemName: "plus")
                                     .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(palette.textSecondary)
+                                    .foregroundStyle(Color.white.opacity(0.75))
                                     .frame(width: 28, height: 32)
                                     .contentShape(Rectangle())
                             }
                         }
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(palette.secondary.opacity(0.4))
+                        .background(Color.white.opacity(0.12))
                         .clipShape(Capsule())
 
                         Spacer()
@@ -394,10 +432,10 @@ public struct NowPlayingView: View {
                                         .font(.system(size: 11, weight: .bold, design: .monospaced))
                                 }
                             }
-                            .foregroundStyle(sleepTimerManager.isActive ? palette.controlOnAccent : palette.textSecondary)
+                            .foregroundStyle(sleepTimerManager.isActive ? palette.controlOnAccent : Color.white.opacity(0.85))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
-                            .background(sleepTimerManager.isActive ? palette.accent : palette.secondary.opacity(0.4))
+                            .background(sleepTimerManager.isActive ? palette.accent : Color.white.opacity(0.12))
                             .clipShape(Capsule())
                         }
 
@@ -409,9 +447,9 @@ public struct NowPlayingView: View {
                         } label: {
                             Image(systemName: "list.bullet")
                                 .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(palette.textSecondary)
+                                .foregroundStyle(Color.white.opacity(0.85))
                                 .frame(width: 36, height: 36)
-                                .background(palette.secondary.opacity(0.4))
+                                .background(Color.white.opacity(0.12))
                                 .clipShape(Circle())
                         }
 
@@ -421,9 +459,9 @@ public struct NowPlayingView: View {
                         } label: {
                             Image(systemName: "bookmark.fill")
                                 .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(palette.textSecondary)
+                                .foregroundStyle(Color.white.opacity(0.85))
                                 .frame(width: 36, height: 36)
-                                .background(palette.secondary.opacity(0.4))
+                                .background(Color.white.opacity(0.12))
                                 .clipShape(Circle())
                         }
                     }
@@ -455,18 +493,21 @@ public struct NowPlayingView: View {
                 JournalNoteSheet(episode: ep)
             }
         }
-        .sheet(item: $selectedPodcastForDetail) { pod in
+        .sheet(item: $selectedPodcastTarget) { podTarget in
             NavigationStack {
-                PodcastDetailView(podcast: pod)
+                PodcastDetailView(target: podTarget)
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
                             Button("Done") {
-                                selectedPodcastForDetail = nil
+                                selectedPodcastTarget = nil
                             }
                             .foregroundStyle(BrandTheme.textSecondary)
                         }
                     }
             }
+        }
+        .sheet(item: $shareTarget) { target in
+            ShareLinksSheet(target: target)
         }
         .sheet(isPresented: $showAddToPlaylistSheet) {
             if let ep = audioManager.currentEpisode {
@@ -492,6 +533,22 @@ public struct NowPlayingView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Save a bookmark for \(formatTime(seconds: Int(audioManager.currentTime))) into your listening journal.")
+        }
+    }
+
+    private var playbackSourceBadge: (icon: String, label: String)? {
+        switch audioManager.playbackSource {
+        case .playlist:
+            if let plTitle = playlistManager.activePlaylistTitle {
+                return ("music.note.list", "Playing from: \(plTitle)")
+            }
+            return nil
+        case .queue:
+            return ("list.bullet.rectangle.portrait", "Playing from: Queue")
+        case .podcastFlow:
+            return ("sparkles", "Playing from: Podcast Flow")
+        case .standalone:
+            return nil
         }
     }
 

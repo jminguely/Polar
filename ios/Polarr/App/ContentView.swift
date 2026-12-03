@@ -104,7 +104,9 @@ public struct ContentView: View {
     }
 
     private func setupAudioFinishedHook() {
-        audioManager.onEpisodeFinished = { [self] finishedEpisode, timeListened in
+        audioManager.onEpisodeFinished = { [self] finishedEpisode, timeListened, shouldAutoAdvance in
+            let currentSource = audioManager.playbackSource
+
             SyncManager.shared.recordPlaybackFinished(
                 episode: finishedEpisode,
                 timeListened: timeListened,
@@ -112,37 +114,104 @@ public struct ContentView: View {
                 modelContext: modelContext
             )
 
-            if PlaylistManager.shared.activePlaylistId != nil {
-                PlaylistManager.shared.handleEpisodeFinished(episodeGuid: finishedEpisode.episodeGuid, modelContext: modelContext)
-            } else {
-                advanceToNextInQueue(after: finishedEpisode.episodeGuid)
+            guard shouldAutoAdvance else { return }
+
+            switch currentSource {
+            case .playlist:
+                PlaylistManager.shared.handleEpisodeFinished(
+                    episodeGuid: finishedEpisode.episodeGuid,
+                    modelContext: modelContext
+                )
+            case .podcastFlow(let podcastId):
+                advanceToNextInPodcastFlow(podcastId: podcastId, after: finishedEpisode.episodeGuid)
+            case .queue, .standalone:
+                QueueManager.shared.advanceToNext(after: finishedEpisode.episodeGuid, modelContext: modelContext)
             }
         }
 
         audioManager.onProgressUpdate = { [self] episode, currentTime in
-            if PlaylistManager.shared.activePlaylistId != nil {
+            if case .playlist = audioManager.playbackSource {
                 PlaylistManager.shared.recordPlaybackProgress(
                     episodeGuid: episode.episodeGuid,
                     positionSecs: currentTime,
                     modelContext: modelContext
                 )
             }
+
+            let secs = Int(currentTime)
+            QueueManager.shared.syncProgressLocally(for: episode.episodeGuid, progressSecs: secs, modelContext: modelContext)
+
+            guard secs > 5 else { return }
+            let dur = audioManager.duration > 0 ? Int(audioManager.duration) : episode.durationSecs
+            let now = Date()
+
+            Task(priority: .utility) { @MainActor in
+                let resolvedPodId = await QueueManager.shared.ensurePodcastId(
+                    podcastId: episode.podcastId,
+                    feedUrl: episode.feedUrl,
+                    title: episode.podcastTitle,
+                    artworkUrl: episode.podcastArtworkUrl,
+                    modelContext: modelContext
+                )
+                guard resolvedPodId > 0 else { return }
+                if resolvedPodId != episode.podcastId {
+                    audioManager.updateCurrentEpisodePodcastId(resolvedPodId)
+                }
+                do {
+                    try await APIClient.shared.updateEpisodeProgress(
+                        podcastId: resolvedPodId,
+                        episodeGuid: episode.episodeGuid,
+                        progressSecs: secs,
+                        durationSecs: dur,
+                        updatedAt: now
+                    )
+                    audioManager.markProgressSynced(for: [episode.episodeGuid])
+                } catch {
+                    // Will be pushed on next SyncManager.sync()
+                }
+            }
         }
     }
 
-    private func advanceToNextInQueue(after currentGuid: String) {
-        let remaining = queueItems.filter { $0.episodeGuid != currentGuid }
-        if let nextItem = remaining.first, let enc = nextItem.enclosureUrl, !enc.isEmpty {
-            let nextEp = PlayableEpisode(
-                podcastId: nextItem.podcastId,
-                podcastTitle: nextItem.podcastTitle,
-                podcastArtworkUrl: nextItem.podcastArtworkUrl,
-                episodeGuid: nextItem.episodeGuid,
-                episodeTitle: nextItem.episodeTitle,
-                enclosureUrl: enc,
-                durationSecs: nextItem.durationSecs
-            )
-            audioManager.play(episode: nextEp, startAt: Double(nextItem.progressSecs))
+    @MainActor
+    private func advanceToNextInPodcastFlow(podcastId: Int, after finishedGuid: String) {
+        let targetPodId = podcastId
+        var podDesc = FetchDescriptor<PodcastItem>(predicate: #Predicate { $0.id == targetPodId })
+        podDesc.fetchLimit = 1
+        guard let pod = try? modelContext.fetch(podDesc).first,
+              let cachedEpisodes = EpisodeCacheManager.shared.getCachedEpisodes(for: podcastId),
+              !cachedEpisodes.isEmpty else {
+            return
         }
+
+        let journal = (try? modelContext.fetch(FetchDescriptor<JournalEntryItem>())) ?? []
+        let finishedGuids = Set(
+            journal
+                .filter { $0.isSkipped || $0.completionType == "finished" || $0.completionType == "skipped" }
+                .map(\.episodeGuid)
+        )
+
+        guard let nextEp = FlowHelper.nextEpisodeAfter(
+            finishedGuid: finishedGuid,
+            episodes: cachedEpisodes,
+            syncOrder: pod.syncOrder,
+            finishedGuids: finishedGuids,
+            progressMap: audioManager.episodeProgressMap
+        ), let enc = nextEp.enclosure_url, !enc.isEmpty else {
+            return
+        }
+
+        let playable = PlayableEpisode(
+            podcastId: pod.id,
+            podcastTitle: pod.title,
+            podcastArtworkUrl: pod.artworkUrl,
+            episodeGuid: nextEp.guid,
+            episodeTitle: nextEp.title,
+            enclosureUrl: enc,
+            durationSecs: nextEp.durationSecs,
+            feedUrl: pod.feedUrl,
+            episodeLink: nextEp.link
+        )
+        audioManager.play(episode: playable, startAt: -1, source: .podcastFlow(podcastId: pod.id))
     }
 }

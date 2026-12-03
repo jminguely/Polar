@@ -253,21 +253,8 @@ public struct CarDrivingModeView: View {
             modelContext: modelContext
         )
 
-        // Advance to next queued episode if available
-        let queueDesc = FetchDescriptor<QueueEpisodeItem>(sortBy: [SortDescriptor(\.position, order: .forward)])
-        if let nextQueued = try? modelContext.fetch(queueDesc).first(where: { $0.episodeGuid != ep.episodeGuid }),
-           let enc = nextQueued.enclosureUrl, !enc.isEmpty {
-            let nextPlayable = PlayableEpisode(
-                podcastId: nextQueued.podcastId,
-                podcastTitle: nextQueued.podcastTitle,
-                podcastArtworkUrl: nextQueued.podcastArtworkUrl,
-                episodeGuid: nextQueued.episodeGuid,
-                episodeTitle: nextQueued.episodeTitle,
-                enclosureUrl: enc,
-                durationSecs: nextQueued.durationSecs
-            )
-            audioManager.play(episode: nextPlayable, startAt: Double(nextQueued.progressSecs))
-        } else {
+        // Advance to next queued episode if available (auto-resumes unified progress)
+        if !QueueManager.shared.advanceToNext(after: ep.episodeGuid, modelContext: modelContext) {
             dismiss()
         }
     }

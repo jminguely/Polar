@@ -5,12 +5,14 @@ public struct JournalEntryDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Bindable var entry: JournalEntryItem
+    @Query private var allPodcasts: [PodcastItem]
 
     @State private var rating: Int?
     @State private var personalNote: String = ""
     @State private var showBookmarkAlert: Bool = false
     @State private var newBookmarkLabel: String = ""
     @State private var newBookmarkTime: String = "0:00"
+    @State private var showShareSheet: Bool = false
 
     public init(entry: JournalEntryItem) {
         self.entry = entry
@@ -22,27 +24,45 @@ public struct JournalEntryDetailView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    // Header Card
-                    HStack(spacing: 14) {
-                        AsyncArtworkView(urlString: entry.podcastArtworkUrl, size: 72, cornerRadius: 14)
+                    // Header Card (tappable to open PodcastDetailView even if unsubscribed!)
+                    let matchedPod = allPodcasts.first(where: { $0.id == entry.podcastId })
+                    let podTarget = matchedPod.map { PodcastTarget(podcast: $0) } ?? PodcastTarget(
+                        podcastId: entry.podcastId,
+                        title: entry.podcastTitle,
+                        artworkUrl: entry.podcastArtworkUrl,
+                        isSubscribedHint: false
+                    )
+                    NavigationLink(destination: PodcastDetailView(target: podTarget)) {
+                        HStack(spacing: 14) {
+                            AsyncArtworkView(urlString: entry.podcastArtworkUrl, size: 72, cornerRadius: 14)
 
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(entry.episodeTitle)
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(BrandTheme.textPrimary)
-                                .lineLimit(2)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(entry.episodeTitle)
+                                    .font(.system(size: 16, weight: .bold))
+                                    .foregroundStyle(BrandTheme.textPrimary)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
 
-                            Text(entry.podcastTitle)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(BrandTheme.cyan)
+                                HStack(spacing: 4) {
+                                    Text(entry.podcastTitle)
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(BrandTheme.cyan)
+                                        .lineLimit(1)
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(BrandTheme.cyan.opacity(0.75))
+                                }
 
-                            Text(entry.playedAt.formatted(date: .abbreviated, time: .shortened))
-                                .font(.system(size: 11))
-                                .foregroundStyle(BrandTheme.textMuted)
+                                Text(entry.playedAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(BrandTheme.textMuted)
+                            }
+                            Spacer()
                         }
+                        .padding(16)
+                        .polarrCard(cornerRadius: 18)
                     }
-                    .padding(16)
-                    .polarrCard(cornerRadius: 18)
+                    .buttonStyle(.plain)
 
                     // Listen Stats
                     HStack(spacing: 12) {
@@ -194,6 +214,30 @@ public struct JournalEntryDetailView: View {
         }
         .navigationTitle("Journal Entry")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showShareSheet = true
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(BrandTheme.cyan)
+                }
+            }
+        }
+        .sheet(isPresented: $showShareSheet) {
+            let matchedPod = allPodcasts.first(where: { $0.id == entry.podcastId })
+            ShareLinksSheet(
+                target: ShareTarget(
+                    podcastId: entry.podcastId,
+                    feedUrl: matchedPod?.feedUrl,
+                    podcastTitle: entry.podcastTitle,
+                    artworkUrl: entry.podcastArtworkUrl,
+                    episodeGuid: entry.episodeGuid,
+                    episodeTitle: entry.episodeTitle
+                )
+            )
+        }
         .onAppear {
             self.rating = entry.rating
             self.personalNote = entry.personalNote ?? ""

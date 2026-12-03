@@ -72,35 +72,7 @@ public final class TranscriptService {
             }
         }
 
-        // Default timed conversational milestones for interactive navigation
-        let duration = Double(episode.durationSecs ?? 1800)
-        let interval = max(30.0, duration / 12.0)
-        var generated: [TranscriptLine] = []
-        var t = 0.0
-
-        let milestones = [
-            "Welcome & Episode Introduction",
-            "Deep Dive: Key Discussion & Analysis",
-            "Speaker Perspective & Core Argument",
-            "Practical Examples & Case Studies",
-            "Counter-points & Community Questions",
-            "Synthesis & Future Outlook",
-            "Key Takeaways & Closing Thoughts"
-        ]
-
-        var idx = 0
-        while t < duration {
-            let label = idx < milestones.count ? milestones[idx] : "Segment \(idx + 1)"
-            generated.append(TranscriptLine(
-                startSeconds: t,
-                endSeconds: min(duration, t + interval),
-                speaker: episode.podcastTitle,
-                text: label
-            ))
-            t += interval
-            idx += 1
-        }
-
-        return generated
+        // If no chapters or transcripts are available, return empty so UI displays "No transcript available"
+        return []
     }
 }
