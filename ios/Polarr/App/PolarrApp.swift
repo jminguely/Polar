@@ -30,5 +30,32 @@ public struct PolarrApp: App {
                 .preferredColorScheme(.dark)
         }
         .modelContainer(sharedModelContainer)
+        #if targetEnvironment(macCatalyst)
+        .defaultSize(width: 1120, height: 760)
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") {
+                    NotificationCenter.default.post(name: Notification.Name("PolarrOpenSettings"), object: nil)
+                }
+                .keyboardShortcut(",", modifiers: [.command])
+            }
+            CommandMenu("Playback") {
+                Button("Play / Pause") {
+                    AudioManager.shared.togglePlayPause()
+                }
+                .keyboardShortcut("p", modifiers: [.command])
+
+                Button("Skip Backward 15s") {
+                    AudioManager.shared.skipBackward(seconds: 15)
+                }
+                .keyboardShortcut("[", modifiers: [.command])
+
+                Button("Skip Forward 30s") {
+                    AudioManager.shared.skipForward(seconds: 30)
+                }
+                .keyboardShortcut("]", modifiers: [.command])
+            }
+        }
+        #endif
     }
 }

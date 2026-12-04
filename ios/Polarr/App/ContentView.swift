@@ -59,8 +59,14 @@ public struct ContentView: View {
             // Floating Mini Player above TabBar
             VStack {
                 Spacer()
+                #if targetEnvironment(macCatalyst)
+                MiniPlayerBar(showFullPlayer: $showFullPlayer)
+                    .frame(maxWidth: 680)
+                    .padding(.bottom, 16)
+                #else
                 MiniPlayerBar(showFullPlayer: $showFullPlayer)
                     .padding(.bottom, 50) // float above native tab bar
+                #endif
             }
             .ignoresSafeArea(.keyboard)
         }
@@ -70,6 +76,11 @@ public struct ContentView: View {
         .sheet(isPresented: $showSettingsSheet) {
             SettingsView()
         }
+        #if targetEnvironment(macCatalyst)
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("PolarrOpenSettings"))) { _ in
+            showSettingsSheet = true
+        }
+        #endif
         .onOpenURL { url in
             if url.scheme == "polarr" {
                 switch url.host {
