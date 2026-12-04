@@ -1,4 +1,10 @@
-# 🐻‍❄️ Polarr
+<p align="left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="app/static/brand/polarr-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="app/static/brand/polarr-logo-light.svg">
+    <img alt="Polarr" src="app/static/brand/polarr-logo-dark.svg" height="56">
+  </picture>
+</p>
 
 A self-hosted podcast subscription manager that works as a companion to [Audiobookshelf](https://www.audiobookshelf.org/) (ABS). Polarr tracks your listening history, auto-cleans listened episodes from ABS to save disk space, and provides filtered proxy RSS feeds.
 

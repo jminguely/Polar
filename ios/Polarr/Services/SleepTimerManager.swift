@@ -15,15 +15,14 @@ public final class SleepTimerManager {
     private let motionManager = CMMotionManager()
     private var lastShakeTime = Date.distantPast
 
-    private init() {
-        startMotionMonitoring()
-    }
+    private init() {}
 
     public func setTimer(minutes: Int) {
         stopTimer()
         isEndOfEpisode = false
         timeRemaining = TimeInterval(minutes * 60)
         isActive = true
+        startMotionMonitoring()
         startTicker()
     }
 
@@ -34,6 +33,7 @@ public final class SleepTimerManager {
         // Set time remaining to current episode remaining time if known
         let remaining = max(0, AudioManager.shared.duration - AudioManager.shared.currentTime)
         timeRemaining = remaining > 0 ? remaining : 1800
+        startMotionMonitoring()
         startTicker()
     }
 
@@ -53,6 +53,7 @@ public final class SleepTimerManager {
     private func stopTimer() {
         timer?.invalidate()
         timer = nil
+        motionManager.stopAccelerometerUpdates()
         timeRemaining = 0
         isEndOfEpisode = false
         isActive = false
@@ -97,8 +98,8 @@ public final class SleepTimerManager {
 
     // MARK: - Accelerometer Shake Detection
     private func startMotionMonitoring() {
-        guard motionManager.isAccelerometerAvailable else { return }
-        motionManager.accelerometerUpdateInterval = 0.2
+        guard motionManager.isAccelerometerAvailable, !motionManager.isAccelerometerActive else { return }
+        motionManager.accelerometerUpdateInterval = 0.25
         motionManager.startAccelerometerUpdates(to: .main) { [weak self] data, _ in
             guard let self = self, let data = data, self.isActive else { return }
             let magnitude = sqrt(data.acceleration.x * data.acceleration.x +

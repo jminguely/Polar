@@ -7,6 +7,7 @@ public struct EpisodeDetailSheet: View {
 
     public let target: PodcastTarget
     public let episode: APIEpisode
+    private let cleanedDescription: String
 
     @Query(sort: \QueueEpisodeItem.position) private var queueItems: [QueueEpisodeItem]
 
@@ -25,6 +26,14 @@ public struct EpisodeDetailSheet: View {
     public init(target: PodcastTarget, episode: APIEpisode) {
         self.target = target
         self.episode = episode
+        let rawDesc = episode.description ?? ""
+        self.cleanedDescription = rawDesc
+            .replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression, range: nil)
+            .replacingOccurrences(of: "&nbsp;", with: " ")
+            .replacingOccurrences(of: "&#39;", with: "'")
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&amp;", with: "&")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         self._isSkipped = State(initialValue: episode.skipped)
         self._isPlayed = State(initialValue: episode.played)
     }
@@ -38,9 +47,6 @@ public struct EpisodeDetailSheet: View {
     }
 
     private var currentProgress: Double {
-        if isCurrentPlaying && audioManager.currentTime > 0 {
-            return audioManager.currentTime
-        }
         if let local = audioManager.getSavedProgress(for: episode.guid), local > 0 {
             return local
         }
@@ -390,8 +396,8 @@ public struct EpisodeDetailSheet: View {
                                 .tracking(1.2)
                                 .foregroundStyle(BrandTheme.textMuted)
 
-                            if let desc = episode.description, !desc.isEmpty {
-                                Text(cleanHTML(desc))
+                            if !cleanedDescription.isEmpty {
+                                Text(cleanedDescription)
                                     .font(.system(size: 14, weight: .regular))
                                     .lineSpacing(4)
                                     .foregroundStyle(BrandTheme.textPrimary)

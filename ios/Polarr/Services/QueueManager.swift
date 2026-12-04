@@ -126,7 +126,6 @@ public final class QueueManager {
             targetIndex = ordered.count
         }
 
-        let itemToSync: QueueEpisodeItem
         if let existingIdx = ordered.firstIndex(where: { $0.episodeGuid == episode.episodeGuid }) {
             let existing = ordered[existingIdx]
             if playNext {
@@ -140,7 +139,6 @@ public final class QueueManager {
                 ordered.insert(existing, at: adjustedIdx)
             }
             existing.progressSecs = max(existing.progressSecs, savedProgress)
-            itemToSync = existing
         } else {
             let newItem = QueueEpisodeItem(
                 id: Int.random(in: 100_000...999_999),
@@ -156,7 +154,6 @@ public final class QueueManager {
             )
             modelContext.insert(newItem)
             ordered.insert(newItem, at: min(targetIndex, ordered.count))
-            itemToSync = newItem
         }
 
         for (i, item) in ordered.enumerated() {
@@ -176,6 +173,7 @@ public final class QueueManager {
         let generator = UINotificationFeedbackGenerator()
         generator.notificationOccurred(.success)
 
+        let targetGuid = episode.episodeGuid
         Task { @MainActor in
             let resolvedPodId = await ensurePodcastId(
                 podcastId: episode.podcastId,
@@ -185,14 +183,11 @@ public final class QueueManager {
                 modelContext: modelContext
             )
             guard resolvedPodId > 0 else { return }
-            if itemToSync.podcastId != resolvedPodId {
-                itemToSync.podcastId = resolvedPodId
-                try? modelContext.save()
-            }
+
             do {
                 let serverItem = try await APIClient.shared.addToQueue(
                     podcastId: resolvedPodId,
-                    episodeGuid: episode.episodeGuid,
+                    episodeGuid: targetGuid,
                     episodeTitle: episode.episodeTitle,
                     enclosureUrl: episode.enclosureUrl,
                     durationSecs: episode.durationSecs,
@@ -200,8 +195,24 @@ public final class QueueManager {
                     insertAfterGuid: insertAfterGuid,
                     progressSecs: savedProgress
                 )
-                itemToSync.id = serverItem.id
-                itemToSync.progressSecs = max(itemToSync.progressSecs, serverItem.progress_secs)
+
+                // Re-fetch cleanly after await to avoid detached SwiftData faults or @Attribute(.unique) ID collisions
+                let serverId = serverItem.id
+                let guidMatches = (try? modelContext.fetch(FetchDescriptor<QueueEpisodeItem>(predicate: #Predicate { $0.episodeGuid == targetGuid }))) ?? []
+                let idMatch = (try? modelContext.fetch(FetchDescriptor<QueueEpisodeItem>(predicate: #Predicate { $0.id == serverId })))?.first
+
+                if let existingById = idMatch {
+                    // Delete any duplicate temp-ID rows for the same guid
+                    for dup in guidMatches where dup.id != serverId {
+                        modelContext.delete(dup)
+                    }
+                    existingById.podcastId = resolvedPodId
+                    existingById.progressSecs = max(existingById.progressSecs, serverItem.progress_secs)
+                } else if let localMatch = guidMatches.first {
+                    localMatch.id = serverId
+                    localMatch.podcastId = resolvedPodId
+                    localMatch.progressSecs = max(localMatch.progressSecs, serverItem.progress_secs)
+                }
                 try? modelContext.save()
                 hasPendingLocalChanges = false
             } catch {

@@ -21,7 +21,13 @@ module.exports = {
           800: '#155e75',
           900: '#164e63',
           950: '#083344',
-        }
+        },
+        graphite: {
+          top: '#36383e',
+          mid: '#222428',
+          bottom: '#121316',
+        },
+        alabaster: '#f8f7f4',
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],

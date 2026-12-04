@@ -51,7 +51,7 @@ public struct InboxView: View {
 
         for pod in subscribed {
             let sourceEpisodes: [APIEpisode]
-            if let cached = EpisodeCacheManager.shared.getCachedEpisodes(for: pod.id), !cached.isEmpty {
+            if let cached = EpisodeCacheManager.shared.getCachedEpisodes(for: pod.id, allowDiskRead: false), !cached.isEmpty {
                 sourceEpisodes = cached
             } else {
                 let podInbox = episodes.filter { $0.podcastId == pod.id }
@@ -60,7 +60,7 @@ public struct InboxView: View {
                         guid: chosen.episodeGuid,
                         title: chosen.title,
                         description: chosen.episodeDescription,
-                        pub_date: chosen.pubDate != nil ? ISO8601DateFormatter().string(from: chosen.pubDate!) : nil,
+                        pub_date: chosen.pubDate != nil ? SyncManager.formatISO8601(chosen.pubDate!) : nil,
                         link: nil,
                         enclosure_url: chosen.enclosureUrl,
                         duration_secs: chosen.durationSecs,
@@ -76,19 +76,18 @@ public struct InboxView: View {
 
             guard !sourceEpisodes.isEmpty else { continue }
 
+            // Intentionally avoid reading audioManager.currentTime here so InboxView never re-renders at 2Hz during playback
             let flow = FlowHelper.computeFlow(
                 episodes: sourceEpisodes,
                 syncOrder: pod.syncOrder,
                 finishedGuids: finishedGuids,
                 progressMap: audioManager.episodeProgressMap,
                 currentEpisodeGuid: audioManager.currentEpisode?.episodeGuid,
-                currentEpisodeTime: audioManager.currentTime
+                currentEpisodeTime: 0
             )
 
             if let resumingEp = flow.continueListening.first {
-                let prog = (audioManager.currentEpisode?.episodeGuid == resumingEp.guid && audioManager.currentTime > 0)
-                    ? audioManager.currentTime
-                    : (audioManager.getSavedProgress(for: resumingEp.guid) ?? Double(resumingEp.progressSecs))
+                let prog = audioManager.getSavedProgress(for: resumingEp.guid) ?? Double(resumingEp.progressSecs)
                 let lastDate = (audioManager.currentEpisode?.episodeGuid == resumingEp.guid)
                     ? Date.distantFuture
                     : (audioManager.getSavedProgressEntry(for: resumingEp.guid)?.updatedAt ?? Date.distantPast)
@@ -257,7 +256,7 @@ public struct InboxView: View {
                     guid: ep.episodeGuid,
                     title: ep.title,
                     description: ep.episodeDescription,
-                    pub_date: ep.pubDate != nil ? ISO8601DateFormatter().string(from: ep.pubDate!) : nil,
+                    pub_date: ep.pubDate != nil ? SyncManager.formatISO8601(ep.pubDate!) : nil,
                     link: nil,
                     enclosure_url: ep.enclosureUrl,
                     duration_secs: ep.durationSecs,
@@ -753,17 +752,30 @@ public struct InboxView: View {
     }
 
     private func ensurePodcastCaches() async {
-        let subscribed = allPodcasts.filter { $0.isSubscribed }
-        var hasNewCache = false
-        for pod in subscribed {
-            if EpisodeCacheManager.shared.getCachedEpisodes(for: pod.id) == nil {
-                if let eps = try? await APIClient.shared.fetchPodcastEpisodes(podcastId: pod.id) {
-                    EpisodeCacheManager.shared.saveEpisodes(eps, for: pod.id)
-                    hasNewCache = true
-                }
+        let subscribedIds = allPodcasts.filter { $0.isSubscribed }.map(\.id)
+        guard !subscribedIds.isEmpty else { return }
+
+        // 1. Preload any existing disk caches into memory off the main thread
+        let loadedFromDisk = await EpisodeCacheManager.shared.preloadFromDisk(for: subscribedIds)
+        if loadedFromDisk {
+            await MainActor.run {
+                cacheReloadTrigger += 1
             }
         }
-        if hasNewCache {
+
+        // 2. Fetch missing podcast episode lists from backend in background (throttled, non-blocking)
+        var fetchedAny = false
+        for podId in subscribedIds {
+            if Task.isCancelled { break }
+            if EpisodeCacheManager.shared.getCachedEpisodes(for: podId, allowDiskRead: false) == nil {
+                if let eps = try? await APIClient.shared.fetchPodcastEpisodes(podcastId: podId) {
+                    EpisodeCacheManager.shared.saveEpisodes(eps, for: podId)
+                    fetchedAny = true
+                }
+                await Task.yield()
+            }
+        }
+        if fetchedAny {
             await MainActor.run {
                 cacheReloadTrigger += 1
             }

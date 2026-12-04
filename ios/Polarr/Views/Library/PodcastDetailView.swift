@@ -109,13 +109,14 @@ public struct PodcastDetailView: View {
     }
 
     private var flowResult: PodcastFlowResult {
+        // Avoid reading audioManager.currentTime here so PodcastDetailView never re-renders at 2Hz during playback
         FlowHelper.computeFlow(
             episodes: episodes,
             syncOrder: syncOrder,
             finishedGuids: finishedGuids,
             progressMap: audioManager.episodeProgressMap,
             currentEpisodeGuid: audioManager.currentEpisode?.episodeGuid,
-            currentEpisodeTime: audioManager.currentTime
+            currentEpisodeTime: 0
         )
     }
 
@@ -348,11 +349,13 @@ public struct PodcastDetailView: View {
         }
         .task {
             syncLocalMetadata()
-            if let pid = resolvedPodcastId, pid > 0,
-               let cached = EpisodeCacheManager.shared.getCachedEpisodes(for: pid),
-               !cached.isEmpty {
-                episodes = cached
-                isLoading = false
+            if let pid = resolvedPodcastId, pid > 0 {
+                _ = await EpisodeCacheManager.shared.preloadFromDisk(for: [pid])
+                if let cached = EpisodeCacheManager.shared.getCachedEpisodes(for: pid, allowDiskRead: false),
+                   !cached.isEmpty {
+                    episodes = cached
+                    isLoading = false
+                }
             }
             await loadEpisodes()
         }
@@ -711,9 +714,6 @@ public struct PodcastDetailView: View {
     }
 
     private func effectiveProgress(for ep: APIEpisode) -> Double {
-        if audioManager.currentEpisode?.episodeGuid == ep.guid, audioManager.currentTime > 0 {
-            return audioManager.currentTime
-        }
         if let local = audioManager.getSavedProgress(for: ep.guid), local > 0 {
             return local
         }
@@ -1053,7 +1053,7 @@ public struct PodcastDetailView: View {
                 played: newPlayed,
                 skipped: false,
                 completion_type: newPlayed ? "finished" : nil,
-                played_at: newPlayed ? ISO8601DateFormatter().string(from: Date()) : nil,
+                played_at: newPlayed ? SyncManager.formatISO8601(Date()) : nil,
                 rating: old.rating,
                 is_queued: false,
                 progress_secs: 0,

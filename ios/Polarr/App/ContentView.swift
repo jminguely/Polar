@@ -3,7 +3,6 @@ import SwiftData
 
 public struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \QueueEpisodeItem.position) private var queueItems: [QueueEpisodeItem]
 
     @State private var selectedTab: TabItem = .inbox
     @State private var showFullPlayer: Bool = false
@@ -96,7 +95,7 @@ public struct ContentView: View {
                     showSettingsSheet = true
                 }
             }
-            Task(priority: .utility) {
+            Task(priority: .utility) { @MainActor in
                 await syncManager.sync(modelContext: modelContext)
                 await PlaylistManager.shared.syncPlaylists(modelContext: modelContext)
             }
@@ -139,8 +138,6 @@ public struct ContentView: View {
             }
 
             let secs = Int(currentTime)
-            QueueManager.shared.syncProgressLocally(for: episode.episodeGuid, progressSecs: secs, modelContext: modelContext)
-
             guard secs > 5 else { return }
             let dur = audioManager.duration > 0 ? Int(audioManager.duration) : episode.durationSecs
             let now = Date()
@@ -179,7 +176,7 @@ public struct ContentView: View {
         var podDesc = FetchDescriptor<PodcastItem>(predicate: #Predicate { $0.id == targetPodId })
         podDesc.fetchLimit = 1
         guard let pod = try? modelContext.fetch(podDesc).first,
-              let cachedEpisodes = EpisodeCacheManager.shared.getCachedEpisodes(for: podcastId),
+              let cachedEpisodes = EpisodeCacheManager.shared.getCachedEpisodes(for: podcastId, allowDiskRead: true),
               !cachedEpisodes.isEmpty else {
             return
         }

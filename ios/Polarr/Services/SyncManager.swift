@@ -10,25 +10,27 @@ public final class SyncManager {
     public var lastSyncTime: Date?
     public var syncError: String?
 
-    private let kLastSyncTokenKey = "polarr_last_sync_token"
+    @ObservationIgnored private let kLastSyncTokenKey = "polarr_last_sync_token"
 
-    private init() {}
-
-    public static func parseServerDate(_ str: String?) -> Date? {
-        guard let str = str?.trimmingCharacters(in: .whitespacesAndNewlines), !str.isEmpty else { return nil }
-
-        let f1 = ISO8601DateFormatter()
-        f1.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = f1.date(from: str) { return d }
-
-        let f2 = ISO8601DateFormatter()
-        f2.formatOptions = [.withInternetDateTime]
-        if let d = f2.date(from: str) { return d }
-
-        let df = DateFormatter()
-        df.locale = Locale(identifier: "en_US_POSIX")
-        df.timeZone = TimeZone(secondsFromGMT: 0)
-        for format in [
+    // MARK: - Cached Thread-Safe Date Formatters (avoids thousands of Foundation allocations per second)
+    private static let dateLock = NSLock()
+    private static let parsedDateCache: NSCache<NSString, NSDate> = {
+        let c = NSCache<NSString, NSDate>()
+        c.countLimit = 4000
+        return c
+    }()
+    private static let isoFractional: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    private static let isoStandard: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
+    private static let fallbackFormatters: [DateFormatter] = {
+        let formats = [
             "yyyy-MM-dd'T'HH:mm:ss.SSSSSSZ",
             "yyyy-MM-dd'T'HH:mm:ss.SSSSSS",
             "yyyy-MM-dd'T'HH:mm:ss.SSSZ",
@@ -37,11 +39,50 @@ public final class SyncManager {
             "yyyy-MM-dd HH:mm:ss",
             "yyyy-MM-dd'T'HH:mm:ss",
             "yyyy-MM-dd"
-        ] {
-            df.dateFormat = format
-            if let d = df.date(from: str) { return d }
+        ]
+        return formats.map { fmt in
+            let df = DateFormatter()
+            df.locale = Locale(identifier: "en_US_POSIX")
+            df.timeZone = TimeZone(secondsFromGMT: 0)
+            df.dateFormat = fmt
+            return df
         }
-        return nil
+    }()
+
+    private init() {}
+
+    public static func formatISO8601(_ date: Date) -> String {
+        dateLock.lock()
+        defer { dateLock.unlock() }
+        return isoStandard.string(from: date)
+    }
+
+    public static func parseServerDate(_ str: String?) -> Date? {
+        guard let raw = str else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
+        let key = NSString(string: trimmed)
+        if let cached = parsedDateCache.object(forKey: key) {
+            return cached as Date
+        }
+
+        dateLock.lock()
+        var parsed: Date? = isoFractional.date(from: trimmed) ?? isoStandard.date(from: trimmed)
+        if parsed == nil {
+            for df in fallbackFormatters {
+                if let d = df.date(from: trimmed) {
+                    parsed = d
+                    break
+                }
+            }
+        }
+        dateLock.unlock()
+
+        if let d = parsed {
+            parsedDateCache.setObject(d as NSDate, forKey: key)
+        }
+        return parsed
     }
 
     @MainActor
@@ -67,7 +108,7 @@ public final class SyncManager {
                     "podcast_id": pr.podcastId,
                     "episode_guid": pr.episodeGuid,
                     "progress_secs": Int(pr.progressSecs),
-                    "updated_at": ISO8601DateFormatter().string(from: pr.updatedAt)
+                    "updated_at": Self.formatISO8601(pr.updatedAt)
                 ]
                 if let dur = pr.durationSecs {
                     dict["duration_secs"] = Int(dur)
@@ -75,7 +116,6 @@ public final class SyncManager {
                 return dict
             }
 
-            // Only push queue snapshot when local queue has pending changes (including intentional clear to empty [])
             let shouldPushQueue = QueueManager.shared.hasPendingLocalChanges
             var queuePayloads: [[String: Any]]? = nil
             if shouldPushQueue {
@@ -102,7 +142,7 @@ public final class SyncManager {
                         "episode_guid": entry.episodeGuid,
                         "episode_title": entry.episodeTitle,
                         "completion_type": entry.completionType,
-                        "played_at": ISO8601DateFormatter().string(from: entry.playedAt)
+                        "played_at": Self.formatISO8601(entry.playedAt)
                     ]
                     if let dur = entry.episodeDurationSecs { dict["episode_duration_secs"] = dur }
                     if let tl = entry.timeListenedSecs { dict["time_listened_secs"] = tl }
@@ -143,7 +183,6 @@ public final class SyncManager {
             }
 
             let serverSubscribedIds = Set(pullResult.subscriptions.map(\.id))
-            // Mark any locally subscribed podcast that is no longer subscribed on server as unsubscribed (do not delete!)
             for pod in allLocalPods where pod.isSubscribed && !serverSubscribedIds.contains(pod.id) {
                 pod.isSubscribed = false
             }
@@ -178,25 +217,45 @@ public final class SyncManager {
 
             await Task.yield()
 
-            // 4. Batch upsert Journal Entries FIRST so we know every finished/skipped GUID
+            // 4. Batch upsert Journal Entries safely (reconciling temp random IDs by episodeGuid)
             let allLocalJournal = (try? modelContext.fetch(FetchDescriptor<JournalEntryItem>())) ?? []
-            var journalDict: [Int: JournalEntryItem] = [:]
+            var journalById: [Int: JournalEntryItem] = [:]
+            var tempJournalByGuid: [String: JournalEntryItem] = [:]
             for entry in allLocalJournal {
-                journalDict[entry.id] = entry
+                journalById[entry.id] = entry
+                if entry.id >= 100_000 {
+                    tempJournalByGuid[entry.episodeGuid] = entry
+                }
             }
 
+            var deletedAnyTempJournal = false
             for j in pullResult.journal_entries {
+                if let temp = tempJournalByGuid[j.episode_guid], temp.id != j.id {
+                    modelContext.delete(temp)
+                    journalById.removeValue(forKey: temp.id)
+                    tempJournalByGuid.removeValue(forKey: j.episode_guid)
+                    deletedAnyTempJournal = true
+                }
+            }
+            if deletedAnyTempJournal {
+                try? modelContext.save()
+            }
+
+            for (idx, j) in pullResult.journal_entries.enumerated() {
+                if idx > 0 && idx % 150 == 0 {
+                    await Task.yield()
+                }
                 let isSkip = j.is_skipped || j.completion_type == "skipped"
                 let playedDate: Date
                 if let pStr = j.played_at, let parsed = Self.parseServerDate(pStr) {
                     playedDate = parsed
-                } else if let existing = journalDict[j.id] {
+                } else if let existing = journalById[j.id] {
                     playedDate = existing.playedAt
                 } else {
                     playedDate = Date.distantPast
                 }
 
-                if let existing = journalDict[j.id] {
+                if let existing = journalById[j.id] {
                     existing.completionType = isSkip ? "skipped" : (j.completion_type ?? "finished")
                     existing.isSkipped = isSkip
                     existing.rating = j.rating
@@ -223,49 +282,65 @@ public final class SyncManager {
                         isSynced: true
                     )
                     modelContext.insert(newJournal)
-                    journalDict[j.id] = newJournal
+                    journalById[j.id] = newJournal
                 }
             }
 
             let finishedGuids = Set(
-                journalDict.values
+                journalById.values
                     .filter { $0.isSkipped || $0.completionType == "finished" || $0.completionType == "skipped" }
                     .map(\.episodeGuid)
             )
 
             await Task.yield()
 
-            // 5. Reconcile unified EpisodeProgress from server (clearing finished/skipped GUIDs)
-            if let serverProgress = pullResult.episode_progress {
-                AudioManager.shared.mergeServerProgress(serverProgress, finishedGuids: finishedGuids)
-            } else {
-                AudioManager.shared.mergeServerProgress([], finishedGuids: finishedGuids)
-            }
+            // 5. Reconcile unified EpisodeProgress from server
+            AudioManager.shared.mergeServerProgress(pullResult.episode_progress ?? [], finishedGuids: finishedGuids)
 
             await Task.yield()
 
-            // 6. Reconcile Queue items authoritatively by episodeGuid (handles empty server queue too!)
+            // 6. Safely reconcile Queue items without @Attribute(.unique) ID collisions
             let allLocalQueue = (try? modelContext.fetch(FetchDescriptor<QueueEpisodeItem>())) ?? []
+            var localQueueById: [Int: QueueEpisodeItem] = [:]
             var localQueueByGuid: [String: QueueEpisodeItem] = [:]
             for item in allLocalQueue {
+                localQueueById[item.id] = item
                 localQueueByGuid[item.episodeGuid] = item
             }
 
-            let serverGuids = Set(pullResult.queue_items.map(\.episode_guid))
-            for (guid, localItem) in localQueueByGuid {
-                if !serverGuids.contains(guid) || finishedGuids.contains(guid) {
+            let validServerQueue = pullResult.queue_items.filter { !finishedGuids.contains($0.episode_guid) }
+            let serverGuids = Set(validServerQueue.map(\.episode_guid))
+            let serverIds = Set(validServerQueue.map(\.id))
+
+            // Step 6a: Delete items that are no longer on server, finished, or have a conflicting local temp ID
+            var queueDeletes = false
+            for localItem in allLocalQueue {
+                let guidRemoved = !serverGuids.contains(localItem.episodeGuid)
+                let finished = finishedGuids.contains(localItem.episodeGuid)
+                let idMismatch = serverGuids.contains(localItem.episodeGuid) && !serverIds.contains(localItem.id)
+                if guidRemoved || finished || idMismatch {
                     modelContext.delete(localItem)
+                    localQueueById.removeValue(forKey: localItem.id)
+                    localQueueByGuid.removeValue(forKey: localItem.episodeGuid)
+                    queueDeletes = true
                 }
             }
+            if queueDeletes {
+                try? modelContext.save()
+            }
 
-            for q in pullResult.queue_items {
-                if finishedGuids.contains(q.episode_guid) { continue }
+            // Step 6b: Upsert server queue items cleanly by unique ID
+            for q in validServerQueue {
                 let mergedProg = max(
                     q.progress_secs,
                     Int(AudioManager.shared.getSavedProgress(for: q.episode_guid) ?? 0)
                 )
-                if let existing = localQueueByGuid[q.episode_guid] {
-                    existing.id = q.id
+                if let existing = localQueueById[q.id] {
+                    existing.podcastId = q.podcast_id
+                    existing.podcastTitle = q.podcast_title ?? existing.podcastTitle
+                    existing.podcastArtworkUrl = q.podcast_artwork_url ?? existing.podcastArtworkUrl
+                    existing.episodeGuid = q.episode_guid
+                    existing.episodeTitle = q.episode_title
                     existing.position = q.position
                     existing.progressSecs = mergedProg
                     if let dur = q.duration_secs { existing.durationSecs = dur }
@@ -284,38 +359,67 @@ public final class SyncManager {
                         progressSecs: mergedProg
                     )
                     modelContext.insert(queueItem)
+                    localQueueById[q.id] = queueItem
                 }
             }
 
             await Task.yield()
 
-            // 7. Pull fresh Inbox episodes
+            // 7. Upsert Inbox episodes IN-PLACE by unique ID (prevents SwiftData unique constraint & deleted-fault crashes!)
             let inboxData = try await APIClient.shared.fetchInbox()
             let allLocalInbox = (try? modelContext.fetch(FetchDescriptor<NewEpisodeItem>())) ?? []
+            var inboxById: [Int: NewEpisodeItem] = [:]
             for item in allLocalInbox {
-                modelContext.delete(item)
+                inboxById[item.id] = item
             }
+
+            let serverInboxIds = Set(inboxData.map(\.id))
+            var inboxDeletes = false
+            for item in allLocalInbox where !serverInboxIds.contains(item.id) {
+                modelContext.delete(item)
+                inboxById.removeValue(forKey: item.id)
+                inboxDeletes = true
+            }
+            if inboxDeletes {
+                try? modelContext.save()
+            }
+
             for inb in inboxData {
                 let pubDate: Date? = Self.parseServerDate(inb.pub_date)
-                let newInb = NewEpisodeItem(
-                    id: inb.id,
-                    podcastId: inb.podcast_id,
-                    podcastTitle: inb.podcast_title ?? "Podcast",
-                    podcastArtworkUrl: inb.podcast_artwork_url,
-                    episodeGuid: inb.episode_guid,
-                    title: inb.title,
-                    episodeDescription: inb.description,
-                    enclosureUrl: inb.enclosure_url,
-                    durationSecs: inb.duration_secs,
-                    pubDate: pubDate,
-                    isDismissed: inb.is_dismissed,
-                    isQueued: inb.is_queued || serverGuids.contains(inb.episode_guid)
-                )
-                modelContext.insert(newInb)
+                let queuedFlag = inb.is_queued || serverGuids.contains(inb.episode_guid)
+                if let existing = inboxById[inb.id] {
+                    existing.podcastId = inb.podcast_id
+                    existing.podcastTitle = inb.podcast_title ?? existing.podcastTitle
+                    existing.podcastArtworkUrl = inb.podcast_artwork_url
+                    existing.episodeGuid = inb.episode_guid
+                    existing.title = inb.title
+                    existing.episodeDescription = inb.description
+                    existing.enclosureUrl = inb.enclosure_url
+                    existing.durationSecs = inb.duration_secs
+                    existing.pubDate = pubDate
+                    existing.isDismissed = inb.is_dismissed
+                    existing.isQueued = queuedFlag
+                } else {
+                    let newInb = NewEpisodeItem(
+                        id: inb.id,
+                        podcastId: inb.podcast_id,
+                        podcastTitle: inb.podcast_title ?? "Podcast",
+                        podcastArtworkUrl: inb.podcast_artwork_url,
+                        episodeGuid: inb.episode_guid,
+                        title: inb.title,
+                        episodeDescription: inb.description,
+                        enclosureUrl: inb.enclosure_url,
+                        durationSecs: inb.duration_secs,
+                        pubDate: pubDate,
+                        isDismissed: inb.is_dismissed,
+                        isQueued: queuedFlag
+                    )
+                    modelContext.insert(newInb)
+                    inboxById[inb.id] = newInb
+                }
             }
 
             try modelContext.save()
-            QueueManager.shared.pruneCompletedEpisodes(modelContext: modelContext)
             lastSyncTime = Date()
             UserDefaults.standard.set(pullResult.sync_token, forKey: kLastSyncTokenKey)
         } catch {
@@ -333,20 +437,16 @@ public final class SyncManager {
     ) {
         let epGuid = episode.episodeGuid
 
-        // Clear unified saved progress immediately
         AudioManager.shared.clearSavedProgress(for: epGuid)
 
-        // Update or insert local journal entry
         var jDesc = FetchDescriptor<JournalEntryItem>(predicate: #Predicate { $0.episodeGuid == epGuid })
         jDesc.fetchLimit = 1
-        let journalEntry: JournalEntryItem
         if let existing = try? modelContext.fetch(jDesc).first {
             existing.completionType = completionType
             existing.isSkipped = (completionType == "skipped")
             existing.timeListenedSecs = Int(timeListened)
             existing.playedAt = Date()
             existing.isSynced = false
-            journalEntry = existing
         } else {
             let entry = JournalEntryItem(
                 id: Int.random(in: 100_000...999_999),
@@ -363,21 +463,17 @@ public final class SyncManager {
                 isSynced: false
             )
             modelContext.insert(entry)
-            journalEntry = entry
         }
 
-        // Remove from Queue everywhere (even if played outside the queue!)
         QueueManager.shared.remove(episodeGuid: epGuid, modelContext: modelContext)
 
-        // Remove from local Inbox
         let inbDesc = FetchDescriptor<NewEpisodeItem>(predicate: #Predicate { $0.episodeGuid == epGuid })
         if let inb = try? modelContext.fetch(inbDesc).first {
             modelContext.delete(inb)
         }
 
-        // Update local cached episodes for instant UI reflection in PodcastDetailView & Inbox Flow
         if episode.podcastId > 0,
-           var cached = EpisodeCacheManager.shared.getCachedEpisodes(for: episode.podcastId),
+           var cached = EpisodeCacheManager.shared.getCachedEpisodes(for: episode.podcastId, allowDiskRead: false),
            let idx = cached.firstIndex(where: { $0.guid == epGuid }) {
             let old = cached[idx]
             let isSkip = (completionType == "skipped")
@@ -392,7 +488,7 @@ public final class SyncManager {
                 played: !isSkip,
                 skipped: isSkip,
                 completion_type: completionType,
-                played_at: ISO8601DateFormatter().string(from: Date()),
+                played_at: Self.formatISO8601(Date()),
                 rating: old.rating,
                 is_queued: false,
                 progress_secs: 0,
@@ -403,7 +499,6 @@ public final class SyncManager {
 
         try? modelContext.save()
 
-        // Lazily ensure podcast ID if unsubscribed, clear remote progress, and push immediately
         Task(priority: .utility) { @MainActor in
             let resolvedPodId = await QueueManager.shared.ensurePodcastId(
                 podcastId: episode.podcastId,
@@ -413,8 +508,10 @@ public final class SyncManager {
                 modelContext: modelContext
             )
             if resolvedPodId > 0 {
-                if journalEntry.podcastId != resolvedPodId {
-                    journalEntry.podcastId = resolvedPodId
+                var refetchDesc = FetchDescriptor<JournalEntryItem>(predicate: #Predicate { $0.episodeGuid == epGuid })
+                refetchDesc.fetchLimit = 1
+                if let liveEntry = try? modelContext.fetch(refetchDesc).first, liveEntry.podcastId != resolvedPodId {
+                    liveEntry.podcastId = resolvedPodId
                     try? modelContext.save()
                 }
                 try? await APIClient.shared.clearEpisodeProgress(podcastId: resolvedPodId, episodeGuid: epGuid)

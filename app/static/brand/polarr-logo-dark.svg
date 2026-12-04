@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 120" width="420" height="120">
+  <defs>
+    <linearGradient id="lk-base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#36383E"/>
+      <stop offset="50%" stop-color="#222428"/>
+      <stop offset="100%" stop-color="#121316"/>
+    </linearGradient>
+    <radialGradient id="lk-sheen" cx="50%" cy="10%" r="65%">
+      <stop offset="0%" stop-color="#60646C" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#282A30" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lk-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.11"/>
+    </linearGradient>
+    <filter id="lk-shadow" x="-20%" y="-20%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+    <clipPath id="lk-clip">
+      <rect x="12" y="12" width="96" height="96" rx="22"/>
+    </clipPath>
+  </defs>
+  <g filter="url(#lk-shadow)">
+    <rect x="12" y="12" width="96" height="96" rx="22" fill="url(#lk-base)"/>
+  </g>
+  <g clip-path="url(#lk-clip)">
+    <rect x="12" y="12" width="96" height="96" fill="url(#lk-sheen)"/>
+    <rect x="12.75" y="12.75" width="94.5" height="94.5" rx="21.25" fill="none" stroke="url(#lk-rim)" stroke-width="1.2"/>
+    <g transform="translate(60 60) scale(0.1165) translate(-512 -512)">
+      <path d="M 359.13 617.44 A 194.00 194.00 0 1 1 664.87 617.44" fill="none" stroke="#F8F7F4" stroke-width="44" stroke-linecap="round"/>
+      <path d="M 413.04 562.27 A 118.00 118.00 0 1 1 610.96 562.27" fill="none" stroke="#F8F7F4" stroke-width="44" stroke-linecap="round"/>
+      <rect x="482" y="576" width="60" height="152" rx="30" fill="#F8F7F4"/>
+      <circle cx="512" cy="498" r="44" fill="#06B6D4"/>
+    </g>
+  </g>
+  <text x="134" y="79" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif" font-size="58" font-weight="600" letter-spacing="-1.4" fill="#F8F7F4">Polarr</text>
+</svg>

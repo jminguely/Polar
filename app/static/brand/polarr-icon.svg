@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg-base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#36383E"/>
+      <stop offset="50%" stop-color="#222428"/>
+      <stop offset="100%" stop-color="#121316"/>
+    </linearGradient>
+    <radialGradient id="bg-sheen" cx="50%" cy="11%" r="63%" fx="50%" fy="11%">
+      <stop offset="0%" stop-color="#60646C" stop-opacity="0.28"/>
+      <stop offset="45%" stop-color="#484C54" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#282A30" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.10"/>
+    </linearGradient>
+    <filter id="tile-shadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#000000" flood-opacity="0.38"/>
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000000" flood-opacity="0.20"/>
+    </filter>
+    <filter id="glyph-shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="11" flood-color="#000000" flood-opacity="0.48"/>
+    </filter>
+    <clipPath id="tile-clip">
+      <rect x="100" y="100" width="824" height="824" rx="184"/>
+    </clipPath>
+  </defs>
+
+  <g filter="url(#tile-shadow)">
+    <rect x="100" y="100" width="824" height="824" rx="184" fill="url(#bg-base)"/>
+  </g>
+
+  <g clip-path="url(#tile-clip)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#bg-sheen)"/>
+    <rect x="101.25" y="101.25" width="821.5" height="821.5" rx="182.75" fill="none" stroke="url(#rim-grad)" stroke-width="1.9"/>
+    <g filter="url(#glyph-shadow)">
+      <path d="M 359.13 617.44 A 194.00 194.00 0 1 1 664.87 617.44" fill="none" stroke="#F8F7F4" stroke-width="44" stroke-linecap="round"/>
+      <path d="M 413.04 562.27 A 118.00 118.00 0 1 1 610.96 562.27" fill="none" stroke="#F8F7F4" stroke-width="44" stroke-linecap="round"/>
+      <rect x="482" y="576" width="60" height="152" rx="30" fill="#F8F7F4"/>
+      <circle cx="512" cy="498" r="44" fill="#06B6D4"/>
+    </g>
+  </g>
+</svg>

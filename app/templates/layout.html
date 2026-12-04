@@ -4,6 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Polarr{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="/static/brand/favicon.svg">
+    <link rel="icon" type="image/x-icon" href="/static/brand/favicon.ico" sizes="any">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/brand/apple-touch-icon.png">
+    <link rel="manifest" href="/static/brand/site.webmanifest">
+    <meta name="theme-color" content="#121316">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -68,6 +73,15 @@
             z-index: 100;
         }
         .search-dropdown.active { display: block; }
+
+        /* Polarr Brand Signature */
+        .polarr-wordmark {
+            color: #f8f7f4;
+            letter-spacing: -0.025em;
+        }
+        .polarr-icon-shadow {
+            filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+        }
     </style>
 </head>
 <body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans flex flex-col md:flex-row antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
@@ -75,13 +89,8 @@
     <!-- Mobile Top Navigation Header -->
     <header class="md:hidden sticky top-0 z-40 bg-zinc-900/95 backdrop-blur border-b border-zinc-800 px-4 py-3 flex items-center justify-between">
         <a href="/" class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 flex items-center justify-center">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"/>
-                    <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
-                </svg>
-            </div>
-            <span class="font-bold text-lg tracking-wider text-zinc-100">POLARR</span>
+            <img src="/static/brand/polarr-icon-tile.svg" alt="Polarr" class="w-8 h-8 polarr-icon-shadow" width="32" height="32">
+            <span class="font-semibold text-lg tracking-tight polarr-wordmark">Polarr</span>
         </a>
 
         <div class="flex items-center gap-2">
@@ -107,13 +116,8 @@
             <div>
                 <div class="flex items-center justify-between mb-8">
                     <div class="flex items-center gap-2.5">
-                        <div class="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 flex items-center justify-center">
-                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <circle cx="12" cy="12" r="10"/>
-                                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
-                            </svg>
-                        </div>
-                        <span class="font-bold text-lg tracking-wider text-zinc-100">POLARR</span>
+                        <img src="/static/brand/polarr-icon-tile.svg" alt="Polarr" class="w-8 h-8 polarr-icon-shadow" width="32" height="32">
+                        <span class="font-semibold text-lg tracking-tight polarr-wordmark">Polarr</span>
                     </div>
                     <button onclick="toggleMobileMenu()" class="p-1.5 text-zinc-400 hover:text-zinc-200 rounded-lg">
                         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -193,15 +197,10 @@
         <div>
             <!-- Branding Header -->
             <a href="/" class="flex items-center gap-3 px-2 py-3 mb-6 group">
-                <div class="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 flex items-center justify-center transition-transform group-hover:scale-105 shadow-lg shadow-cyan-500/10">
-                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10"/>
-                        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
-                    </svg>
-                </div>
+                <img src="/static/brand/polarr-icon-tile.svg" alt="Polarr" class="w-10 h-10 shrink-0 polarr-icon-shadow transition-transform group-hover:scale-105" width="40" height="40">
                 <div>
                     <div class="flex items-center gap-2">
-                        <span class="font-bold text-lg tracking-wider text-zinc-100 group-hover:text-cyan-300 transition-colors">POLARR</span>
+                        <span class="font-semibold text-lg tracking-tight polarr-wordmark group-hover:text-cyan-300 transition-colors">Polarr</span>
                         <span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">v2.0</span>
                     </div>
                     <span class="text-xs text-zinc-400">Audiobookshelf Sync</span>

@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, Query, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, desc
 
@@ -43,6 +43,10 @@ async def add_auth_context(request: Request, call_next):
 
 # Mount pre-compiled static assets
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse("app/static/brand/favicon.ico", media_type="image/x-icon")
 
 # Live search endpoint (accessible globally for the topbar search input)
 @app.get("/api/search")

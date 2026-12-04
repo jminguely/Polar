@@ -14,34 +14,40 @@ public final class DownloadManager: NSObject {
 
     public var downloadStates: [String: DownloadState] = [:]
 
-    private var activeTasks: [String: URLSessionDownloadTask] = [:]
-    private var taskToGuid: [Int: String] = [:]
-    private var session: URLSession!
+    /// In-memory index of downloaded safe filenames to avoid `FileManager.fileExists` disk syscalls during list scrolling.
+    public private(set) var downloadedFileNames: Set<String> = []
 
-    private let fileManager = FileManager.default
+    @ObservationIgnored private var activeTasks: [String: URLSessionDownloadTask] = [:]
+    @ObservationIgnored private var taskToGuid: [Int: String] = [:]
+    @ObservationIgnored private var session: URLSession!
+    @ObservationIgnored private var lastProgressEmit: [String: Date] = [:]
 
-    private var downloadsFolder: URL {
-        let docs = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folder = docs.appendingPathComponent("PolarrDownloads", isDirectory: true)
-        if !fileManager.fileExists(atPath: folder.path) {
-            try? fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
-        }
-        return folder
-    }
+    @ObservationIgnored private let fileManager = FileManager.default
+    @ObservationIgnored private let downloadsFolderURL: URL
 
     private override init() {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let folder = docs.appendingPathComponent("PolarrDownloads", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: folder.path) {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        self.downloadsFolderURL = folder
         super.init()
+
         let config = URLSessionConfiguration.default
         session = URLSession(configuration: config, delegate: self, delegateQueue: .main)
         scanExistingDownloads()
     }
 
     public func scanExistingDownloads() {
-        guard let files = try? fileManager.contentsOfDirectory(at: downloadsFolder, includingPropertiesForKeys: nil) else { return }
+        guard let files = try? fileManager.contentsOfDirectory(at: downloadsFolderURL, includingPropertiesForKeys: nil) else { return }
+        var foundNames: Set<String> = []
         for file in files where file.pathExtension.lowercased() == "mp3" {
-            let guidName = file.deletingPathExtension().lastPathComponent
-            downloadStates[guidName] = .downloaded(fileURL: file)
+            let safeName = file.deletingPathExtension().lastPathComponent
+            foundNames.insert(safeName)
+            downloadStates[safeName] = .downloaded(fileURL: file)
         }
+        downloadedFileNames = foundNames
     }
 
     public func safeFileName(for guid: String) -> String {
@@ -50,16 +56,15 @@ public final class DownloadManager: NSObject {
     }
 
     public func localFileURL(for guid: String) -> URL? {
-        let name = safeFileName(for: guid) + ".mp3"
-        let target = downloadsFolder.appendingPathComponent(name)
-        if fileManager.fileExists(atPath: target.path) {
-            return target
-        }
-        return nil
+        let safeName = safeFileName(for: guid)
+        guard downloadedFileNames.contains(safeName) else { return nil }
+        let target = downloadsFolderURL.appendingPathComponent(safeName + ".mp3")
+        return target
     }
 
+    /// Fast O(1) in-memory check — zero disk syscalls.
     public func isDownloaded(guid: String) -> Bool {
-        return localFileURL(for: guid) != nil
+        return downloadedFileNames.contains(safeFileName(for: guid))
     }
 
     public func startDownload(guid: String, urlString: String) {
@@ -74,10 +79,12 @@ public final class DownloadManager: NSObject {
     }
 
     public func deleteDownload(guid: String) {
-        if let localURL = localFileURL(for: guid) {
-            try? fileManager.removeItem(at: localURL)
-        }
+        let safeName = safeFileName(for: guid)
+        let target = downloadsFolderURL.appendingPathComponent(safeName + ".mp3")
+        try? fileManager.removeItem(at: target)
+        downloadedFileNames.remove(safeName)
         downloadStates[guid] = .notDownloaded
+        downloadStates.removeValue(forKey: safeName)
     }
 }
 
@@ -91,6 +98,11 @@ extension DownloadManager: URLSessionDownloadDelegate {
     ) {
         guard let guid = taskToGuid[downloadTask.taskIdentifier] else { return }
         if totalBytesExpectedToWrite > 0 {
+            let now = Date()
+            if let last = lastProgressEmit[guid], now.timeIntervalSince(last) < 0.2 {
+                return
+            }
+            lastProgressEmit[guid] = now
             let pct = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
             downloadStates[guid] = .downloading(progress: pct)
         }
@@ -102,10 +114,12 @@ extension DownloadManager: URLSessionDownloadDelegate {
         didFinishDownloadingTo location: URL
     ) {
         guard let guid = taskToGuid[downloadTask.taskIdentifier] else { return }
-        let targetURL = downloadsFolder.appendingPathComponent(safeFileName(for: guid) + ".mp3")
+        let safeName = safeFileName(for: guid)
+        let targetURL = downloadsFolderURL.appendingPathComponent(safeName + ".mp3")
         try? fileManager.removeItem(at: targetURL)
         do {
             try fileManager.moveItem(at: location, to: targetURL)
+            downloadedFileNames.insert(safeName)
             downloadStates[guid] = .downloaded(fileURL: targetURL)
         } catch {
             print("Failed to save download: \(error)")
@@ -113,6 +127,7 @@ extension DownloadManager: URLSessionDownloadDelegate {
         }
         activeTasks.removeValue(forKey: guid)
         taskToGuid.removeValue(forKey: downloadTask.taskIdentifier)
+        lastProgressEmit.removeValue(forKey: guid)
     }
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
@@ -121,6 +136,7 @@ extension DownloadManager: URLSessionDownloadDelegate {
             downloadStates[guid] = .notDownloaded
             activeTasks.removeValue(forKey: guid)
             taskToGuid.removeValue(forKey: task.taskIdentifier)
+            lastProgressEmit.removeValue(forKey: guid)
         }
     }
 }

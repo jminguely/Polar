@@ -2,14 +2,15 @@ import SwiftUI
 
 /// Custom design palette and typography for Polarr iOS
 public enum BrandTheme {
-    // MARK: - Colors (Monochromatic Black & White Theme)
+    // MARK: - Colors (Dark Obsidian & Graphite + Polarr Cyan Focal Accent)
     public static let bgPrimary = Color.black                                          // #000000 Pure Obsidian Black
-    public static let bgSecondary = Color(red: 13/255, green: 14/255, blue: 18/255)   // #0D0E12
-    public static let bgCard = Color(red: 20/255, green: 23/255, blue: 32/255)        // #141720
-    public static let bgCardHover = Color(red: 28/255, green: 32/255, blue: 44/255)
+    public static let bgSecondary = Color(red: 18/255, green: 19/255, blue: 22/255)    // #121316 Icon Graphite Base
+    public static let bgCard = Color(red: 24/255, green: 26/255, blue: 32/255)         // #181A20 Elevated Graphite Card
+    public static let bgCardHover = Color(red: 34/255, green: 36/255, blue: 42/255)    // #22242A Interactive Graphite
 
-    // Monochromatic Highlights
-    public static let cyan = Color.white                                               // Primary highlight: Crisp White
+    // Brand Identity Tokens
+    public static let alabaster = Color(red: 248/255, green: 247/255, blue: 244/255)   // #F8F7F4 Warm Off-White Glyph
+    public static let cyan = Color(red: 6/255, green: 182/255, blue: 212/255)          // #06B6D4 Polarr Signature Cyan
     public static let blue = Color(red: 226/255, green: 232/255, blue: 240/255)        // Silver / Slate 200
     public static let purple = Color(red: 203/255, green: 213/255, blue: 225/255)      // Slate 300
     public static let indigo = Color(red: 148/255, green: 163/255, blue: 184/255)      // Slate 400
@@ -21,7 +22,7 @@ public enum BrandTheme {
 
     // Gradient
     public static let brandGradient = LinearGradient(
-        colors: [Color.white, Color(red: 210/255, green: 215/255, blue: 225/255)],
+        colors: [alabaster, Color(red: 215/255, green: 220/255, blue: 228/255)],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="pt-base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#36383E"/>
+      <stop offset="50%" stop-color="#222428"/>
+      <stop offset="100%" stop-color="#121316"/>
+    </linearGradient>
+    <radialGradient id="pt-sheen" cx="50%" cy="8%" r="65%" fx="50%" fy="8%">
+      <stop offset="0%" stop-color="#60646C" stop-opacity="0.28"/>
+      <stop offset="45%" stop-color="#484C54" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#282A30" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pt-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.11"/>
+    </linearGradient>
+    <filter id="pt-shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="13" flood-color="#000000" flood-opacity="0.48"/>
+    </filter>
+    <clipPath id="pt-clip">
+      <rect x="0" y="0" width="1024" height="1024" rx="228"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#pt-clip)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#pt-base)"/>
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#pt-sheen)"/>
+    <rect x="3" y="3" width="1018" height="1018" rx="225" fill="none" stroke="url(#pt-rim)" stroke-width="6"/>
+    <g transform="translate(512 512) scale(1.2427) translate(-512 -512)" filter="url(#pt-shadow)">
+      <path d="M 359.13 617.44 A 194.00 194.00 0 1 1 664.87 617.44" fill="none" stroke="#F8F7F4" stroke-width="44" stroke-linecap="round"/>
+      <path d="M 413.04 562.27 A 118.00 118.00 0 1 1 610.96 562.27" fill="none" stroke="#F8F7F4" stroke-width="44" stroke-linecap="round"/>
+      <rect x="482" y="576" width="60" height="152" rx="30" fill="#F8F7F4"/>
+      <circle cx="512" cy="498" r="44" fill="#06B6D4"/>
+    </g>
+  </g>
+</svg>

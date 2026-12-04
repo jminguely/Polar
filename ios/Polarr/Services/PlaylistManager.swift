@@ -26,6 +26,7 @@ public final class PlaylistManager {
         }
     }
 
+    @MainActor
     public func recordPlaybackProgress(
         episodeGuid: String,
         positionSecs: Double,
@@ -50,6 +51,7 @@ public final class PlaylistManager {
         }
     }
 
+    @MainActor
     public func addEpisode(
         guid: String,
         title: String,
@@ -104,6 +106,7 @@ public final class PlaylistManager {
         }
     }
 
+    @MainActor
     public func removeEpisode(guid: String, from playlist: PlaylistItem, modelContext: ModelContext) {
         playlist.episodeGuids.removeAll(where: { $0 == guid })
         if playlist.lastPlayedEpisodeGuid == guid {
@@ -125,12 +128,13 @@ public final class PlaylistManager {
         }
     }
 
+    @MainActor
     public func reorderEpisodes(playlist: PlaylistItem, newGuids: [String], modelContext: ModelContext) {
         playlist.episodeGuids = newGuids
         playlist.updatedAt = Date()
 
         let pId = playlist.id
-        var desc = FetchDescriptor<PlaylistEpisodeItem>(predicate: #Predicate { $0.playlistId == pId })
+        let desc = FetchDescriptor<PlaylistEpisodeItem>(predicate: #Predicate { $0.playlistId == pId })
         if let episodes = try? modelContext.fetch(desc) {
             for ep in episodes {
                 if let newPos = newGuids.firstIndex(of: ep.episodeGuid) {
@@ -147,6 +151,7 @@ public final class PlaylistManager {
 
     /// Called by AudioManager when an episode finishes playback.
     /// Handles continuous auto-advancing to the next episode in the active playlist.
+    @MainActor
     public func handleEpisodeFinished(episodeGuid: String, modelContext: ModelContext) {
         guard let pId = activePlaylistId else { return }
 
@@ -169,7 +174,7 @@ public final class PlaylistManager {
         }
 
         // Fetch remaining ordered episodes
-        var allDesc = FetchDescriptor<PlaylistEpisodeItem>(
+        let allDesc = FetchDescriptor<PlaylistEpisodeItem>(
             predicate: #Predicate { $0.playlistId == pId },
             sortBy: [SortDescriptor(\.position, order: .forward)]
         )
@@ -210,6 +215,7 @@ public final class PlaylistManager {
     }
 
     /// Sync local playlists with the Polarr server
+    @MainActor
     public func syncPlaylists(modelContext: ModelContext) async {
         do {
             let remotePlaylists = try await APIClient.shared.fetchPlaylists()
@@ -271,7 +277,7 @@ public final class PlaylistManager {
                             modelContext.insert(newEp)
                         }
                     }
-                    if let loc = local ?? (try? modelContext.fetch(desc).first) {
+                    if let loc = try? modelContext.fetch(desc).first {
                         loc.episodeGuids = epGuids
                     }
                 }

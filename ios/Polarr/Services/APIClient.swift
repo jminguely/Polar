@@ -592,7 +592,7 @@ public final class APIClient {
             "podcast_id": podcastId,
             "episode_guid": episodeGuid,
             "progress_secs": max(0, progressSecs),
-            "updated_at": ISO8601DateFormatter().string(from: updatedAt)
+            "updated_at": SyncManager.formatISO8601(updatedAt)
         ]
         if let dur = durationSecs { payload["duration_secs"] = dur }
         let body = try JSONSerialization.data(withJSONObject: payload)
