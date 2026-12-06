@@ -63,7 +63,7 @@ public struct StatsDashboardView: View {
                     Button("Done") {
                         dismiss()
                     }
-                    .foregroundStyle(BrandTheme.cyan)
+                    .foregroundStyle(HelvetTheme.inkPrimary)
                 }
             }
             .task {
@@ -117,26 +117,28 @@ public struct StatsDashboardView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(title)
-                    .font(.system(size: 10, weight: .bold))
-                    .tracking(1.1)
-                    .foregroundStyle(BrandTheme.textMuted)
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(0.8)
+                    .foregroundStyle(HelvetTheme.inkTertiary)
                 Spacer()
                 Image(systemName: icon)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(color)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(HelvetTheme.inkTertiary)
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value)
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .foregroundStyle(BrandTheme.textPrimary)
+                    .font(.system(size: 24, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(HelvetTheme.inkPrimary)
                 Text(unit)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(BrandTheme.textSecondary)
+                    .monospacedDigit()
+                    .foregroundStyle(HelvetTheme.inkSecondary)
             }
         }
         .padding(14)
-        .polarCard(cornerRadius: 16)
+        .polarCard(cornerRadius: HelvetTheme.radiusCard)
     }
 
     // MARK: - Top Podcasts Card
@@ -145,9 +147,9 @@ public struct StatsDashboardView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("TOP PODCASTS")
-                        .font(.system(size: 11, weight: .bold))
-                        .tracking(1.2)
-                        .foregroundStyle(BrandTheme.cyan)
+                        .font(.system(size: 11, weight: .semibold))
+                        .tracking(0.8)
+                        .foregroundStyle(HelvetTheme.inkTertiary)
                     Text("By hours listened")
                         .font(.system(size: 13))
                         .foregroundStyle(BrandTheme.textSecondary)
@@ -162,7 +164,7 @@ public struct StatsDashboardView: View {
                     Text("Month").tag("month")
                 }
                 .pickerStyle(.menu)
-                .tint(BrandTheme.cyan)
+                .tint(HelvetTheme.inkPrimary)
                 .onChange(of: selectedPeriod) { _, newPeriod in
                     Task { await loadTopPodcasts(period: newPeriod) }
                 }
@@ -179,12 +181,13 @@ public struct StatsDashboardView: View {
                         x: .value("Hours", item.hours_listened),
                         y: .value("Podcast", item.title.count > 22 ? String(item.title.prefix(20)) + "…" : item.title)
                     )
-                    .foregroundStyle(BrandTheme.brandGradient)
-                    .cornerRadius(5)
+                    .foregroundStyle(HelvetTheme.inkPrimary)
+                    .cornerRadius(4)
                     .annotation(position: .trailing) {
                         Text(String(format: "%.1fh", item.hours_listened))
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(BrandTheme.textSecondary)
+                            .font(.system(size: 10, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(HelvetTheme.inkSecondary)
                     }
                 }
                 .chartYAxis {
@@ -213,9 +216,9 @@ public struct StatsDashboardView: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("SUBSCRIPTION COMPLETION")
-                    .font(.system(size: 11, weight: .bold))
-                    .tracking(1.2)
-                    .foregroundStyle(BrandTheme.cyan)
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(0.8)
+                    .foregroundStyle(HelvetTheme.inkTertiary)
                 Text("How caught up you are on subscribed shows")
                     .font(.system(size: 13))
                     .foregroundStyle(BrandTheme.textSecondary)
@@ -249,7 +252,7 @@ public struct StatsDashboardView: View {
                                         .frame(height: 6)
 
                                     Capsule()
-                                        .fill(sub.completion_rate_pct >= 80 ? BrandTheme.emerald : BrandTheme.cyan)
+                                        .fill(sub.completion_rate_pct >= 80 ? HelvetTheme.positive : HelvetTheme.inkPrimary)
                                         .frame(width: max(6, geo.size.width * CGFloat(sub.completion_rate_pct / 100.0)), height: 6)
                                 }
                             }

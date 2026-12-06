@@ -182,12 +182,16 @@ public struct PodcastDetailView: View {
                                                 }
                                             }
                                         }
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(filterMode == mode ? Color.black : BrandTheme.textSecondary)
-                                        .padding(.horizontal, 14)
-                                        .padding(.vertical, 7)
-                                        .background(filterMode == mode ? BrandTheme.cyan : BrandTheme.bgSecondary)
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(filterMode == mode ? HelvetTheme.inkPrimary : HelvetTheme.inkSecondary)
+                                        .padding(.horizontal, 13)
+                                        .padding(.vertical, 6)
+                                        .background(filterMode == mode ? HelvetTheme.selection : HelvetTheme.surfaceSubtle)
                                         .clipShape(Capsule())
+                                        .overlay(
+                                            Capsule()
+                                                .stroke(filterMode == mode ? HelvetTheme.inkPrimary.opacity(0.35) : HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
+                                        )
                                     }
                                 }
                             }
@@ -414,19 +418,19 @@ public struct PodcastDetailView: View {
                     HStack(spacing: 8) {
                         if isSubscribing {
                             ProgressView()
-                                .tint(.black)
+                                .tint(.white)
                                 .scaleEffect(0.85)
                         } else {
                             Image(systemName: "plus.circle.fill")
-                                .font(.system(size: 15, weight: .bold))
+                                .font(.system(size: 15, weight: .semibold))
                         }
                         Text(isSubscribing ? "Subscribing..." : "Subscribe to Podcast")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.system(size: 14, weight: .semibold))
                     }
-                    .foregroundStyle(Color.black)
+                    .foregroundStyle(Color.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 11)
-                    .background(BrandTheme.brandGradient)
+                    .background(HelvetTheme.accentFill)
                     .clipShape(Capsule())
                 }
                 .disabled(isSubscribing || resolvedFeedUrl.isEmpty)
@@ -603,11 +607,11 @@ public struct PodcastDetailView: View {
                     } label: {
                         ZStack {
                             Circle()
-                                .fill(BrandTheme.cyan)
+                                .fill(HelvetTheme.accentFill)
                                 .frame(width: 44, height: 44)
                             Image(systemName: isCurrent && audioManager.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundStyle(Color.black)
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(Color.white)
                                 .offset(x: isCurrent && audioManager.isPlaying ? 0 : 1)
                         }
                     }
@@ -618,8 +622,8 @@ public struct PodcastDetailView: View {
                     let pct = min(1.0, max(0.0, savedProgress / totalDur))
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.14))
-                            Capsule().fill(BrandTheme.cyan).frame(width: geo.size.width * CGFloat(pct))
+                            Capsule().fill(HelvetTheme.hairline)
+                            Capsule().fill(HelvetTheme.accent).frame(width: geo.size.width * CGFloat(pct))
                         }
                     }
                     .frame(height: 4)

@@ -51,7 +51,7 @@ public struct AddToPlaylistSheet: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(episodeTitle)
                                 .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                                 .lineLimit(1)
                             Text(podcastTitle)
                                 .font(.system(size: 12))
@@ -78,10 +78,10 @@ public struct AddToPlaylistSheet: View {
                                 .foregroundStyle(BrandTheme.textMuted)
                             Text("No Playlists Yet")
                                 .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                             Text("Create your first custom playlist to save this episode.")
                                 .font(.system(size: 13))
-                                .foregroundStyle(BrandTheme.textSecondary)
+                                .foregroundStyle(HelvetTheme.inkSecondary)
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, 32)
 
@@ -90,11 +90,11 @@ public struct AddToPlaylistSheet: View {
                                 showCreateAlert = true
                             } label: {
                                 Label("Create Playlist", systemImage: "plus.circle.fill")
-                                    .font(.system(size: 14, weight: .bold))
-                                    .foregroundStyle(Color.black)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(Color.white)
                                     .padding(.horizontal, 16)
                                     .padding(.vertical, 10)
-                                    .background(Color.white)
+                                    .background(HelvetTheme.accentFill)
                                     .clipShape(Capsule())
                             }
                             .padding(.top, 6)
@@ -112,26 +112,21 @@ public struct AddToPlaylistSheet: View {
                                         HStack(spacing: 14) {
                                             Image(systemName: isInPlaylist ? "checkmark.circle.fill" : "circle")
                                                 .font(.system(size: 20))
-                                                .foregroundStyle(isInPlaylist ? Color.white : BrandTheme.textMuted)
+                                                .foregroundStyle(isInPlaylist ? HelvetTheme.accent : HelvetTheme.inkTertiary)
 
                                             VStack(alignment: .leading, spacing: 2) {
                                                 HStack(spacing: 6) {
                                                     Text(pl.title)
                                                         .font(.system(size: 15, weight: .semibold))
-                                                        .foregroundStyle(Color.white)
+                                                        .foregroundStyle(HelvetTheme.inkPrimary)
                                                     if pl.isSmart {
-                                                        Text("Smart")
-                                                            .font(.system(size: 9, weight: .bold))
-                                                            .foregroundStyle(Color.black)
-                                                            .padding(.horizontal, 5)
-                                                            .padding(.vertical, 1.5)
-                                                            .background(Color.white)
-                                                            .clipShape(Capsule())
+                                                        HelvetStatusPill("Smart", kind: .info)
                                                     }
                                                 }
                                                 Text("\(pl.episodeGuids.count) episodes")
                                                     .font(.system(size: 12))
-                                                    .foregroundStyle(BrandTheme.textSecondary)
+                                                    .monospacedDigit()
+                                                    .foregroundStyle(HelvetTheme.inkSecondary)
                                             }
 
                                             Spacer()
@@ -162,7 +157,7 @@ public struct AddToPlaylistSheet: View {
                     } label: {
                         Image(systemName: "plus")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(HelvetTheme.inkPrimary)
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -170,7 +165,7 @@ public struct AddToPlaylistSheet: View {
                         dismiss()
                     }
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(HelvetTheme.inkPrimary)
                 }
             }
             .alert("Create New Playlist", isPresented: $showCreateAlert) {

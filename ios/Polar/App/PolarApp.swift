@@ -6,6 +6,7 @@ public struct PolarApp: App {
     public let sharedModelContainer: ModelContainer
 
     public init() {
+        HelvetTheme.appAccent = .emerald
         let schema = Schema([
             PodcastItem.self,
             NewEpisodeItem.self,
@@ -27,7 +28,6 @@ public struct PolarApp: App {
     public var body: some Scene {
         WindowGroup {
             ContentView()
-                .preferredColorScheme(.dark)
         }
         .modelContainer(sharedModelContainer)
         #if targetEnvironment(macCatalyst)

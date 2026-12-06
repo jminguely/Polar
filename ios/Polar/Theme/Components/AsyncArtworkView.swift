@@ -24,9 +24,9 @@ public struct AsyncArtworkView: View {
                         placeholderView
                     case .empty:
                         ZStack {
-                            BrandTheme.bgCard
+                            HelvetTheme.surfaceSubtle
                             ProgressView()
-                                .tint(BrandTheme.cyan)
+                                .tint(HelvetTheme.inkPrimary)
                                 .scaleEffect(0.7)
                         }
                     @unknown default:
@@ -41,16 +41,16 @@ public struct AsyncArtworkView: View {
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .stroke(Color.white.opacity(0.1), lineWidth: 0.8)
+                .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
         )
     }
 
     private var placeholderView: some View {
         ZStack {
-            BrandTheme.bgCard
+            HelvetTheme.surfaceSubtle
             Image(systemName: "headphones")
                 .font(.system(size: (size ?? 56) * 0.4, weight: .semibold))
-                .foregroundStyle(BrandTheme.cyan.opacity(0.8))
+                .foregroundStyle(HelvetTheme.inkTertiary)
         }
     }
 }

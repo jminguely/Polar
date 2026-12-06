@@ -87,8 +87,8 @@ public struct LibraryView: View {
                                 showNewPlaylistAlert = true
                             } label: {
                                 Image(systemName: "plus")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundStyle(Color.white)
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(HelvetTheme.inkPrimary)
                             }
                         }
 
@@ -99,7 +99,7 @@ public struct LibraryView: View {
                             }
                         } label: {
                             if syncManager.isSyncing {
-                                ProgressView().tint(BrandTheme.cyan).scaleEffect(0.8)
+                                ProgressView().tint(HelvetTheme.inkPrimary).scaleEffect(0.8)
                             } else {
                                 Image(systemName: "arrow.clockwise")
                                     .font(.system(size: 15, weight: .semibold))

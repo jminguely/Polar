@@ -24,8 +24,9 @@ public struct SleepTimerSheet: View {
                                 .foregroundStyle(audioManager.currentPalette.accent)
 
                             Text(timerManager.formattedRemainingTime)
-                                .font(.system(size: 40, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color.white)
+                                .font(.system(size: 40, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(HelvetTheme.inkPrimary)
 
                             Button(role: .destructive) {
                                 timerManager.cancelTimer()
@@ -68,7 +69,8 @@ public struct SleepTimerSheet: View {
                                     HStack {
                                         Text("\(minutes) Minutes")
                                             .font(.system(size: 16, weight: .semibold))
-                                            .foregroundStyle(Color.white)
+                                            .monospacedDigit()
+                                            .foregroundStyle(HelvetTheme.inkPrimary)
                                         Spacer()
                                         Image(systemName: "chevron.right")
                                             .font(.system(size: 13, weight: .semibold))
@@ -95,7 +97,7 @@ public struct SleepTimerSheet: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("End of Current Episode")
                                             .font(.system(size: 16, weight: .semibold))
-                                            .foregroundStyle(Color.white)
+                                            .foregroundStyle(HelvetTheme.inkPrimary)
                                         Text("Pauses as soon as this episode finishes")
                                             .font(.system(size: 12))
                                             .foregroundStyle(BrandTheme.textSecondary)
@@ -146,7 +148,7 @@ public struct SleepTimerSheet: View {
                     Button("Done") {
                         dismiss()
                     }
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(HelvetTheme.inkPrimary)
                 }
             }
         }

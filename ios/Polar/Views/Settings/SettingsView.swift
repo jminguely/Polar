@@ -71,7 +71,7 @@ public struct SettingsView: View {
                             Text("45s remaining").tag(45.0)
                             Text("60s remaining").tag(60.0)
                         }
-                        .tint(BrandTheme.cyan)
+                        .tint(HelvetTheme.inkPrimary)
                     } header: {
                         Text("Playback")
                     } footer: {
@@ -96,6 +96,7 @@ public struct SettingsView: View {
                                 Spacer()
                                 Text(lastSync.formatted(date: .abbreviated, time: .shortened))
                                     .font(.system(size: 12))
+                                    .monospacedDigit()
                                     .foregroundStyle(BrandTheme.textMuted)
                             }
                         }

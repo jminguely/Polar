@@ -188,12 +188,12 @@ public struct JournalEntryDetailView: View {
                         saveChanges()
                     } label: {
                         Text("Save Changes")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(Color.black)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.white)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(BrandTheme.brandGradient)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .padding(.vertical, 13)
+                            .background(HelvetTheme.accentFill)
+                            .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
                     }
                     .padding(.top, 8)
 
@@ -221,7 +221,7 @@ public struct JournalEntryDetailView: View {
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(BrandTheme.cyan)
+                        .foregroundStyle(HelvetTheme.inkPrimary)
                 }
             }
         }

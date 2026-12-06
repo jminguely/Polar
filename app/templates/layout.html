@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" data-accent="emerald">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,100 +8,37 @@
     <link rel="icon" type="image/x-icon" href="/static/brand/favicon.ico" sizes="any">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/brand/apple-touch-icon.png">
     <link rel="manifest" href="/static/brand/site.webmanifest">
-    <meta name="theme-color" content="#121316">
+    <meta name="theme-color" content="#F6F6F8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0E0E10" media="(prefers-color-scheme: dark)">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/tailwind.min.css">
+    <link rel="stylesheet" href="/static/helvet-tokens.css">
+    <link rel="stylesheet" href="/static/web-starter.css">
+    <link rel="stylesheet" href="/static/helvet-polar.css">
+    <script>
+        (function() {
+            const saved = localStorage.getItem('polar-theme');
+            if (saved === 'light' || saved === 'dark') {
+                document.documentElement.dataset.theme = saved;
+            }
+        })();
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/instant.page@5.2.0/instantpage.js" type="module"></script>
-    <style>
-        /* Toast animations */
-        .toast-container {
-            position: fixed;
-            top: 1.25rem;
-            right: 1.25rem;
-            z-index: 9999;
-            display: flex;
-            flex-direction: column;
-            gap: 0.75rem;
-            pointer-events: none;
-        }
-        .toast {
-            pointer-events: auto;
-            min-width: 18rem;
-            max-width: 24rem;
-            padding: 0.875rem 1rem;
-            border-radius: 0.75rem;
-            background-color: #18181b;
-            border: 1px solid #27272a;
-            color: #f4f4f5;
-            font-size: 0.875rem;
-            font-weight: 500;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
-            transform: translateX(120%);
-            opacity: 0;
-            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-            display: flex;
-            align-items: flex-start;
-            gap: 0.75rem;
-        }
-        .toast.show {
-            transform: translateX(0);
-            opacity: 1;
-        }
-        .toast.hide {
-            transform: translateX(120%);
-            opacity: 0;
-        }
-        .toast-success { border-left: 4px solid #10b981; }
-        .toast-error   { border-left: 4px solid #f43f5e; }
-        .toast-info    { border-left: 4px solid #06b6d4; }
-
-        /* Search dropdown */
-        .search-dropdown {
-            position: absolute;
-            top: calc(100% + 0.5rem);
-            left: 0;
-            right: 0;
-            background: #18181b;
-            border-radius: 0.75rem;
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
-            border: 1px solid #27272a;
-            max-height: 24rem;
-            overflow-y: auto;
-            display: none;
-            z-index: 100;
-        }
-        .search-dropdown.active { display: block; }
-
-        /* Polar Brand Signature */
-        .polar-wordmark {
-            color: #f8f7f4;
-            letter-spacing: -0.025em;
-        }
-        .polar-icon-shadow {
-            filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
-        }
-    </style>
 </head>
-<body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans flex flex-col md:flex-row antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+<body class="helvet-bg-canvas helvet-ink-primary min-h-screen flex flex-col md:flex-row">
 
     <!-- Mobile Top Navigation Header -->
-    <header class="md:hidden sticky top-0 z-40 bg-zinc-900/95 backdrop-blur border-b border-zinc-800 px-4 py-3 flex items-center justify-between">
+    <header class="md:hidden sticky top-0 z-40 helvet-topbar px-4 py-3 flex items-center justify-between">
         <a href="/" class="flex items-center gap-2.5">
-            <img src="/static/brand/polar-icon-tile.svg" alt="Polar" class="w-8 h-8 polar-icon-shadow" width="32" height="32">
-            <span class="font-semibold text-lg tracking-tight polar-wordmark">Polar</span>
+            <img src="/static/brand/polar-icon-tile.svg" alt="Polar" class="w-8 h-8 rounded-lg" width="32" height="32">
+            <span class="font-semibold text-base tracking-tight helvet-ink-primary">Polar</span>
         </a>
 
-        <div class="flex items-center gap-2">
-            <button type="button" onclick="toggleMobileSearch()" class="p-2 text-zinc-400 hover:text-zinc-200 rounded-lg hover:bg-zinc-800 transition-colors">
+        <div class="flex items-center gap-1.5">
+            <button type="button" onclick="toggleMobileMenu()" class="helvet-icon-btn" aria-label="Open menu">
                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="11" cy="11" r="8"/>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                </svg>
-            </button>
-            <button type="button" onclick="toggleMobileMenu()" class="p-2 text-zinc-400 hover:text-zinc-200 rounded-lg hover:bg-zinc-800 transition-colors">
-                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="4" y1="6" x2="20" y2="6"/>
                     <line x1="4" y1="12" x2="20" y2="12"/>
                     <line x1="4" y1="18" x2="20" y2="18"/>
@@ -111,16 +48,16 @@
     </header>
 
     <!-- Mobile Drawer Navigation -->
-    <div id="mobile-menu-drawer" class="fixed inset-0 z-50 bg-zinc-950/80 backdrop-blur-sm hidden md:hidden" onclick="toggleMobileMenu()">
-        <div class="w-64 bg-zinc-900 h-full border-r border-zinc-800 p-5 flex flex-col justify-between" onclick="event.stopPropagation()">
+    <div id="mobile-menu-drawer" class="fixed inset-0 z-50 helvet-modal-backdrop hidden md:hidden" onclick="toggleMobileMenu()">
+        <div class="helvet-rail h-full p-4 flex flex-col justify-between" onclick="event.stopPropagation()">
             <div>
-                <div class="flex items-center justify-between mb-8">
+                <div class="flex items-center justify-between mb-6 px-1">
                     <div class="flex items-center gap-2.5">
-                        <img src="/static/brand/polar-icon-tile.svg" alt="Polar" class="w-8 h-8 polar-icon-shadow" width="32" height="32">
-                        <span class="font-semibold text-lg tracking-tight polar-wordmark">Polar</span>
+                        <img src="/static/brand/polar-icon-tile.svg" alt="Polar" class="w-8 h-8 rounded-lg" width="32" height="32">
+                        <span class="font-semibold text-base tracking-tight helvet-ink-primary">Polar</span>
                     </div>
-                    <button onclick="toggleMobileMenu()" class="p-1.5 text-zinc-400 hover:text-zinc-200 rounded-lg">
-                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <button type="button" onclick="toggleMobileMenu()" class="helvet-icon-btn" aria-label="Close menu">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <line x1="18" y1="6" x2="6" y2="18"/>
                             <line x1="6" y1="6" x2="18" y2="18"/>
                         </svg>
@@ -128,8 +65,122 @@
                 </div>
 
                 <nav class="space-y-1">
-                    <a href="/" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.url.path == '/' %}bg-cyan-500/10 text-cyan-400 border border-cyan-500/20{% else %}text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60{% endif %}">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    {% set nav_active_sub = (request.url.path == '/' or request.url.path.startswith('/podcast/')) %}
+                    <a href="/" class="helvet-rail-item {% if nav_active_sub %}is-active{% endif %}">
+                        <span class="flex items-center gap-2.5">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/>
+                                <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/>
+                                <circle cx="12" cy="12" r="2"/>
+                                <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/>
+                                <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>
+                            </svg>
+                            <span>Subscriptions</span>
+                        </span>
+                        {% if nav_active_sub %}<span class="helvet-rail-dot"></span>{% endif %}
+                    </a>
+                    {% set nav_active_disc = request.url.path.startswith('/discover') %}
+                    <a href="/discover" class="helvet-rail-item {% if nav_active_disc %}is-active{% endif %}">
+                        <span class="flex items-center gap-2.5">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <circle cx="12" cy="12" r="10"/>
+                                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+                            </svg>
+                            <span>Discover</span>
+                        </span>
+                        {% if nav_active_disc %}<span class="helvet-rail-dot"></span>{% endif %}
+                    </a>
+                    {% set nav_active_hist = request.url.path.startswith('/history') %}
+                    <a href="/history" class="helvet-rail-item {% if nav_active_hist %}is-active{% endif %}">
+                        <span class="flex items-center gap-2.5">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <circle cx="12" cy="12" r="10"/>
+                                <polyline points="12 6 12 12 16 14"/>
+                            </svg>
+                            <span>History</span>
+                        </span>
+                        {% if nav_active_hist %}<span class="helvet-rail-dot"></span>{% endif %}
+                    </a>
+                    {% set nav_active_pl = request.url.path.startswith('/playlists') %}
+                    <a href="/playlists" class="helvet-rail-item {% if nav_active_pl %}is-active{% endif %}">
+                        <span class="flex items-center gap-2.5">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <path d="M21 15V6"/>
+                                <path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/>
+                                <path d="M12 12H3"/>
+                                <path d="M16 6H3"/>
+                                <path d="M12 18H3"/>
+                            </svg>
+                            <span>Playlists</span>
+                        </span>
+                        {% if nav_active_pl %}<span class="helvet-rail-dot"></span>{% endif %}
+                    </a>
+                    {% set nav_active_set = request.url.path.startswith('/settings') %}
+                    <a href="/settings" class="helvet-rail-item {% if nav_active_set %}is-active{% endif %}">
+                        <span class="flex items-center gap-2.5">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <line x1="4" y1="21" x2="4" y2="14"/>
+                                <line x1="4" y1="10" x2="4" y2="3"/>
+                                <line x1="12" y1="21" x2="12" y2="12"/>
+                                <line x1="12" y1="8" x2="12" y2="3"/>
+                                <line x1="20" y1="21" x2="20" y2="16"/>
+                                <line x1="20" y1="12" x2="20" y2="3"/>
+                                <line x1="1" y1="14" x2="7" y2="14"/>
+                                <line x1="9" y1="8" x2="15" y2="8"/>
+                                <line x1="17" y1="16" x2="23" y2="16"/>
+                            </svg>
+                            <span>Settings & Logs</span>
+                        </span>
+                        {% if nav_active_set %}<span class="helvet-rail-dot"></span>{% endif %}
+                    </a>
+                </nav>
+            </div>
+
+            <div class="pt-4 border-t helvet-border flex items-center justify-between">
+                <a href="/logout" class="helvet-btn helvet-btn-ghost helvet-btn-sm">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <polyline points="16 17 21 12 16 7"/>
+                        <line x1="21" y1="12" x2="9" y2="12"/>
+                    </svg>
+                    <span>Sign Out</span>
+                </a>
+                <div class="helvet-theme-toggle" role="group" aria-label="Appearance">
+                    <button type="button" data-theme-choice="light" onclick="setTheme('light')" class="helvet-theme-btn" title="Light mode">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                    </button>
+                    <button type="button" data-theme-choice="system" onclick="setTheme('system')" class="helvet-theme-btn" title="System appearance">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                    </button>
+                    <button type="button" data-theme-choice="dark" onclick="setTheme('dark')" class="helvet-theme-btn" title="Dark mode">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Desktop Left Navigation Rail (224px Helvet Monochrome) -->
+    <aside class="hidden md:flex flex-col shrink-0 helvet-rail min-h-screen sticky top-0 h-screen justify-between p-3.5">
+        <div>
+            <!-- Branding Header -->
+            <a href="/" class="flex items-center gap-2.5 px-2 py-2.5 mb-5">
+                <img src="/static/brand/polar-icon-tile.svg" alt="Polar" class="w-9 h-9 rounded-lg shrink-0" width="36" height="36">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span class="font-semibold text-base tracking-tight helvet-ink-primary">Polar</span>
+                        <span class="helvet-pill-quiet tabular text-[11px] py-0 px-1.5">v2.0</span>
+                    </div>
+                    <span class="text-[11px] helvet-ink-tertiary block truncate">Audiobookshelf Sync</span>
+                </div>
+            </a>
+
+            <!-- Navigation Links -->
+            <nav class="space-y-1">
+                {% set nav_active_sub = (request.url.path == '/' or request.url.path.startswith('/podcast/')) %}
+                <a href="/" class="helvet-rail-item {% if nav_active_sub %}is-active{% endif %}">
+                    <span class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                             <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/>
                             <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/>
                             <circle cx="12" cy="12" r="2"/>
@@ -137,23 +188,38 @@
                             <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>
                         </svg>
                         <span>Subscriptions</span>
-                    </a>
-                    <a href="/discover" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.url.path.startswith('/discover') %}bg-cyan-500/10 text-cyan-400 border border-cyan-500/20{% else %}text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60{% endif %}">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    </span>
+                    {% if nav_active_sub %}<span class="helvet-rail-dot"></span>{% endif %}
+                </a>
+
+                {% set nav_active_disc = request.url.path.startswith('/discover') %}
+                <a href="/discover" class="helvet-rail-item {% if nav_active_disc %}is-active{% endif %}">
+                    <span class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                             <circle cx="12" cy="12" r="10"/>
                             <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
                         </svg>
                         <span>Discover</span>
-                    </a>
-                    <a href="/history" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.url.path.startswith('/history') %}bg-cyan-500/10 text-cyan-400 border border-cyan-500/20{% else %}text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60{% endif %}">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    </span>
+                    {% if nav_active_disc %}<span class="helvet-rail-dot"></span>{% endif %}
+                </a>
+
+                {% set nav_active_hist = request.url.path.startswith('/history') %}
+                <a href="/history" class="helvet-rail-item {% if nav_active_hist %}is-active{% endif %}">
+                    <span class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                             <circle cx="12" cy="12" r="10"/>
                             <polyline points="12 6 12 12 16 14"/>
                         </svg>
                         <span>History</span>
-                    </a>
-                    <a href="/playlists" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.url.path.startswith('/playlists') %}bg-cyan-500/10 text-cyan-400 border border-cyan-500/20{% else %}text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60{% endif %}">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    </span>
+                    {% if nav_active_hist %}<span class="helvet-rail-dot"></span>{% endif %}
+                </a>
+
+                {% set nav_active_pl = request.url.path.startswith('/playlists') %}
+                <a href="/playlists" class="helvet-rail-item {% if nav_active_pl %}is-active{% endif %}">
+                    <span class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                             <path d="M21 15V6"/>
                             <path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/>
                             <path d="M12 12H3"/>
@@ -161,9 +227,14 @@
                             <path d="M12 18H3"/>
                         </svg>
                         <span>Playlists</span>
-                    </a>
-                    <a href="/settings" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.url.path.startswith('/settings') %}bg-cyan-500/10 text-cyan-400 border border-cyan-500/20{% else %}text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60{% endif %}">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    </span>
+                    {% if nav_active_pl %}<span class="helvet-rail-dot"></span>{% endif %}
+                </a>
+
+                {% set nav_active_set = request.url.path.startswith('/settings') %}
+                <a href="/settings" class="helvet-rail-item {% if nav_active_set %}is-active{% endif %}">
+                    <span class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                             <line x1="4" y1="21" x2="4" y2="14"/>
                             <line x1="4" y1="10" x2="4" y2="3"/>
                             <line x1="12" y1="21" x2="12" y2="12"/>
@@ -175,106 +246,17 @@
                             <line x1="17" y1="16" x2="23" y2="16"/>
                         </svg>
                         <span>Settings & Logs</span>
-                    </a>
-                </nav>
-            </div>
-
-            <div class="pt-4 border-t border-zinc-800 space-y-3">
-                <a href="/logout" class="flex items-center gap-2.5 text-xs text-zinc-500 hover:text-zinc-300 transition-colors">
-                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                        <polyline points="16 17 21 12 16 7"/>
-                        <line x1="21" y1="12" x2="9" y2="12"/>
-                    </svg>
-                    <span>Sign Out</span>
-                </a>
-            </div>
-        </div>
-    </div>
-
-    <!-- Desktop Left Sidebar -->
-    <aside class="hidden md:flex flex-col w-64 shrink-0 bg-zinc-900 border-r border-zinc-800/80 min-h-screen sticky top-0 h-screen justify-between p-4">
-        <div>
-            <!-- Branding Header -->
-            <a href="/" class="flex items-center gap-3 px-2 py-3 mb-6 group">
-                <img src="/static/brand/polar-icon-tile.svg" alt="Polar" class="w-10 h-10 shrink-0 polar-icon-shadow transition-transform group-hover:scale-105" width="40" height="40">
-                <div>
-                    <div class="flex items-center gap-2">
-                        <span class="font-semibold text-lg tracking-tight polar-wordmark group-hover:text-cyan-300 transition-colors">Polar</span>
-                        <span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">v2.0</span>
-                    </div>
-                    <span class="text-xs text-zinc-400">Audiobookshelf Sync</span>
-                </div>
-            </a>
-
-            <!-- Navigation Links -->
-            <nav class="space-y-1.5">
-                <a href="/" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.url.path == '/' or request.url.path.startswith('/podcast/') %}bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-sm shadow-cyan-500/5{% else %}text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60{% endif %}">
-                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/>
-                        <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/>
-                        <circle cx="12" cy="12" r="2"/>
-                        <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/>
-                        <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>
-                    </svg>
-                    <span>Subscriptions</span>
-                </a>
-
-                <a href="/discover" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.url.path.startswith('/discover') %}bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-sm shadow-cyan-500/5{% else %}text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60{% endif %}">
-                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10"/>
-                        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
-                    </svg>
-                    <span>Discover</span>
-                </a>
-
-                <a href="/history" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.url.path.startswith('/history') %}bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-sm shadow-cyan-500/5{% else %}text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60{% endif %}">
-                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10"/>
-                        <polyline points="12 6 12 12 16 14"/>
-                    </svg>
-                    <span>History</span>
-                </a>
-
-                <a href="/playlists" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.url.path.startswith('/playlists') %}bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-sm shadow-cyan-500/5{% else %}text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60{% endif %}">
-                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M21 15V6"/>
-                        <path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/>
-                        <path d="M12 12H3"/>
-                        <path d="M16 6H3"/>
-                        <path d="M12 18H3"/>
-                    </svg>
-                    <span>Playlists</span>
-                </a>
-
-                <a href="/settings" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all {% if request.url.path.startswith('/settings') %}bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-sm shadow-cyan-500/5{% else %}text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60{% endif %}">
-                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="4" y1="21" x2="4" y2="14"/>
-                        <line x1="4" y1="10" x2="4" y2="3"/>
-                        <line x1="12" y1="21" x2="12" y2="12"/>
-                        <line x1="12" y1="8" x2="12" y2="3"/>
-                        <line x1="20" y1="21" x2="20" y2="16"/>
-                        <line x1="20" y1="12" x2="20" y2="3"/>
-                        <line x1="1" y1="14" x2="7" y2="14"/>
-                        <line x1="9" y1="8" x2="15" y2="8"/>
-                        <line x1="17" y1="16" x2="23" y2="16"/>
-                    </svg>
-                    <span>Settings & Logs</span>
+                    </span>
+                    {% if nav_active_set %}<span class="helvet-rail-dot"></span>{% endif %}
                 </a>
             </nav>
         </div>
 
-        <!-- Sidebar Footer -->
-        <div class="pt-4 border-t border-zinc-800/80 space-y-3">
-            <div class="flex items-center justify-between px-2 py-1.5 text-xs text-zinc-500">
-                <span class="flex items-center gap-2">
-                    <span class="relative flex h-2 w-2">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                    </span>
-                    <span>System Active</span>
-                </span>
-                <a href="/logout" class="hover:text-zinc-300 transition-colors flex items-center gap-1.5" title="Sign Out">
+        <!-- Rail Footer -->
+        <div class="pt-3 border-t helvet-border space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+                <span class="helvet-pill" data-state="positive">Active</span>
+                <a href="/logout" class="helvet-icon-btn" title="Sign Out" aria-label="Sign Out">
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
                         <polyline points="16 17 21 12 16 7"/>
@@ -282,40 +264,54 @@
                     </svg>
                 </a>
             </div>
+            <div class="flex items-center justify-between px-1">
+                <span class="text-[11px] helvet-ink-tertiary">Appearance</span>
+                <div class="helvet-theme-toggle" role="group" aria-label="Appearance">
+                    <button type="button" data-theme-choice="light" onclick="setTheme('light')" class="helvet-theme-btn" title="Light mode">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                    </button>
+                    <button type="button" data-theme-choice="system" onclick="setTheme('system')" class="helvet-theme-btn" title="System appearance">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                    </button>
+                    <button type="button" data-theme-choice="dark" onclick="setTheme('dark')" class="helvet-theme-btn" title="Dark mode">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                    </button>
+                </div>
+            </div>
         </div>
     </aside>
 
     <!-- Main Content Area -->
     <div class="flex-1 flex flex-col min-w-0">
-        <!-- Top Search Bar Header (Desktop & Mobile Dropdown) -->
-        <header class="hidden md:flex items-center justify-between px-8 py-4 border-b border-zinc-800/80 bg-zinc-950/60 backdrop-blur sticky top-0 z-30">
+        <!-- Top Search Bar Header -->
+        <header class="hidden md:flex items-center justify-between px-8 py-3.5 helvet-topbar sticky top-0 z-30">
             <!-- Global Search Input -->
             <div class="relative w-full max-w-lg" id="search-wrapper">
                 <div class="relative">
-                    <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 helvet-ink-tertiary pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="11" cy="11" r="8"/>
                         <line x1="21" y1="21" x2="16.65" y2="16.65"/>
                     </svg>
                     <input
                         type="text"
                         id="search-input"
-                        placeholder="Search podcasts & episodes... (Press '/' to focus)"
+                        placeholder="Search podcasts & episodes..."
                         autocomplete="off"
-                        class="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-10 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors"
+                        class="helvet-input pl-9 pr-9"
                     />
-                    <kbd class="hidden sm:inline absolute right-3 top-1/2 -translate-y-1/2 text-[10px] bg-zinc-800 text-zinc-400 px-1.5 py-0.5 rounded border border-zinc-700 pointer-events-none">/</kbd>
+                    <kbd class="hidden sm:inline absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] helvet-bg-surface helvet-ink-tertiary px-1.5 py-0.5 rounded border helvet-border pointer-events-none font-mono">/</kbd>
                 </div>
                 <div class="search-dropdown" id="search-dropdown"></div>
             </div>
 
-            <!-- Header Quick Actions -->
-            <div class="flex items-center gap-3">
-                <a href="/discover" class="inline-flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 hover:border-zinc-700 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all">
-                    <svg class="w-3.5 h-3.5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <!-- Header Quick Action (Secondary button — primary CTA reserved for page content) -->
+            <div class="flex items-center gap-2.5">
+                <a href="/discover" class="helvet-btn helvet-btn-secondary helvet-btn-sm">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <line x1="12" y1="5" x2="12" y2="19"/>
                         <line x1="5" y1="12" x2="19" y2="12"/>
                     </svg>
-                    <span>Add Podcast</span>
+                    <span>Discover</span>
                 </a>
             </div>
         </header>
@@ -327,27 +323,27 @@
     </div>
 
     <!-- Reusable Confirmation Modal Dialog -->
-    <div id="confirm-modal" class="fixed inset-0 z-50 bg-zinc-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
-        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6 shadow-2xl transition-all transform scale-95 opacity-0 duration-200" id="confirm-modal-box">
-            <div class="flex items-start gap-4 mb-4">
-                <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0" id="confirm-modal-icon">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <div id="confirm-modal" class="fixed inset-0 z-50 helvet-modal-backdrop hidden flex items-center justify-center p-4">
+        <div class="helvet-card max-w-md w-full p-6 transition-all transform scale-95 opacity-0 duration-150" id="confirm-modal-box">
+            <div class="flex items-start gap-3.5 mb-4">
+                <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 helvet-bg-subtle border helvet-border helvet-ink-warning" id="confirm-modal-icon">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
                         <line x1="12" y1="9" x2="12" y2="13"/>
                         <line x1="12" y1="17" x2="12.01" y2="17"/>
                     </svg>
                 </div>
                 <div>
-                    <h3 class="text-base font-semibold text-zinc-100" id="confirm-modal-title">Confirm Action</h3>
-                    <p class="text-sm text-zinc-400 mt-1" id="confirm-modal-message">Are you sure you want to proceed?</p>
+                    <h3 class="text-base font-semibold helvet-ink-primary" id="confirm-modal-title">Confirm Action</h3>
+                    <p class="text-sm helvet-ink-secondary mt-1 leading-relaxed" id="confirm-modal-message">Are you sure you want to proceed?</p>
                 </div>
             </div>
 
-            <div class="flex items-center justify-end gap-3 mt-6">
-                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors">
+            <div class="flex items-center justify-end gap-2.5 mt-6">
+                <button type="button" onclick="closeConfirmModal()" class="helvet-btn helvet-btn-secondary">
                     Cancel
                 </button>
-                <button type="button" id="confirm-modal-confirm-btn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors shadow-lg shadow-rose-600/20">
+                <button type="button" id="confirm-modal-confirm-btn" class="helvet-btn helvet-btn-critical-solid">
                     Confirm
                 </button>
             </div>
@@ -359,23 +355,38 @@
 
     <!-- JavaScript Handlers -->
     <script>
+        // ── Adaptive Theme Control ──
+        function syncThemeButtons() {
+            const current = localStorage.getItem('polar-theme') || 'system';
+            document.querySelectorAll('[data-theme-choice]').forEach(btn => {
+                btn.classList.toggle('is-active', btn.dataset.themeChoice === current);
+            });
+        }
+
+        function setTheme(mode) {
+            if (mode === 'light' || mode === 'dark') {
+                localStorage.setItem('polar-theme', mode);
+                document.documentElement.dataset.theme = mode;
+            } else {
+                localStorage.removeItem('polar-theme');
+                delete document.documentElement.dataset.theme;
+            }
+            syncThemeButtons();
+        }
+
+        document.addEventListener('DOMContentLoaded', syncThemeButtons);
+
         // ── Toast Notifications ──
         function showToast(message, level = 'success') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
             toast.className = `toast toast-${level}`;
 
-            const iconMap = {
-                success: `<svg class="w-5 h-5 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
-                error: `<svg class="w-5 h-5 text-rose-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`,
-                info: `<svg class="w-5 h-5 text-cyan-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`
-            };
-
             toast.innerHTML = `
-                ${iconMap[level] || iconMap.info}
-                <div class="flex-1 text-sm text-zinc-200 leading-tight">${message}</div>
-                <button type="button" class="text-zinc-500 hover:text-zinc-300 ml-2" onclick="this.parentElement.classList.replace('show','hide');setTimeout(()=>this.parentElement.remove(),300)">
-                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                <span class="toast-dot"></span>
+                <div class="flex-1 leading-snug">${message}</div>
+                <button type="button" class="helvet-icon-btn" onclick="this.parentElement.classList.replace('show','hide');setTimeout(()=>this.parentElement.remove(),220)" aria-label="Dismiss">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
             `;
             container.appendChild(toast);
@@ -387,7 +398,7 @@
             setTimeout(() => {
                 if (toast.parentElement) {
                     toast.classList.replace('show', 'hide');
-                    setTimeout(() => toast.remove(), 300);
+                    setTimeout(() => toast.remove(), 220);
                 }
             }, 4500);
         }
@@ -399,7 +410,6 @@
             const lvl = params.get('_toast_level') || 'success';
             if (msg) {
                 showToast(decodeURIComponent(msg), lvl);
-                // Clean URL
                 params.delete('_toast');
                 params.delete('_toast_level');
                 const newQuery = params.toString();
@@ -426,12 +436,7 @@
             titleEl.textContent = title;
             msgEl.textContent = message;
             btn.textContent = confirmBtnText;
-
-            if (isDanger) {
-                btn.className = "px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition-colors shadow-lg shadow-rose-600/20";
-            } else {
-                btn.className = "px-4 py-2 rounded-xl text-sm font-semibold bg-cyan-600 hover:bg-cyan-500 text-zinc-950 transition-colors shadow-lg shadow-cyan-600/20";
-            }
+            btn.className = isDanger ? 'helvet-btn helvet-btn-critical-solid' : 'helvet-btn helvet-btn-primary';
 
             modalConfirmCallback = onConfirm;
             btn.onclick = () => {
@@ -462,9 +467,12 @@
 
         if (searchInput) {
             document.addEventListener('keydown', (e) => {
-                if (e.key === '/' && document.activeElement !== searchInput && !['input', 'textarea'].includes(document.activeElement.tagName.toLowerCase())) {
+                if (e.key === '/' && document.activeElement !== searchInput && !['input', 'textarea', 'select'].includes(document.activeElement.tagName.toLowerCase())) {
                     e.preventDefault();
                     searchInput.focus();
+                } else if (e.key === 'Escape') {
+                    searchDropdown.classList.remove('active');
+                    closeConfirmModal();
                 }
             });
 
@@ -480,29 +488,29 @@
                         .then(r => r.json())
                         .then(data => {
                             if (!data.podcasts.length && !data.episodes.length) {
-                                searchDropdown.innerHTML = `<div class="p-4 text-center text-xs text-zinc-500">No matching podcasts or episodes found</div>`;
+                                searchDropdown.innerHTML = `<div class="p-4 text-center text-xs helvet-ink-tertiary">No matching podcasts or episodes found</div>`;
                                 searchDropdown.classList.add('active');
                                 return;
                             }
                             let html = '';
                             if (data.podcasts.length) {
-                                html += `<div class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 bg-zinc-900/90 border-b border-zinc-800">Podcasts</div>`;
+                                html += `<div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider helvet-ink-tertiary helvet-bg-subtle border-b helvet-border">Podcasts</div>`;
                                 data.podcasts.forEach(p => {
                                     html += `
-                                        <a href="/podcast/${p.id}" class="flex items-center justify-between px-3.5 py-2.5 text-sm hover:bg-zinc-800/60 border-b border-zinc-800/40 transition-colors">
-                                            <span class="font-medium text-zinc-200">${p.title}</span>
-                                            <span class="text-[11px] px-2 py-0.5 rounded ${p.subscribed ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/50' : 'bg-zinc-800 text-zinc-400'}">${p.subscribed ? 'Active' : 'Archived'}</span>
+                                        <a href="/podcast/${p.id}" class="flex items-center justify-between px-3.5 py-2.5 text-sm border-b helvet-border hover:opacity-80 transition-opacity">
+                                            <span class="font-medium helvet-ink-primary">${p.title}</span>
+                                            <span class="helvet-pill" data-state="${p.subscribed ? 'positive' : 'info'}">${p.subscribed ? 'Active' : 'Archived'}</span>
                                         </a>
                                     `;
                                 });
                             }
                             if (data.episodes.length) {
-                                html += `<div class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 bg-zinc-900/90 border-b border-zinc-800">Episodes</div>`;
+                                html += `<div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider helvet-ink-tertiary helvet-bg-subtle border-b helvet-border">Episodes</div>`;
                                 data.episodes.forEach(e => {
                                     html += `
-                                        <a href="/podcast/${e.podcast_id}" class="block px-3.5 py-2.5 hover:bg-zinc-800/60 border-b border-zinc-800/40 transition-colors">
-                                            <div class="text-sm font-medium text-zinc-200">${e.episode_title}</div>
-                                            <div class="text-xs text-zinc-500 mt-0.5">${e.podcast_title} · ${e.played_at || ''}</div>
+                                        <a href="/podcast/${e.podcast_id}" class="block px-3.5 py-2.5 border-b helvet-border hover:opacity-80 transition-opacity">
+                                            <div class="text-sm font-medium helvet-ink-primary">${e.episode_title}</div>
+                                            <div class="text-xs helvet-ink-tertiary mt-0.5 tabular">${e.podcast_title} · ${e.played_at || ''}</div>
                                         </a>
                                     `;
                                 });

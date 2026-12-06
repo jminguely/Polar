@@ -37,8 +37,8 @@ public struct PlaylistsView: View {
                     showNewPlaylistAlert = true
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(Color.white)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(HelvetTheme.inkPrimary)
                 }
             }
         }
@@ -100,12 +100,12 @@ public struct PlaylistsContentView: View {
                         .foregroundStyle(BrandTheme.textMuted)
 
                     Text("No Custom Playlists Yet")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(Color.white)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(HelvetTheme.inkPrimary)
 
                     Text("Create playlists to organize episodes across any of your podcasts.")
                         .font(.system(size: 13))
-                        .foregroundStyle(BrandTheme.textSecondary)
+                        .foregroundStyle(HelvetTheme.inkSecondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 32)
 
@@ -114,11 +114,11 @@ public struct PlaylistsContentView: View {
                         showNewPlaylistAlert = true
                     } label: {
                         Label("Create Playlist", systemImage: "plus.circle.fill")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(Color.black)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.white)
                             .padding(.horizontal, 18)
                             .padding(.vertical, 10)
-                            .background(Color.white)
+                            .background(HelvetTheme.accentFill)
                             .clipShape(Capsule())
                     }
                     .padding(.top, 8)
@@ -142,8 +142,8 @@ public struct PlaylistsContentView: View {
                                             AsyncArtworkView(urlString: firstArt, size: 50, cornerRadius: 12)
                                         } else {
                                             Image(systemName: "music.note.list")
-                                                .font(.system(size: 20, weight: .bold))
-                                                .foregroundStyle(Color.white)
+                                                .font(.system(size: 20, weight: .semibold))
+                                                .foregroundStyle(HelvetTheme.inkTertiary)
                                         }
                                     }
 
@@ -151,32 +151,21 @@ public struct PlaylistsContentView: View {
                                         HStack(spacing: 6) {
                                             Text(playlist.title)
                                                 .font(.system(size: 15, weight: .semibold))
-                                                .foregroundStyle(Color.white)
+                                                .foregroundStyle(HelvetTheme.inkPrimary)
 
                                             if playlist.isSmart {
-                                                Text("SMART")
-                                                    .font(.system(size: 8, weight: .bold))
-                                                    .foregroundStyle(Color.black)
-                                                    .padding(.horizontal, 5)
-                                                    .padding(.vertical, 1.5)
-                                                    .background(Color.white)
-                                                    .clipShape(Capsule())
+                                                HelvetStatusPill("Smart", kind: .info)
                                             }
 
                                             if playlistManager.activePlaylistId == playlist.id {
-                                                Text("ACTIVE")
-                                                    .font(.system(size: 8, weight: .bold))
-                                                    .foregroundStyle(Color.black)
-                                                    .padding(.horizontal, 5)
-                                                    .padding(.vertical, 1.5)
-                                                    .background(Color.white)
-                                                    .clipShape(Capsule())
+                                                HelvetStatusPill("Active", kind: .positive)
                                             }
                                         }
 
                                         Text("\(playlistEps.count) episodes")
                                             .font(.system(size: 12))
-                                            .foregroundStyle(BrandTheme.textSecondary)
+                                            .monospacedDigit()
+                                            .foregroundStyle(HelvetTheme.inkSecondary)
 
                                         if let lastGuid = playlist.lastPlayedEpisodeGuid,
                                            let lastEp = playlistEps.first(where: { $0.episodeGuid == lastGuid }) {
@@ -198,11 +187,15 @@ public struct PlaylistsContentView: View {
                             } label: {
                                 ZStack {
                                     Circle()
-                                        .fill(isPlayingThis ? audioManager.currentPalette.accent : Color.white)
+                                        .fill(isPlayingThis ? HelvetTheme.accentFill : HelvetTheme.surfaceSubtle)
                                         .frame(width: 38, height: 38)
+                                        .overlay(
+                                            Circle()
+                                                .stroke(isPlayingThis ? Color.clear : HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
+                                        )
                                     Image(systemName: isPlayingThis ? "pause.fill" : "play.fill")
-                                        .font(.system(size: 15, weight: .bold))
-                                        .foregroundStyle(Color.black)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(isPlayingThis ? Color.white : HelvetTheme.inkPrimary)
                                         .offset(x: isPlayingThis ? 0 : 1)
                                 }
                             }

@@ -1,0 +1,110 @@
+/* Helvet Web Starter — import after helvet-tokens.css */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--helvet-canvas);
+  color: var(--helvet-ink-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Mandatory tabular numerals for all numbers, dates, durations, and IDs */
+.tabular, time, data, td[data-numeric], .num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Helvet Card */
+.helvet-card {
+  background: var(--helvet-surface);
+  border: var(--helvet-hairline-width) solid var(--helvet-hairline);
+  border-radius: var(--helvet-radius-card);
+  box-shadow: var(--helvet-card-shadow);
+}
+
+/* 4-Tier Button Grammar */
+.helvet-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 7px 13px;
+  border-radius: var(--helvet-radius-control);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, transform 120ms ease-out;
+}
+.helvet-btn:active {
+  transform: scale(0.985);
+}
+
+.helvet-btn-primary {
+  background: var(--helvet-accent-fill);
+  color: #ffffff;
+  font-weight: 600;
+}
+.helvet-btn-primary:hover {
+  background: var(--helvet-accent-hover);
+}
+
+.helvet-btn-secondary {
+  background: var(--helvet-surface);
+  color: var(--helvet-ink-primary);
+  border-color: var(--helvet-hairline);
+}
+.helvet-btn-secondary:hover {
+  background: var(--helvet-surface-subtle);
+}
+
+.helvet-btn-ghost {
+  background: transparent;
+  color: var(--helvet-ink-secondary);
+}
+.helvet-btn-ghost:hover {
+  background: var(--helvet-surface-subtle);
+  color: var(--helvet-ink-primary);
+}
+
+/* Micro-Dot Status Pill */
+.helvet-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: var(--helvet-surface-subtle);
+  border: 1px solid var(--helvet-hairline);
+  border-radius: 999px;
+  color: var(--helvet-ink-primary);
+}
+.helvet-pill::before {
+  content: "";
+  width: var(--helvet-status-dot);
+  height: var(--helvet-status-dot);
+  border-radius: 50%;
+  background: var(--pill-dot, var(--helvet-info));
+}
+.helvet-pill[data-state="positive"] { --pill-dot: var(--helvet-positive); }
+.helvet-pill[data-state="warning"]  { --pill-dot: var(--helvet-warning); }
+.helvet-pill[data-state="critical"] { --pill-dot: var(--helvet-critical); }
+
+/* Monochrome Link (zero browser blue) */
+a.helvet-link {
+  color: var(--helvet-ink-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--helvet-hairline);
+  text-underline-offset: 3px;
+}
+a.helvet-link:hover {
+  color: var(--helvet-accent);
+  text-decoration-color: var(--helvet-accent);
+}

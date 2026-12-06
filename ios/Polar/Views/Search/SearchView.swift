@@ -147,13 +147,7 @@ public struct SearchView: View {
 
             if isAlreadySubscribed {
                 NavigationLink(destination: PodcastDetailView(target: targetPod)) {
-                    Label("Subscribed", systemImage: "checkmark")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(BrandTheme.emerald)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(BrandTheme.emerald.opacity(0.15))
-                        .clipShape(Capsule())
+                    HelvetStatusPill("Subscribed", kind: .positive)
                 }
                 .buttonStyle(.plain)
             } else {
@@ -161,11 +155,11 @@ public struct SearchView: View {
                     subscribe(to: item)
                 } label: {
                     Text("Subscribe")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Color.black)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
-                        .background(BrandTheme.brandGradient)
+                        .background(HelvetTheme.accentFill)
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -199,12 +193,13 @@ public struct SearchView: View {
                     Image(systemName: "link")
                     Text("Open or Subscribe by RSS URL")
                 }
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(BrandTheme.cyan)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
-                .background(BrandTheme.bgSecondary)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(HelvetTheme.inkPrimary)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 9)
+                .background(HelvetTheme.surface)
                 .clipShape(Capsule())
+                .overlay(Capsule().stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth))
             }
             .padding(.top, 8)
             Spacer()
@@ -245,12 +240,16 @@ public struct SearchView: View {
                             browseTarget = PodcastTarget(feedUrl: url, title: "Podcast")
                         } label: {
                             Text("Browse Without Subscribing")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(BrandTheme.cyan)
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 13)
-                                .background(BrandTheme.bgSecondary)
-                                .clipShape(RoundedRectangle(cornerRadius: 14))
+                                .background(HelvetTheme.surface)
+                                .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous)
+                                        .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
+                                )
                         }
                         .disabled(directRSSUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubscribing)
 
@@ -259,17 +258,17 @@ public struct SearchView: View {
                         } label: {
                             HStack {
                                 if isSubscribing {
-                                    ProgressView().tint(.black)
+                                    ProgressView().tint(.white)
                                 } else {
                                     Text("Subscribe")
                                 }
                             }
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(Color.black)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.white)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(BrandTheme.brandGradient)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .padding(.vertical, 13)
+                            .background(HelvetTheme.accentFill)
+                            .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
                         }
                         .disabled(directRSSUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubscribing)
                     }

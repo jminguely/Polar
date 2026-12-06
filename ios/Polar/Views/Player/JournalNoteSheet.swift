@@ -98,12 +98,12 @@ public struct JournalNoteSheet: View {
                             Image(systemName: "checkmark.circle.fill")
                             Text("Save to Listening Journal")
                         }
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color.black)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(BrandTheme.brandGradient)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .padding(.vertical, 13)
+                        .background(HelvetTheme.accentFill)
+                        .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
                     }
                 }
                 .padding(20)

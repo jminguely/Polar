@@ -207,10 +207,10 @@ public struct ShareLinksSheet: View {
             if let shareURL = URL(string: item.url) {
                 ShareLink(item: shareURL) {
                     Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(Color.black)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color.white)
                         .frame(width: 34, height: 34)
-                        .background(BrandTheme.cyan)
+                        .background(HelvetTheme.accentFill)
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)

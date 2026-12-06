@@ -34,26 +34,14 @@ public struct PlaylistDetailView: View {
                             HStack(spacing: 6) {
                                 Text(playlist.title)
                                     .font(.system(size: 22, weight: .bold))
-                                    .foregroundStyle(Color.white)
+                                    .foregroundStyle(HelvetTheme.inkPrimary)
 
                                 if playlist.isSmart {
-                                    Text("SMART")
-                                        .font(.system(size: 9, weight: .bold))
-                                        .foregroundStyle(Color.black)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Color.white)
-                                        .clipShape(Capsule())
+                                    HelvetStatusPill("Smart", kind: .info)
                                 }
 
                                 if playlistManager.activePlaylistId == playlist.id {
-                                    Text("ACTIVE")
-                                        .font(.system(size: 9, weight: .bold))
-                                        .foregroundStyle(Color.black)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Color.white)
-                                        .clipShape(Capsule())
+                                    HelvetStatusPill("Active", kind: .positive)
                                 }
                             }
 
@@ -135,7 +123,7 @@ public struct PlaylistDetailView: View {
                             .foregroundStyle(BrandTheme.textMuted)
                         Text("Playlist is empty")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(HelvetTheme.inkPrimary)
                         Text("Add episodes using the 'Add to Playlist' action across Polar.")
                             .font(.system(size: 13))
                             .foregroundStyle(BrandTheme.textSecondary)
@@ -153,7 +141,7 @@ public struct PlaylistDetailView: View {
                                     HStack(spacing: 6) {
                                         Text(ep.episodeTitle)
                                             .font(.system(size: 14, weight: .semibold))
-                                            .foregroundStyle(Color.white)
+                                            .foregroundStyle(HelvetTheme.inkPrimary)
                                             .lineLimit(1)
 
                                         if ep.isCompleted {

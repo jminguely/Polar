@@ -164,12 +164,13 @@ public struct EpisodeDetailSheet: View {
                                         Image(systemName: "play.fill")
                                             .font(.system(size: 13, weight: .bold))
                                         Text("Resume (\(formatTime(seconds: Int(savedProgress))))")
-                                            .font(.system(size: 14, weight: .bold))
+                                            .font(.system(size: 14, weight: .semibold))
+                                            .monospacedDigit()
                                     }
-                                    .foregroundStyle(Color.black)
+                                    .foregroundStyle(Color.white)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 12)
-                                    .background(BrandTheme.brandGradient)
+                                    .background(HelvetTheme.accentFill)
                                     .clipShape(Capsule())
                                 }
 
@@ -202,12 +203,12 @@ public struct EpisodeDetailSheet: View {
                                     Image(systemName: "play.fill")
                                         .font(.system(size: 13, weight: .bold))
                                     Text("Play")
-                                        .font(.system(size: 14, weight: .bold))
+                                        .font(.system(size: 14, weight: .semibold))
                                 }
-                                .foregroundStyle(Color.black)
+                                .foregroundStyle(Color.white)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
-                                .background(BrandTheme.brandGradient)
+                                .background(HelvetTheme.accentFill)
                                 .clipShape(Capsule())
                             }
                         }
@@ -332,10 +333,10 @@ public struct EpisodeDetailSheet: View {
                                     Text("Add to Playlist")
                                         .font(.system(size: 13, weight: .semibold))
                                 }
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
-                                .background(BrandTheme.bgCard)
+                                .background(HelvetTheme.surface)
                                 .clipShape(Capsule())
                                 .overlay(
                                     Capsule().stroke(BrandTheme.border, lineWidth: 1)

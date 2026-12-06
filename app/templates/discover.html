@@ -6,17 +6,15 @@
 
     <!-- Header -->
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
-            <span>Discover Podcasts</span>
-        </h1>
-        <p class="text-sm text-zinc-400 mt-1">Search the PodcastIndex directory to discover and add new shows directly to your library.</p>
+        <h1 class="text-2xl font-semibold tracking-tight helvet-ink-primary">Discover Podcasts</h1>
+        <p class="text-sm helvet-ink-secondary mt-1">Search the PodcastIndex directory to add new shows directly to your library.</p>
     </div>
 
     <!-- Search Bar Card -->
-    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 shadow-xl">
+    <div class="helvet-card p-5">
         <form method="get" action="/discover" class="flex gap-3">
             <div class="relative flex-1">
-                <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 helvet-ink-tertiary pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="11" cy="11" r="8"/>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"/>
                 </svg>
@@ -26,13 +24,10 @@
                     value="{{ query }}"
                     placeholder="Search by title, topic, or host..."
                     autofocus
-                    class="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-11 pr-4 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors"
+                    class="helvet-input pl-10"
                 />
             </div>
-            <button
-                type="submit"
-                class="bg-cyan-600 hover:bg-cyan-500 text-zinc-950 px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-cyan-600/20 whitespace-nowrap cursor-pointer"
-            >
+            <button type="submit" class="helvet-btn helvet-btn-primary px-5 whitespace-nowrap">
                 Search
             </button>
         </form>
@@ -41,17 +36,21 @@
     <!-- Search Results Grid -->
     {% if query %}
         {% if results %}
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider helvet-ink-tertiary">Results</span>
+            <span class="text-xs helvet-ink-tertiary tabular">{{ results|length }} shows</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {% for feed in results %}
-            <div class="bg-zinc-900 border border-zinc-800 hover:border-zinc-700 rounded-2xl overflow-hidden flex flex-col transition-all shadow-xl hover:shadow-2xl hover:translate-y-[-2px]">
+            <div class="helvet-card overflow-hidden flex flex-col">
                 <div class="p-5 flex-1 flex flex-col justify-between">
                     <div>
-                        <div class="flex gap-4 items-start mb-4">
+                        <div class="flex gap-3.5 items-start mb-3.5">
                             {% if feed.artwork or feed.image %}
-                            <img src="{{ feed.artwork or feed.image }}" alt="{{ feed.title }}" class="w-16 h-16 rounded-xl shadow-md object-cover bg-zinc-800 border border-zinc-700/80 shrink-0" loading="lazy">
+                            <img src="{{ feed.artwork or feed.image }}" alt="{{ feed.title }}" class="w-14 h-14 rounded-lg object-cover helvet-bg-subtle border helvet-border shrink-0" loading="lazy">
                             {% else %}
-                            <div class="w-16 h-16 rounded-xl shadow-md bg-zinc-800 border border-zinc-700/80 flex items-center justify-center text-zinc-600 shrink-0">
-                                <svg class="w-8 h-8 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <div class="w-14 h-14 rounded-lg helvet-bg-subtle border helvet-border flex items-center justify-center helvet-ink-tertiary shrink-0">
+                                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                                     <circle cx="12" cy="12" r="2"/>
                                     <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/>
                                     <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>
@@ -59,26 +58,23 @@
                             </div>
                             {% endif %}
                             <div class="flex-1 min-w-0">
-                                <h3 class="font-bold text-zinc-100 text-base leading-snug line-clamp-2" title="{{ feed.title }}">{{ feed.title }}</h3>
-                                <p class="text-xs text-zinc-400 truncate mt-1" title="{{ feed.author }}">{{ feed.author or 'Unknown Author' }}</p>
+                                <h3 class="font-semibold helvet-ink-primary text-sm leading-snug line-clamp-2" title="{{ feed.title }}">{{ feed.title }}</h3>
+                                <p class="text-xs helvet-ink-secondary truncate mt-1" title="{{ feed.author }}">{{ feed.author or 'Unknown Author' }}</p>
                             </div>
                         </div>
 
-                        <p class="text-xs text-zinc-400 line-clamp-3 mb-4 leading-relaxed">
+                        <p class="text-xs helvet-ink-secondary line-clamp-3 mb-4 leading-relaxed">
                             {{ feed.description }}
                         </p>
                     </div>
 
-                    <div class="pt-3 border-t border-zinc-800/80">
+                    <div class="pt-3 border-t helvet-border">
                         <form method="post" action="/discover/add">
                             <input type="hidden" name="title" value="{{ feed.title }}">
                             <input type="hidden" name="feed_url" value="{{ feed.url }}">
                             <input type="hidden" name="artwork_url" value="{{ feed.artwork or feed.image or '' }}">
-                            <button
-                                type="submit"
-                                class="w-full bg-zinc-800 hover:bg-cyan-600 text-zinc-200 hover:text-zinc-950 border border-zinc-700 hover:border-cyan-500 py-2 px-3 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5"
-                            >
-                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <button type="submit" class="helvet-btn helvet-btn-secondary helvet-btn-sm w-full">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <line x1="12" y1="5" x2="12" y2="19"/>
                                     <line x1="5" y1="12" x2="19" y2="12"/>
                                 </svg>
@@ -91,13 +87,9 @@
             {% endfor %}
         </div>
         {% else %}
-        <div class="text-center py-16 bg-zinc-900 border border-zinc-800 rounded-2xl shadow-xl">
-            <svg class="w-12 h-12 text-zinc-600 mx-auto mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <circle cx="11" cy="11" r="8"/>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
-            <h3 class="text-base font-semibold text-zinc-200">No matching podcasts found</h3>
-            <p class="text-xs text-zinc-500 mt-1">Try different search keywords or check spelling.</p>
+        <div class="helvet-card text-center py-14 px-6">
+            <h3 class="text-sm font-semibold helvet-ink-primary">No matching podcasts found</h3>
+            <p class="text-xs helvet-ink-tertiary mt-1">Try different search keywords or check spelling.</p>
         </div>
         {% endif %}
     {% endif %}

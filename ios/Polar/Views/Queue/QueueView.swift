@@ -156,7 +156,7 @@ public struct QueueView: View {
                 let ratio = min(1.0, max(0.0, savedProg / Double(dur)))
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.12))
+                        Capsule().fill(HelvetTheme.hairline)
                         Capsule().fill(BrandTheme.cyan).frame(width: geo.size.width * CGFloat(ratio))
                     }
                 }

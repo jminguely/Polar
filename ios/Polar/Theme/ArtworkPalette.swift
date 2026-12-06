@@ -46,16 +46,16 @@ public struct ArtworkPalette: Equatable, Sendable {
         self.isBackgroundLight = isBackgroundLight
     }
 
-    /// Default palette aligned with Polar's standard BrandTheme.
+    /// Default obsidian palette aligned with Helvet Dark chassis + Glacier Emerald.
     public static let `default` = ArtworkPalette(
-        dominant: BrandTheme.bgPrimary,
-        dominantDark: Color(red: 5/255, green: 6/255, blue: 9/255),
-        secondary: BrandTheme.bgSecondary,
-        accent: BrandTheme.cyan,
-        textPrimary: BrandTheme.textPrimary,
-        textSecondary: BrandTheme.textSecondary,
-        textMuted: BrandTheme.textMuted,
-        controlOnAccent: Color.black,
+        dominant: Color(red: 14/255, green: 14/255, blue: 16/255),      // #0E0E10 Helvet Obsidian
+        dominantDark: Color(red: 9/255, green: 9/255, blue: 11/255),
+        secondary: Color(red: 25/255, green: 25/255, blue: 29/255),    // #19191D Helvet Dark Surface
+        accent: Color(red: 21/255, green: 122/255, blue: 75/255),      // #157A4B Glacier Emerald Fill
+        textPrimary: Color(red: 244/255, green: 244/255, blue: 246/255),
+        textSecondary: Color(red: 154/255, green: 155/255, blue: 166/255),
+        textMuted: Color(red: 134/255, green: 135/255, blue: 148/255),
+        controlOnAccent: Color.white,
         isBackgroundLight: false
     )
 

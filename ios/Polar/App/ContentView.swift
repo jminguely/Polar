@@ -54,7 +54,7 @@ public struct ContentView: View {
                     }
                     .tag(TabItem.search)
             }
-            .tint(BrandTheme.cyan)
+            .tint(HelvetTheme.inkPrimary)
 
             // Floating Mini Player above TabBar
             VStack {

@@ -49,11 +49,11 @@ public struct BookmarksDrawerSheet: View {
                                 quickAddBookmark()
                             } label: {
                                 Label("Add Here", systemImage: "plus.circle.fill")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(Color.black)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Color.white)
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 8)
-                                    .background(BrandTheme.cyan)
+                                    .background(HelvetTheme.accentFill)
                                     .clipShape(Capsule())
                             }
                         }

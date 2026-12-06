@@ -18,8 +18,8 @@ public struct AudioEffectsSheet: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Smart Speed")
-                                    .font(.system(size: 17, weight: .bold))
-                                    .foregroundStyle(Color.white)
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(HelvetTheme.inkPrimary)
                                 Text("Shortens silence and pauses dynamically without altering pitch or vocal tone.")
                                     .font(.system(size: 13))
                                     .foregroundStyle(BrandTheme.textSecondary)
@@ -44,7 +44,8 @@ public struct AudioEffectsSheet: View {
                                 .foregroundStyle(audioManager.currentPalette.accent)
                             Text("Total time saved: \(effectsManager.formattedTimeSaved)")
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(BrandTheme.textSecondary)
+                                .monospacedDigit()
+                                .foregroundStyle(HelvetTheme.inkSecondary)
                         }
                         .padding(.horizontal, 8)
                     }
@@ -55,8 +56,8 @@ public struct AudioEffectsSheet: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Voice Boost")
-                                    .font(.system(size: 17, weight: .bold))
-                                    .foregroundStyle(Color.white)
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(HelvetTheme.inkPrimary)
                                 Text("Enhances vocal clarity and normalizes volume levels so quiet speakers remain clear in noisy environments.")
                                     .font(.system(size: 13))
                                     .foregroundStyle(BrandTheme.textSecondary)
@@ -87,7 +88,7 @@ public struct AudioEffectsSheet: View {
                     Button("Done") {
                         dismiss()
                     }
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(HelvetTheme.inkPrimary)
                 }
             }
         }

@@ -6,16 +6,14 @@
 
     <!-- Header -->
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-zinc-100 flex items-center gap-2.5">
-            <span>Settings & System</span>
-        </h1>
-        <p class="text-sm text-zinc-400 mt-1">Configure application preferences, security authentication, and inspect live debugging logs.</p>
+        <h1 class="text-2xl font-semibold tracking-tight helvet-ink-primary">Settings & System</h1>
+        <p class="text-sm helvet-ink-secondary mt-1">Configure application preferences, security authentication, and inspect live debugging logs.</p>
     </div>
 
     <!-- Tabs Navigation -->
-    <div class="flex items-center gap-2 border-b border-zinc-800">
-        <button type="button" onclick="switchSettingsTab('general')" id="tab-btn-general" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-cyan-400 text-cyan-400 transition-colors flex items-center gap-2">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <div class="helvet-tabs">
+        <button type="button" onclick="switchSettingsTab('general')" id="tab-btn-general" class="helvet-tab is-active">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <line x1="4" y1="21" x2="4" y2="14"/>
                 <line x1="4" y1="10" x2="4" y2="3"/>
                 <line x1="12" y1="21" x2="12" y2="12"/>
@@ -26,17 +24,17 @@
             <span>General & Security</span>
         </button>
 
-        <button type="button" onclick="switchSettingsTab('system-logs')" id="tab-btn-system-logs" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition-colors flex items-center gap-2">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <button type="button" onclick="switchSettingsTab('system-logs')" id="tab-btn-system-logs" class="helvet-tab">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <polyline points="4 17 10 11 4 5"/>
                 <line x1="12" y1="19" x2="20" y2="19"/>
             </svg>
             <span>System Logs</span>
-            <span class="text-[11px] px-1.5 py-0.2 rounded-full bg-zinc-800 text-zinc-400 font-mono" id="logs-total-badge">{{ total_logs }}</span>
+            <span class="helvet-pill-quiet tabular text-[11px] py-0 px-1.5" id="logs-total-badge">{{ total_logs }}</span>
         </button>
 
-        <button type="button" onclick="switchSettingsTab('sync-ops')" id="tab-btn-sync-ops" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition-colors flex items-center gap-2">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <button type="button" onclick="switchSettingsTab('sync-ops')" id="tab-btn-sync-ops" class="helvet-tab">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <polyline points="23 4 23 10 17 10"/>
                 <polyline points="1 20 1 14 7 14"/>
                 <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
@@ -50,138 +48,133 @@
         <form action="/settings" method="post" class="space-y-6">
 
             <!-- Global Preferences Card -->
-            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-xl">
-                <h3 class="text-base font-semibold text-zinc-100 mb-1">Global Sync Defaults</h3>
-                <p class="text-xs text-zinc-400 mb-6">Default preferences assigned to newly added podcasts.</p>
+            <div class="helvet-card p-6 sm:p-7">
+                <h3 class="text-base font-semibold helvet-ink-primary mb-1">Global Sync Defaults</h3>
+                <p class="text-xs helvet-ink-secondary mb-6">Default preferences assigned to newly added podcasts.</p>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
                     <div>
-                        <label for="default_sync_order" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Default Sync Order</label>
-                        <select name="default_sync_order" id="default_sync_order" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-cyan-500">
+                        <label for="default_sync_order" class="helvet-label">Default Sync Order</label>
+                        <select name="default_sync_order" id="default_sync_order" class="helvet-input">
                             <option value="oldest_first" {% if default_sync_order == 'oldest_first' %}selected{% endif %}>Oldest First (Chronological)</option>
                             <option value="newest_first" {% if default_sync_order == 'newest_first' %}selected{% endif %}>Newest First (Recent)</option>
                         </select>
-                        <p class="mt-1.5 text-xs text-zinc-500">Order in which episodes are listed in the proxy feed.</p>
+                        <p class="mt-1.5 text-xs helvet-ink-tertiary">Order in which episodes are listed in the proxy feed.</p>
                     </div>
 
                     <div>
-                        <label for="default_sync_limit" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Default Episode Limit</label>
-                        <input type="number" name="default_sync_limit" id="default_sync_limit" value="{{ default_sync_limit }}" min="1" max="999" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-cyan-500">
-                        <p class="mt-1.5 text-xs text-zinc-500">Number of episodes exposed per podcast.</p>
+                        <label for="default_sync_limit" class="helvet-label">Default Episode Limit</label>
+                        <input type="number" name="default_sync_limit" id="default_sync_limit" value="{{ default_sync_limit }}" min="1" max="999" class="helvet-input tabular">
+                        <p class="mt-1.5 text-xs helvet-ink-tertiary">Number of episodes exposed per podcast.</p>
                     </div>
 
                     <div>
-                        <label for="episode_check_interval" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Check Interval (Minutes)</label>
-                        <input type="number" name="episode_check_interval" id="episode_check_interval" value="{{ episode_check_interval }}" min="30" max="1440" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-cyan-500">
-                        <p class="mt-1.5 text-xs text-zinc-500">Background ABS episode scan schedule (30 to 1440 min).</p>
+                        <label for="episode_check_interval" class="helvet-label">Check Interval (Minutes)</label>
+                        <input type="number" name="episode_check_interval" id="episode_check_interval" value="{{ episode_check_interval }}" min="30" max="1440" class="helvet-input tabular">
+                        <p class="mt-1.5 text-xs helvet-ink-tertiary">Background ABS episode scan schedule (30 to 1440 min).</p>
                     </div>
                 </div>
             </div>
 
             <!-- Security & Authentication Card -->
-            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-xl">
-                <h3 class="text-base font-semibold text-zinc-100 mb-1">Security & Authentication</h3>
-                <p class="text-xs text-zinc-400 mb-6">Secure access to the web interface and machine endpoints.</p>
+            <div class="helvet-card p-6 sm:p-7">
+                <h3 class="text-base font-semibold helvet-ink-primary mb-1">Security & Authentication</h3>
+                <p class="text-xs helvet-ink-secondary mb-6">Secure access to the web interface and machine endpoints.</p>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
                     <div>
-                        <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Form Login</label>
-                        <div class="flex items-center gap-3 pt-2">
+                        <label class="helvet-label">Form Login</label>
+                        <div class="flex items-center gap-3 pt-1.5">
                             <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" name="auth_enabled" value="true" class="sr-only peer" {% if auth_settings.auth_enabled %}checked{% endif %}>
-                                <div class="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></div>
+                                <input type="checkbox" name="auth_enabled" value="true" class="sr-only" {% if auth_settings.auth_enabled %}checked{% endif %}>
+                                <div class="helvet-switch-track"></div>
                             </label>
-                            <span class="text-sm text-zinc-300 font-medium">Require Password</span>
+                            <span class="text-sm helvet-ink-primary font-medium">Require Password</span>
                         </div>
-                        <p class="mt-2 text-xs text-zinc-500">When enabled, visitors must log in to view Polar.</p>
+                        <p class="mt-2 text-xs helvet-ink-tertiary">When enabled, visitors must log in to view Polar.</p>
                     </div>
 
                     <div>
-                        <label for="auth_username" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Username</label>
-                        <input type="text" name="auth_username" id="auth_username" value="{{ auth_settings.username }}" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-cyan-500">
+                        <label for="auth_username" class="helvet-label">Username</label>
+                        <input type="text" name="auth_username" id="auth_username" value="{{ auth_settings.username }}" class="helvet-input">
                     </div>
 
                     <div>
-                        <label for="auth_password" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Change Password</label>
-                        <input type="password" name="auth_password" id="auth_password" placeholder="Leave empty to keep current" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-cyan-500">
+                        <label for="auth_password" class="helvet-label">Change Password</label>
+                        <input type="password" name="auth_password" id="auth_password" placeholder="Leave empty to keep current" class="helvet-input">
                     </div>
                 </div>
 
                 <!-- API Key Section -->
-                <div class="pt-6 border-t border-zinc-800">
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Polar API Key</label>
-                    <p class="text-xs text-zinc-500 mb-2">Used by the iOS mobile app and external clients to authenticate with <code>/api/v1/</code> endpoints using <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+                <div class="pt-5 border-t helvet-border">
+                    <label class="helvet-label">Polar API Key</label>
+                    <p class="text-xs helvet-ink-tertiary mb-2.5">Used by the Apple companion app and external clients to authenticate with <code class="font-mono">/api/v1/</code> endpoints using <code class="font-mono">Authorization: Bearer &lt;token&gt;</code>.</p>
                     <div class="flex items-center gap-2 max-w-lg mb-4">
-                        <input type="text" readonly value="{{ auth_settings.api_key }}" id="api-key-input" class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs font-mono text-cyan-400">
-                        <button type="button" onclick="copyApiKey()" class="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-medium transition-colors shrink-0">
+                        <input type="text" readonly value="{{ auth_settings.api_key }}" id="api-key-input" class="helvet-input font-mono text-xs tabular flex-1">
+                        <button type="button" onclick="copyApiKey()" class="helvet-btn helvet-btn-secondary helvet-btn-sm shrink-0">
                             Copy Key
                         </button>
                     </div>
 
                     <div class="flex items-center gap-3 pt-1">
                         <label class="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" name="auth_protect_feeds" value="true" class="sr-only peer" {% if auth_settings.auth_protect_feeds %}checked{% endif %}>
-                            <div class="w-11 h-6 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></div>
+                            <input type="checkbox" name="auth_protect_feeds" value="true" class="sr-only" {% if auth_settings.auth_protect_feeds %}checked{% endif %}>
+                            <div class="helvet-switch-track"></div>
                         </label>
                         <div>
-                            <span class="text-sm text-zinc-300 font-medium">Protect Proxy RSS Feeds</span>
-                            <p class="text-xs text-zinc-500">Require <code>?apikey=...</code> to access export proxy feeds.</p>
+                            <span class="text-sm helvet-ink-primary font-medium">Protect Proxy RSS Feeds</span>
+                            <p class="text-xs helvet-ink-tertiary">Require <code class="font-mono">?apikey=...</code> to access export proxy feeds.</p>
                         </div>
                     </div>
-                </div>
-
-                <div class="pt-6 border-t border-zinc-800 flex justify-end">
-                    <button type="submit" class="bg-cyan-600 hover:bg-cyan-500 text-zinc-950 font-semibold px-6 py-2.5 rounded-xl text-sm transition-all shadow-lg shadow-cyan-600/20">
-                        Save Preferences
-                    </button>
                 </div>
             </div>
 
             <!-- Audiobookshelf Connection Card -->
-            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-xl">
-                <h3 class="text-base font-semibold text-zinc-100 mb-1">Audiobookshelf Connection</h3>
-                <p class="text-xs text-zinc-400 mb-6">Settings for pushing podcasts and episodes to your Audiobookshelf server.</p>
+            <div class="helvet-card p-6 sm:p-7">
+                <h3 class="text-base font-semibold helvet-ink-primary mb-1">Audiobookshelf Connection</h3>
+                <p class="text-xs helvet-ink-secondary mb-6">Settings for pushing podcasts and episodes to your Audiobookshelf server.</p>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
                     <div>
-                        <label for="abs_url" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">ABS Server URL</label>
-                        <input type="text" name="abs_url" id="abs_url" value="{{ abs_settings.url }}" placeholder="http://192.168.1.x:13378" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-cyan-500">
+                        <label for="abs_url" class="helvet-label">ABS Server URL</label>
+                        <input type="text" name="abs_url" id="abs_url" value="{{ abs_settings.url }}" placeholder="http://192.168.1.x:13378" class="helvet-input">
                     </div>
                     <div>
-                        <label for="abs_token" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">ABS API Token</label>
-                        <input type="password" name="abs_token" id="abs_token" value="{{ abs_settings.token }}" placeholder="Enter token" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-cyan-500">
+                        <label for="abs_token" class="helvet-label">ABS API Token</label>
+                        <input type="password" name="abs_token" id="abs_token" value="{{ abs_settings.token }}" placeholder="Enter token" class="helvet-input">
                     </div>
                     <div>
-                        <label for="abs_library_id" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Library ID</label>
-                        <input type="text" name="abs_library_id" id="abs_library_id" value="{{ abs_settings.library_id }}" placeholder="e.g. 99d6813b-..." class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-cyan-500 font-mono">
+                        <label for="abs_library_id" class="helvet-label">Library ID</label>
+                        <input type="text" name="abs_library_id" id="abs_library_id" value="{{ abs_settings.library_id }}" placeholder="e.g. 99d6813b-..." class="helvet-input font-mono text-xs tabular">
                     </div>
                     <div>
-                        <label for="abs_folder_id" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Folder ID (Optional)</label>
-                        <input type="text" name="abs_folder_id" id="abs_folder_id" value="{{ abs_settings.folder_id }}" placeholder="Leave blank to use default" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-cyan-500 font-mono">
+                        <label for="abs_folder_id" class="helvet-label">Folder ID (Optional)</label>
+                        <input type="text" name="abs_folder_id" id="abs_folder_id" value="{{ abs_settings.folder_id }}" placeholder="Leave blank to use default" class="helvet-input font-mono text-xs tabular">
                     </div>
                 </div>
 
-                <div class="pt-6 border-t border-zinc-800 flex justify-end">
-                    <button type="submit" class="bg-cyan-600 hover:bg-cyan-500 text-zinc-950 font-semibold px-6 py-2.5 rounded-xl text-sm transition-all shadow-lg shadow-cyan-600/20">
-                        Save Connection Settings
+                <!-- Single Primary CTA for the entire settings form -->
+                <div class="pt-5 border-t helvet-border flex justify-end">
+                    <button type="submit" class="helvet-btn helvet-btn-primary px-5">
+                        Save All Settings
                     </button>
                 </div>
             </div>
         </form>
 
         <!-- Feed & Library Maintenance Actions -->
-        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-xl">
-            <h3 class="text-base font-semibold text-zinc-100 mb-1">Feed & Library Maintenance</h3>
-            <p class="text-xs text-zinc-400 mb-6">Manually trigger synchronization cycles across subscribed RSS feeds.</p>
+        <div class="helvet-card p-6 sm:p-7">
+            <h3 class="text-base font-semibold helvet-ink-primary mb-1">Feed & Library Maintenance</h3>
+            <p class="text-xs helvet-ink-secondary mb-5">Manually trigger synchronization cycles across subscribed RSS feeds.</p>
 
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
                 <form id="check-new-form" action="/settings/check-new" method="post">
                     <button
                         type="button"
                         onclick="openConfirmModal('Check for New Episodes?', 'Check all active podcast feeds for new episodes and update the inbox immediately.', 'Check Episodes', () => document.getElementById('check-new-form').submit(), false)"
-                        class="inline-flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors border border-zinc-700"
+                        class="helvet-btn helvet-btn-secondary helvet-btn-sm"
                     >
-                        <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <polyline points="23 4 23 10 17 10"/>
                             <polyline points="1 20 1 14 7 14"/>
                             <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
@@ -194,22 +187,21 @@
                     <button
                         type="button"
                         onclick="openConfirmModal('Refresh All Feeds?', 'Fetch all subscribed RSS feeds to discover new releases and update metadata.', 'Refresh Feeds', () => document.getElementById('sync-all-form').submit(), false)"
-                        class="inline-flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors border border-zinc-700"
+                        class="helvet-btn helvet-btn-secondary helvet-btn-sm"
                     >
-                        <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <circle cx="12" cy="12" r="10"/>
                             <polyline points="12 6 12 12 16 14"/>
                         </svg>
                         <span>Refresh All Feeds</span>
                     </button>
                 </form>
-                </form>
 
                 <form id="regen-key-form" action="/settings/regenerate-api-key" method="post">
                     <button
                         type="button"
                         onclick="openConfirmModal('Regenerate Polar API Key?', 'This will invalidate the existing API Key. Any Audiobookshelf integrations using the old key will need to be updated.', 'Regenerate', () => document.getElementById('regen-key-form').submit(), true)"
-                        class="inline-flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-400 px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors border border-zinc-700"
+                        class="helvet-btn helvet-btn-critical helvet-btn-sm"
                     >
                         <span>Regenerate API Key</span>
                     </button>
@@ -221,10 +213,9 @@
     <!-- ── Tab 2: System Logs Suite ── -->
     <div id="tab-panel-system-logs" class="hidden space-y-4">
         <!-- Logs Control Toolbar -->
-        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-3">
+        <div class="helvet-card p-4 flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[18rem]">
-                <!-- Level Filter -->
-                <select id="log-filter-level" onchange="fetchSystemLogs()" class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-zinc-300 focus:outline-none focus:border-cyan-500">
+                <select id="log-filter-level" onchange="fetchSystemLogs()" class="helvet-input helvet-input-sm w-auto">
                     <option value="ALL">All Levels</option>
                     <option value="INFO">Info</option>
                     <option value="WARN">Warnings</option>
@@ -232,8 +223,7 @@
                     <option value="DEBUG">Debug</option>
                 </select>
 
-                <!-- Source Filter -->
-                <select id="log-filter-source" onchange="fetchSystemLogs()" class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-zinc-300 focus:outline-none focus:border-cyan-500">
+                <select id="log-filter-source" onchange="fetchSystemLogs()" class="helvet-input helvet-input-sm w-auto">
                     <option value="ALL">All Sources</option>
                     <option value="Webhook">Webhook</option>
                     <option value="Sync">Sync</option>
@@ -244,9 +234,8 @@
                     <option value="System">System</option>
                 </select>
 
-                <!-- Search Input -->
                 <div class="relative flex-1 min-w-[12rem]">
-                    <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-500 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 helvet-ink-tertiary pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="11" cy="11" r="8"/>
                         <line x1="21" y1="21" x2="16.65" y2="16.65"/>
                     </svg>
@@ -255,20 +244,19 @@
                         id="log-filter-search"
                         oninput="debounceFetchLogs()"
                         placeholder="Search logs message or details..."
-                        class="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-cyan-500"
+                        class="helvet-input helvet-input-sm pl-8"
                     />
                 </div>
             </div>
 
-            <!-- Actions -->
-            <div class="flex items-center gap-3">
-                <label class="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer select-none">
-                    <input type="checkbox" id="log-auto-refresh" checked onchange="toggleAutoRefresh()" class="rounded bg-zinc-800 border-zinc-700 text-cyan-500 focus:ring-0">
-                    <span>Auto-refresh (4s)</span>
+            <div class="flex items-center gap-2.5">
+                <label class="flex items-center gap-2 text-xs helvet-ink-secondary cursor-pointer select-none">
+                    <input type="checkbox" id="log-auto-refresh" checked onchange="toggleAutoRefresh()" style="accent-color: var(--helvet-ink-primary);">
+                    <span class="tabular">Auto-refresh (4s)</span>
                 </label>
 
-                <button type="button" onclick="fetchSystemLogs()" class="p-1.5 text-zinc-400 hover:text-cyan-400 rounded-lg hover:bg-zinc-800 transition-colors" title="Refresh Now">
-                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <button type="button" onclick="fetchSystemLogs()" class="helvet-icon-btn" title="Refresh Now" aria-label="Refresh Now">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <polyline points="23 4 23 10 17 10"/>
                         <polyline points="1 20 1 14 7 14"/>
                         <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
@@ -278,7 +266,7 @@
                 <button
                     type="button"
                     onclick="openConfirmModal('Clear All Logs?', 'This will permanently erase all system logs from the database.', 'Clear Logs', clearAllLogs, true)"
-                    class="px-3 py-1.5 bg-zinc-800 hover:bg-rose-950/60 text-zinc-300 hover:text-rose-400 rounded-xl text-xs font-semibold border border-zinc-700 transition-colors"
+                    class="helvet-btn helvet-btn-critical helvet-btn-sm"
                 >
                     Clear Logs
                 </button>
@@ -286,43 +274,43 @@
         </div>
 
         <!-- System Logs Table Card -->
-        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl shadow-xl overflow-hidden">
+        <div class="helvet-card overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="min-w-full table-auto text-left">
-                    <thead class="bg-zinc-950/60 border-b border-zinc-800 text-xs font-semibold text-zinc-400 uppercase tracking-wider">
+                <table class="helvet-table">
+                    <thead>
                         <tr>
-                            <th class="px-5 py-3.5 w-44">Timestamp</th>
-                            <th class="px-5 py-3.5 w-24">Level</th>
-                            <th class="px-5 py-3.5 w-28">Source</th>
-                            <th class="px-5 py-3.5">Message</th>
-                            <th class="px-5 py-3.5 w-16 text-right">Details</th>
+                            <th class="px-5 py-3 w-44">Timestamp</th>
+                            <th class="px-5 py-3 w-24">Level</th>
+                            <th class="px-5 py-3 w-28">Source</th>
+                            <th class="px-5 py-3">Message</th>
+                            <th class="px-5 py-3 w-16 text-right">Details</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-zinc-800/50 text-xs font-mono" id="system-logs-tbody">
+                    <tbody class="text-xs" id="system-logs-tbody">
                         {% for log in system_logs %}
-                        <tr class="hover:bg-zinc-800/30 transition-colors">
-                            <td class="px-5 py-3 text-zinc-500 whitespace-nowrap">{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                        <tr>
+                            <td class="px-5 py-3 font-mono tabular helvet-ink-tertiary whitespace-nowrap">{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
                             <td class="px-5 py-3 whitespace-nowrap">
                                 {% if log.level == 'ERROR' %}
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-950/80 text-rose-300 border border-rose-800/60">ERROR</span>
+                                <span class="helvet-pill" data-state="critical">ERROR</span>
                                 {% elif log.level == 'WARN' %}
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950/80 text-amber-300 border border-amber-800/60">WARN</span>
+                                <span class="helvet-pill" data-state="warning">WARN</span>
                                 {% elif log.level == 'DEBUG' %}
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-zinc-800 text-zinc-400">DEBUG</span>
+                                <span class="helvet-pill-quiet">DEBUG</span>
                                 {% else %}
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-800/60">INFO</span>
+                                <span class="helvet-pill" data-state="info">INFO</span>
                                 {% endif %}
                             </td>
                             <td class="px-5 py-3 whitespace-nowrap">
-                                <span class="text-zinc-400 font-sans font-medium">{{ log.source }}</span>
+                                <span class="helvet-ink-secondary font-medium">{{ log.source }}</span>
                             </td>
-                            <td class="px-5 py-3 font-sans text-zinc-200">
+                            <td class="px-5 py-3 helvet-ink-primary">
                                 {{ log.message }}
                             </td>
                             <td class="px-5 py-3 text-right whitespace-nowrap">
                                 {% if log.details %}
-                                <button type="button" onclick="inspectLogDetails({{ log.id }})" class="p-1 rounded text-cyan-400 hover:text-cyan-300 hover:bg-zinc-800" title="Inspect Full Payload">
-                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <button type="button" onclick="inspectLogDetails({{ log.id }})" class="helvet-icon-btn" title="Inspect Full Payload" aria-label="Inspect Full Payload">
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                                         <polyline points="15 3 21 3 21 9"/>
                                         <polyline points="9 21 3 21 3 15"/>
                                         <line x1="21" y1="3" x2="14" y2="10"/>
@@ -334,7 +322,7 @@
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="5" class="px-6 py-10 text-center font-sans text-zinc-500">No system logs recorded yet.</td>
+                            <td colspan="5" class="px-6 py-10 text-center helvet-ink-tertiary">No system logs recorded yet.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -345,46 +333,35 @@
 
     <!-- ── Tab 3: Sync History ── -->
     <div id="tab-panel-sync-ops" class="hidden space-y-4">
-        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl shadow-xl overflow-hidden">
-            <div class="px-6 py-4 border-b border-zinc-800 flex items-center justify-between">
-                <h3 class="text-sm font-semibold uppercase tracking-wider text-zinc-300">Background Sync History</h3>
-                <span class="text-xs text-zinc-500">{{ sync_logs|length }} executions</span>
+        <div class="helvet-card overflow-hidden">
+            <div class="px-5 py-3.5 border-b helvet-border flex items-center justify-between">
+                <h3 class="text-xs font-semibold uppercase tracking-wider helvet-ink-tertiary">Background Sync History</h3>
+                <span class="text-xs helvet-ink-tertiary tabular">{{ sync_logs|length }} executions</span>
             </div>
 
-            <div class="divide-y divide-zinc-800/60">
+            <div class="divide-y" style="border-color: var(--helvet-hairline);">
                 {% for log in sync_logs %}
-                <div class="p-6 hover:bg-zinc-800/20 transition-colors">
+                <div class="p-5">
                     <div class="flex items-center justify-between mb-3">
                         <div class="flex items-center gap-3">
                             {% if log.status == 'success' %}
-                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-950/60 text-emerald-400 border border-emerald-800/50">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                                <span>Success</span>
-                            </span>
+                            <span class="helvet-pill" data-state="positive">Success</span>
                             {% elif log.status == 'error' %}
-                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-950/60 text-rose-300 border border-rose-800/50">
-                                <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
-                                <span>Error</span>
-                            </span>
+                            <span class="helvet-pill" data-state="critical">Error</span>
                             {% else %}
-                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cyan-950/60 text-cyan-300 border border-cyan-800/50 animate-pulse">
-                                <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
-                                <span>Running...</span>
-                            </span>
+                            <span class="helvet-pill" data-state="info">Running</span>
                             {% endif %}
-                            <span class="text-xs font-mono text-zinc-400">{{ log.started_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+                            <span class="text-xs font-mono tabular helvet-ink-tertiary">{{ log.started_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
                         </div>
                         {% if log.finished_at %}
-                        <span class="text-xs text-zinc-500">Duration: {{ (log.finished_at - log.started_at).seconds }}s</span>
+                        <span class="text-xs helvet-ink-tertiary tabular">Duration: {{ (log.finished_at - log.started_at).seconds }}s</span>
                         {% endif %}
                     </div>
 
-                    <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-xs font-mono text-zinc-300 overflow-x-auto whitespace-pre leading-relaxed">
-{{ log.details or "Waiting for output..." }}
-                    </div>
+                    <div class="helvet-code-box p-3.5 text-xs overflow-x-auto whitespace-pre leading-relaxed">{{ log.details or "Waiting for output..." }}</div>
                 </div>
                 {% else %}
-                <div class="p-8 text-center text-zinc-500 text-sm">
+                <div class="p-8 text-center helvet-ink-tertiary text-sm">
                     No sync operations recorded.
                 </div>
                 {% endfor %}
@@ -395,34 +372,34 @@
 </div>
 
 <!-- Log Details Inspector Modal -->
-<div id="log-details-modal" class="fixed inset-0 z-50 bg-zinc-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
-    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4">
-        <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
-            <h3 class="text-base font-semibold text-zinc-100 flex items-center gap-2">
-                <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+<div id="log-details-modal" class="fixed inset-0 z-50 helvet-modal-backdrop hidden flex items-center justify-center p-4" onclick="closeLogDetailsModal()">
+    <div class="helvet-card max-w-2xl w-full p-6 space-y-4" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between border-b helvet-border pb-3">
+            <h3 class="text-base font-semibold helvet-ink-primary flex items-center gap-2">
+                <svg class="w-4 h-4 helvet-ink-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <polyline points="4 17 10 11 4 5"/>
                     <line x1="12" y1="19" x2="20" y2="19"/>
                 </svg>
                 <span>Log Inspector</span>
             </h3>
-            <button onclick="closeLogDetailsModal()" class="text-zinc-500 hover:text-zinc-300">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <button type="button" onclick="closeLogDetailsModal()" class="helvet-icon-btn" aria-label="Close">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
         </div>
 
         <div class="text-xs space-y-2">
-            <div class="flex gap-4 text-zinc-400">
-                <span>Time: <strong id="modal-log-time" class="text-zinc-200 font-mono"></strong></span>
-                <span>Source: <strong id="modal-log-source" class="text-zinc-200 font-sans"></strong></span>
-                <span>Level: <strong id="modal-log-level" class="text-zinc-200 font-mono"></strong></span>
+            <div class="flex flex-wrap gap-4 helvet-ink-secondary">
+                <span>Time: <strong id="modal-log-time" class="helvet-ink-primary font-mono tabular"></strong></span>
+                <span>Source: <strong id="modal-log-source" class="helvet-ink-primary"></strong></span>
+                <span>Level: <strong id="modal-log-level" class="helvet-ink-primary font-mono"></strong></span>
             </div>
-            <div class="text-sm font-medium text-zinc-200 pt-1" id="modal-log-message"></div>
+            <div class="text-sm font-medium helvet-ink-primary pt-1" id="modal-log-message"></div>
         </div>
 
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4 text-xs font-mono text-zinc-300 max-h-96 overflow-y-auto whitespace-pre-wrap break-all" id="modal-log-details"></div>
+        <div class="helvet-code-box p-4 text-xs max-h-96 overflow-y-auto whitespace-pre-wrap break-all" id="modal-log-details"></div>
 
         <div class="flex justify-end pt-2">
-            <button onclick="closeLogDetailsModal()" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-semibold">Close</button>
+            <button type="button" onclick="closeLogDetailsModal()" class="helvet-btn helvet-btn-secondary helvet-btn-sm">Close</button>
         </div>
     </div>
 </div>
@@ -432,13 +409,8 @@
         ['general', 'system-logs', 'sync-ops'].forEach(id => {
             const panel = document.getElementById(`tab-panel-${id}`);
             const btn = document.getElementById(`tab-btn-${id}`);
-            if (id === tabId) {
-                panel.classList.remove('hidden');
-                btn.className = "px-4 py-2.5 text-sm font-semibold border-b-2 border-cyan-400 text-cyan-400 transition-colors flex items-center gap-2";
-            } else {
-                panel.classList.add('hidden');
-                btn.className = "px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition-colors flex items-center gap-2";
-            }
+            panel.classList.toggle('hidden', id !== tabId);
+            btn.classList.toggle('is-active', id === tabId);
         });
         if (tabId === 'system-logs') fetchSystemLogs();
     }
@@ -483,21 +455,21 @@
                 if (badge) badge.textContent = data.total;
 
                 if (!data.logs.length) {
-                    tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-10 text-center font-sans text-zinc-500">No logs matching filter</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-10 text-center helvet-ink-tertiary">No logs matching filter</td></tr>`;
                     return;
                 }
 
                 let html = '';
                 data.logs.forEach(l => {
                     let levelBadge = '';
-                    if (l.level === 'ERROR') levelBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-950/80 text-rose-300 border border-rose-800/60">ERROR</span>`;
-                    else if (l.level === 'WARN') levelBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950/80 text-amber-300 border border-amber-800/60">WARN</span>`;
-                    else if (l.level === 'DEBUG') levelBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-zinc-800 text-zinc-400">DEBUG</span>`;
-                    else levelBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-800/60">INFO</span>`;
+                    if (l.level === 'ERROR') levelBadge = `<span class="helvet-pill" data-state="critical">ERROR</span>`;
+                    else if (l.level === 'WARN') levelBadge = `<span class="helvet-pill" data-state="warning">WARN</span>`;
+                    else if (l.level === 'DEBUG') levelBadge = `<span class="helvet-pill-quiet">DEBUG</span>`;
+                    else levelBadge = `<span class="helvet-pill" data-state="info">INFO</span>`;
 
                     let inspectBtn = l.has_details ? `
-                        <button type="button" onclick="inspectLogDetails(${l.id})" class="p-1 rounded text-cyan-400 hover:text-cyan-300 hover:bg-zinc-800" title="Inspect Full Payload">
-                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <button type="button" onclick="inspectLogDetails(${l.id})" class="helvet-icon-btn" title="Inspect Full Payload">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                                 <polyline points="15 3 21 3 21 9"/>
                                 <polyline points="9 21 3 21 3 15"/>
                                 <line x1="21" y1="3" x2="14" y2="10"/>
@@ -507,11 +479,11 @@
                     ` : '';
 
                     html += `
-                        <tr class="hover:bg-zinc-800/30 transition-colors">
-                            <td class="px-5 py-3 text-zinc-500 whitespace-nowrap">${l.timestamp}</td>
+                        <tr>
+                            <td class="px-5 py-3 font-mono tabular helvet-ink-tertiary whitespace-nowrap">${l.timestamp}</td>
                             <td class="px-5 py-3 whitespace-nowrap">${levelBadge}</td>
-                            <td class="px-5 py-3 whitespace-nowrap"><span class="text-zinc-400 font-sans font-medium">${l.source}</span></td>
-                            <td class="px-5 py-3 font-sans text-zinc-200">${escapeHtml(l.message)}</td>
+                            <td class="px-5 py-3 whitespace-nowrap"><span class="helvet-ink-secondary font-medium">${l.source}</span></td>
+                            <td class="px-5 py-3 helvet-ink-primary">${escapeHtml(l.message)}</td>
                             <td class="px-5 py-3 text-right whitespace-nowrap">${inspectBtn}</td>
                         </tr>
                     `;
@@ -540,7 +512,7 @@
     function clearAllLogs() {
         fetch('/api/system-logs/clear', { method: 'POST' })
             .then(r => r.json())
-            .then(data => {
+            .then(() => {
                 showToast('All system logs cleared', 'info');
                 fetchSystemLogs();
             });

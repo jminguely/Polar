@@ -37,7 +37,7 @@ public struct TranscriptSheet: View {
 
                         TextField("Search transcript...", text: $searchText)
                             .font(.system(size: 14))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(HelvetTheme.inkPrimary)
 
                         if !searchText.isEmpty {
                             Button {
@@ -72,7 +72,7 @@ public struct TranscriptSheet: View {
 
                             Text(searchText.isEmpty ? "No Transcript Available" : "No Results Found")
                                 .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(HelvetTheme.inkPrimary)
 
                             Text(searchText.isEmpty ? "This episode does not provide an embedded transcript or chapter markers." : "No transcript lines matched \"\(searchText)\".")
                                 .font(.system(size: 13))
@@ -98,8 +98,8 @@ public struct TranscriptSheet: View {
                                                     .frame(width: 48, alignment: .leading)
 
                                                 Text(line.text)
-                                                    .font(.system(size: 15, weight: isCurrent ? .bold : .regular))
-                                                    .foregroundStyle(isCurrent ? Color.white : BrandTheme.textSecondary)
+                                                    .font(.system(size: 15, weight: isCurrent ? .semibold : .regular))
+                                                    .foregroundStyle(isCurrent ? HelvetTheme.inkPrimary : HelvetTheme.inkSecondary)
                                                     .multilineTextAlignment(.leading)
                                                     .frame(maxWidth: .infinity, alignment: .leading)
                                             }
@@ -133,7 +133,7 @@ public struct TranscriptSheet: View {
                     Button("Done") {
                         dismiss()
                     }
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(HelvetTheme.inkPrimary)
                 }
             }
             .task {

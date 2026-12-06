@@ -295,14 +295,14 @@ public struct InboxView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "play.fill")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: 12, weight: .semibold))
                         Text("Play")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.system(size: 13, weight: .semibold))
                     }
-                    .foregroundStyle(Color.black)
+                    .foregroundStyle(Color.white)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-                    .background(BrandTheme.brandGradient)
+                    .background(HelvetTheme.accentFill)
                     .clipShape(Capsule())
                 }
 

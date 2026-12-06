@@ -73,21 +73,22 @@ public struct JournalView: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(spacing: 6) {
                                             Text("LIFETIME JOURNAL")
-                                                .font(.system(size: 11, weight: .bold))
-                                                .tracking(1.2)
-                                                .foregroundStyle(BrandTheme.cyan)
+                                                .font(.system(size: 11, weight: .semibold))
+                                                .tracking(0.8)
+                                                .foregroundStyle(HelvetTheme.inkTertiary)
                                             Image(systemName: "chart.bar.fill")
                                                 .font(.system(size: 10))
-                                                .foregroundStyle(BrandTheme.cyan)
+                                                .foregroundStyle(HelvetTheme.inkTertiary)
                                         }
 
                                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                                             Text(String(format: "%.1f", totalListenedHours))
-                                                .font(.system(size: 24, weight: .bold, design: .rounded))
-                                                .foregroundStyle(BrandTheme.textPrimary)
+                                                .font(.system(size: 24, weight: .bold))
+                                                .monospacedDigit()
+                                                .foregroundStyle(HelvetTheme.inkPrimary)
                                             Text("hours listened")
                                                 .font(.system(size: 13, weight: .medium))
-                                                .foregroundStyle(BrandTheme.textSecondary)
+                                                .foregroundStyle(HelvetTheme.inkSecondary)
                                         }
                                     }
 
@@ -95,20 +96,21 @@ public struct JournalView: View {
 
                                     VStack(alignment: .trailing, spacing: 2) {
                                         Text("\(allEntries.count)")
-                                            .font(.system(size: 20, weight: .bold, design: .rounded))
-                                            .foregroundStyle(BrandTheme.brandGradient)
+                                            .font(.system(size: 20, weight: .bold))
+                                            .monospacedDigit()
+                                            .foregroundStyle(HelvetTheme.inkPrimary)
                                         HStack(spacing: 4) {
                                             Text("journal entries")
                                                 .font(.system(size: 11, weight: .medium))
-                                                .foregroundStyle(BrandTheme.textSecondary)
+                                                .foregroundStyle(HelvetTheme.inkSecondary)
                                             Image(systemName: "chevron.right")
                                                 .font(.system(size: 10, weight: .semibold))
-                                                .foregroundStyle(BrandTheme.cyan)
+                                                .foregroundStyle(HelvetTheme.inkTertiary)
                                         }
                                     }
                                 }
                                 .padding(16)
-                                .polarCard(cornerRadius: 18)
+                                .polarCard(cornerRadius: HelvetTheme.radiusCard)
                             }
                             .buttonStyle(.plain)
                             .padding(.horizontal, 16)
@@ -122,12 +124,16 @@ public struct JournalView: View {
                                             filterMode = filter
                                         } label: {
                                             Text(filter.rawValue)
-                                                .font(.system(size: 13, weight: .semibold))
-                                                .foregroundStyle(filterMode == filter ? Color.black : BrandTheme.textSecondary)
-                                                .padding(.horizontal, 14)
-                                                .padding(.vertical, 7)
-                                                .background(filterMode == filter ? BrandTheme.cyan : BrandTheme.bgSecondary)
+                                                .font(.system(size: 13, weight: .medium))
+                                                .foregroundStyle(filterMode == filter ? HelvetTheme.inkPrimary : HelvetTheme.inkSecondary)
+                                                .padding(.horizontal, 13)
+                                                .padding(.vertical, 6)
+                                                .background(filterMode == filter ? HelvetTheme.selection : HelvetTheme.surfaceSubtle)
                                                 .clipShape(Capsule())
+                                                .overlay(
+                                                    Capsule()
+                                                        .stroke(filterMode == filter ? HelvetTheme.inkPrimary.opacity(0.35) : HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
+                                                )
                                         }
                                     }
                                 }
