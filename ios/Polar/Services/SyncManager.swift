@@ -10,7 +10,7 @@ public final class SyncManager {
     public var lastSyncTime: Date?
     public var syncError: String?
 
-    @ObservationIgnored private let kLastSyncTokenKey = "polarr_last_sync_token"
+    @ObservationIgnored private let kLastSyncTokenKey = "polar_last_sync_token"
 
     // MARK: - Cached Thread-Safe Date Formatters (avoids thousands of Foundation allocations per second)
     private static let dateLock = NSLock()

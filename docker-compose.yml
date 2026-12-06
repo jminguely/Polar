@@ -1,7 +1,7 @@
 services:
-  polarr:
+  polar:
     build: .
-    container_name: polarr
+    container_name: polar
     ports:
       - "8080:8080"
     volumes:

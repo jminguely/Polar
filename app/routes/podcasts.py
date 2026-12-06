@@ -167,7 +167,7 @@ def toggle_episode_played(
     title: str = Form(None),
     db: Session = Depends(get_db)
 ):
-    """1-Click toggle to mark an episode listened or unplayed directly from Polarr UI."""
+    """1-Click toggle to mark an episode listened or unplayed directly from Polar UI."""
     podcast = db.query(Podcast).filter(Podcast.id == podcast_id).first()
     if not podcast:
         raise HTTPException(status_code=404, detail="Podcast not found")
@@ -200,7 +200,7 @@ def toggle_episode_skipped(
     title: str = Form(None),
     db: Session = Depends(get_db)
 ):
-    """1-Click toggle to mark an episode skipped directly from Polarr UI."""
+    """1-Click toggle to mark an episode skipped directly from Polar UI."""
     podcast = db.query(Podcast).filter(Podcast.id == podcast_id).first()
     if not podcast:
         raise HTTPException(status_code=404, detail="Podcast not found")

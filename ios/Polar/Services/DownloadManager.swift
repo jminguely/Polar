@@ -27,7 +27,7 @@ public final class DownloadManager: NSObject {
 
     private override init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let folder = docs.appendingPathComponent("PolarrDownloads", isDirectory: true)
+        let folder = docs.appendingPathComponent("PolarDownloads", isDirectory: true)
         if !FileManager.default.fileExists(atPath: folder.path) {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }

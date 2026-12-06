@@ -3,7 +3,7 @@ import AppIntents
 
 public struct SetSleepTimerIntent: AppIntent {
     public static var title: LocalizedStringResource = "Set Sleep Timer"
-    public static var description = IntentDescription("Sets a sleep timer in Polarr to automatically pause audio.")
+    public static var description = IntentDescription("Sets a sleep timer in Polar to automatically pause audio.")
 
     @Parameter(title: "Duration (Minutes)", default: 30)
     var minutes: Int
@@ -18,13 +18,13 @@ public struct SetSleepTimerIntent: AppIntent {
         await MainActor.run {
             SleepTimerManager.shared.setTimer(minutes: minutes)
         }
-        return .result(dialog: "Polarr sleep timer set for \(minutes) minutes.")
+        return .result(dialog: "Polar sleep timer set for \(minutes) minutes.")
     }
 }
 
 public struct ToggleSleepTimerIntent: AppIntent {
     public static var title: LocalizedStringResource = "Toggle Sleep Timer"
-    public static var description = IntentDescription("Toggles the 30-minute sleep timer in Polarr on or off.")
+    public static var description = IntentDescription("Toggles the 30-minute sleep timer in Polar on or off.")
 
     public init() {}
 
@@ -45,7 +45,7 @@ public struct ToggleSleepTimerIntent: AppIntent {
 
 public struct ToggleVoiceBoostIntent: AppIntent {
     public static var title: LocalizedStringResource = "Toggle Voice Boost"
-    public static var description = IntentDescription("Toggles vocal clarity enhancement in Polarr.")
+    public static var description = IntentDescription("Toggles vocal clarity enhancement in Polar.")
 
     public init() {}
 
@@ -61,7 +61,7 @@ public struct ToggleVoiceBoostIntent: AppIntent {
 
 public struct ToggleSmartSpeedIntent: AppIntent {
     public static var title: LocalizedStringResource = "Toggle Smart Speed"
-    public static var description = IntentDescription("Toggles silence trimming in Polarr.")
+    public static var description = IntentDescription("Toggles silence trimming in Polar.")
 
     public init() {}
 
@@ -77,7 +77,7 @@ public struct ToggleSmartSpeedIntent: AppIntent {
 
 public struct SetPlaybackSpeedIntent: AppIntent {
     public static var title: LocalizedStringResource = "Set Playback Speed"
-    public static var description = IntentDescription("Sets playback speed rate in Polarr (0.5x to 3.0x).")
+    public static var description = IntentDescription("Sets playback speed rate in Polar (0.5x to 3.0x).")
 
     @Parameter(title: "Speed (e.g. 1.2)", default: 1.2)
     var speed: Double
@@ -93,13 +93,13 @@ public struct SetPlaybackSpeedIntent: AppIntent {
             let clamped = Float(max(0.5, min(3.0, speed)))
             AudioManager.shared.setRate(clamped)
         }
-        return .result(dialog: "Polarr speed set to \(String(format: "%.1fx", speed)).")
+        return .result(dialog: "Polar speed set to \(String(format: "%.1fx", speed)).")
     }
 }
 
 public struct ResumePlaybackIntent: AudioPlaybackIntent {
-    public static var title: LocalizedStringResource = "Resume Polarr Playback"
-    public static var description = IntentDescription("Resumes playback of the current episode in Polarr.")
+    public static var title: LocalizedStringResource = "Resume Polar Playback"
+    public static var description = IntentDescription("Resumes playback of the current episode in Polar.")
 
     public init() {}
 
@@ -111,7 +111,7 @@ public struct ResumePlaybackIntent: AudioPlaybackIntent {
     }
 }
 
-public struct PolarrShortcutsProvider: AppShortcutsProvider {
+public struct PolarShortcutsProvider: AppShortcutsProvider {
     public static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: ResumePlaybackIntent(),

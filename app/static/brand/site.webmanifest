@@ -1,6 +1,6 @@
 {
-  "name": "Polarr",
-  "short_name": "Polarr",
+  "name": "Polar",
+  "short_name": "Polar",
   "description": "Self-hosted podcast subscription manager & Audiobookshelf companion",
   "start_url": "/",
   "display": "standalone",

@@ -11,14 +11,14 @@ from .config import (
     AUTH_PROTECT_FEEDS as ENV_AUTH_PROTECT_FEEDS,
     AUTH_USERNAME as ENV_AUTH_USERNAME,
     AUTH_PASSWORD as ENV_AUTH_PASSWORD,
-    POLARR_API_KEY as ENV_POLARR_API_KEY,
+    POLAR_API_KEY as ENV_POLAR_API_KEY,
     SESSION_SECRET_KEY,
 )
 from ..database import get_db
 from ..models import AppSetting
 from .logger import log_system_event
 
-COOKIE_NAME = "polarr_session"
+COOKIE_NAME = "polar_session"
 SESSION_MAX_AGE = 30 * 24 * 3600  # 30 days
 
 
@@ -28,7 +28,7 @@ def get_auth_settings(db: Session = None):
     auth_protect_feeds = ENV_AUTH_PROTECT_FEEDS
     username = ENV_AUTH_USERNAME
     password = ENV_AUTH_PASSWORD
-    api_key = ENV_POLARR_API_KEY
+    api_key = ENV_POLAR_API_KEY
 
     if db:
         try:
@@ -44,7 +44,7 @@ def get_auth_settings(db: Session = None):
             p = db.query(AppSetting).filter(AppSetting.key == "auth_password").first()
             if p:
                 password = p.value
-            k = db.query(AppSetting).filter(AppSetting.key == "polarr_api_key").first()
+            k = db.query(AppSetting).filter(AppSetting.key == "polar_api_key").first()
             if k:
                 api_key = k.value
         except Exception:

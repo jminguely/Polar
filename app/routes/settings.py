@@ -104,13 +104,13 @@ def save_settings(
 @router.post("/settings/regenerate-api-key")
 def regenerate_api_key(db: Session = Depends(get_db)):
     new_key = secrets.token_hex(16)
-    setting = db.query(AppSetting).filter(AppSetting.key == "polarr_api_key").first()
+    setting = db.query(AppSetting).filter(AppSetting.key == "polar_api_key").first()
     if setting:
         setting.value = new_key
     else:
-        db.add(AppSetting(key="polarr_api_key", value=new_key))
+        db.add(AppSetting(key="polar_api_key", value=new_key))
     db.commit()
-    log_system_event("INFO", "Auth", "Regenerated Polarr API Key")
+    log_system_event("INFO", "Auth", "Regenerated Polar API Key")
     return flash_redirect("/settings", "API Key regenerated successfully.")
 
 @router.post("/settings/check-new")

@@ -19,7 +19,7 @@ from .routes import auth, podcasts, webhooks, feeds, discover, history, settings
 async def lifespan(app: FastAPI):
     # Startup: initialize database tables and columns
     init_db()
-    log_system_event("INFO", "System", "Polarr application starting up")
+    log_system_event("INFO", "System", "Polar application starting up")
     
     # Start background feed checking loop
     check_task = asyncio.create_task(check_new_episodes_loop())
@@ -28,9 +28,9 @@ async def lifespan(app: FastAPI):
     
     # Shutdown
     check_task.cancel()
-    log_system_event("INFO", "System", "Polarr application shutting down")
+    log_system_event("INFO", "System", "Polar application shutting down")
 
-app = FastAPI(title="Polarr", version="2.0", lifespan=lifespan)
+app = FastAPI(title="Polar", version="2.0", lifespan=lifespan)
 templates = Jinja2Templates(directory="app/templates")
 
 # Context processor for Jinja2 templates (auth state, current path)

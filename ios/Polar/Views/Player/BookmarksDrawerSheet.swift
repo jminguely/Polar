@@ -58,7 +58,7 @@ public struct BookmarksDrawerSheet: View {
                             }
                         }
                         .padding(14)
-                        .polarrCard(cornerRadius: 14)
+                        .polarCard(cornerRadius: 14)
                         .padding(.horizontal, 16)
                         .padding(.top, 16)
                         .padding(.bottom, 12)

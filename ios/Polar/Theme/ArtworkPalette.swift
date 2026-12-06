@@ -46,7 +46,7 @@ public struct ArtworkPalette: Equatable, Sendable {
         self.isBackgroundLight = isBackgroundLight
     }
 
-    /// Default palette aligned with Polarr's standard BrandTheme.
+    /// Default palette aligned with Polar's standard BrandTheme.
     public static let `default` = ArtworkPalette(
         dominant: BrandTheme.bgPrimary,
         dominantDark: Color(red: 5/255, green: 6/255, blue: 9/255),

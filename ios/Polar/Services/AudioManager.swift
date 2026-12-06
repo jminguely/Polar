@@ -126,16 +126,16 @@ public final class AudioManager {
     @ObservationIgnored private var timeControlStatusObserver: NSKeyValueObservation?
     @ObservationIgnored private var progressCounter: Int = 0
     @ObservationIgnored private var completedInSessionGuids: Set<String> = []
-    @ObservationIgnored private let persistenceQueue = DispatchQueue(label: "ch.minguely.polarr.audio.persistence", qos: .utility)
+    @ObservationIgnored private let persistenceQueue = DispatchQueue(label: "ch.minguely.polar.audio.persistence", qos: .utility)
 
     // MARK: - Persistence Keys
-    @ObservationIgnored private let kLastEpisodeKey = "polarr_last_played_episode"
-    @ObservationIgnored private let kLastTimeKey = "polarr_last_played_time"
-    @ObservationIgnored private let kLastSourceKey = "polarr_last_playback_source"
-    @ObservationIgnored private let kEpisodeProgressKey = "polarr_episode_progress"
-    @ObservationIgnored private let kEpisodeProgressV2Key = "polarr_episode_progress_v2"
-    @ObservationIgnored private let kPlaybackRateKey = "polarr_playback_rate"
-    @ObservationIgnored private let kCompletionThresholdKey = "polarr_completion_threshold_secs"
+    @ObservationIgnored private let kLastEpisodeKey = "polar_last_played_episode"
+    @ObservationIgnored private let kLastTimeKey = "polar_last_played_time"
+    @ObservationIgnored private let kLastSourceKey = "polar_last_playback_source"
+    @ObservationIgnored private let kEpisodeProgressKey = "polar_episode_progress"
+    @ObservationIgnored private let kEpisodeProgressV2Key = "polar_episode_progress_v2"
+    @ObservationIgnored private let kPlaybackRateKey = "polar_playback_rate"
+    @ObservationIgnored private let kCompletionThresholdKey = "polar_completion_threshold_secs"
 
     @ObservationIgnored private let artworkImageCache: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()

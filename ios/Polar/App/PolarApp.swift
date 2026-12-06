@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 @main
-public struct PolarrApp: App {
+public struct PolarApp: App {
     public let sharedModelContainer: ModelContainer
 
     public init() {
@@ -35,7 +35,7 @@ public struct PolarrApp: App {
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") {
-                    NotificationCenter.default.post(name: Notification.Name("PolarrOpenSettings"), object: nil)
+                    NotificationCenter.default.post(name: Notification.Name("PolarOpenSettings"), object: nil)
                 }
                 .keyboardShortcut(",", modifiers: [.command])
             }

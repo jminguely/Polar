@@ -136,7 +136,7 @@ public struct PlaylistDetailView: View {
                         Text("Playlist is empty")
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Color.white)
-                        Text("Add episodes using the 'Add to Playlist' action across Polarr.")
+                        Text("Add episodes using the 'Add to Playlist' action across Polar.")
                             .font(.system(size: 13))
                             .foregroundStyle(BrandTheme.textSecondary)
                             .multilineTextAlignment(.center)

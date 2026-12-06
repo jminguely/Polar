@@ -293,9 +293,9 @@ public final class APIClient {
     public static let shared = APIClient()
 
     private let userDefaults = UserDefaults.standard
-    private let serverURLKey = "polarr_server_url"
-    private let apiKeyKey = "polarr_api_key"
-    private let deviceIdKey = "polarr_device_id"
+    private let serverURLKey = "polar_server_url"
+    private let apiKeyKey = "polar_api_key"
+    private let deviceIdKey = "polar_device_id"
 
     public var serverURL: String {
         get { userDefaults.string(forKey: serverURLKey) ?? "http://localhost:8080" }
@@ -357,7 +357,7 @@ public final class APIClient {
         }
         guard (200...299).contains(http.statusCode) else {
             let msg = String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)"
-            throw NSError(domain: "PolarrAPI", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
+            throw NSError(domain: "PolarAPI", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
         }
         return try jsonDecoder.decode(T.self, from: data)
     }
@@ -370,7 +370,7 @@ public final class APIClient {
         }
         guard (200...299).contains(http.statusCode) else {
             let msg = String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)"
-            throw NSError(domain: "PolarrAPI", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
+            throw NSError(domain: "PolarAPI", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
         }
     }
 

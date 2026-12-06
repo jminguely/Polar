@@ -9,7 +9,7 @@
         <key>CFBundleName</key>
         <string>$(PRODUCT_NAME)</string>
         <key>CFBundleDisplayName</key>
-        <string>Polarr</string>
+        <string>Polar</string>
         <key>CFBundlePackageType</key>
         <string>APPL</string>
         <key>CFBundleShortVersionString</key>
@@ -54,7 +54,7 @@
             <dict>
                 <key>CFBundleURLSchemes</key>
                 <array>
-                    <string>polarr</string>
+                    <string>polar</string>
                 </array>
                 <key>CFBundleURLName</key>
                 <string>ch.minguely.polar</string>

@@ -20,7 +20,7 @@ public struct SettingsView: View {
                 BrandTheme.bgPrimary.ignoresSafeArea()
 
                 Form {
-                    Section("Polarr Cloud Backend") {
+                    Section("Polar Cloud Backend") {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Server URL")
                                 .font(.system(size: 11, weight: .bold))
@@ -75,7 +75,7 @@ public struct SettingsView: View {
                     } header: {
                         Text("Playback")
                     } footer: {
-                        Text("When pausing or switching episodes within this remaining time (clamped to 5% for episodes under 10 min), Polarr marks the episode completed and removes it from your queue without cutting off active playback.")
+                        Text("When pausing or switching episodes within this remaining time (clamped to 5% for episodes under 10 min), Polar marks the episode completed and removes it from your queue without cutting off active playback.")
                             .font(.system(size: 11))
                             .foregroundStyle(BrandTheme.textMuted)
                     }

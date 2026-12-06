@@ -172,7 +172,7 @@ public struct SearchView: View {
             }
         }
         .padding(12)
-        .polarrCard(cornerRadius: 16)
+        .polarCard(cornerRadius: 16)
     }
 
     private var emptyStateView: some View {

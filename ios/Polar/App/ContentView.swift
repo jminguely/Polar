@@ -77,12 +77,12 @@ public struct ContentView: View {
             SettingsView()
         }
         #if targetEnvironment(macCatalyst)
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("PolarrOpenSettings"))) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("PolarOpenSettings"))) { _ in
             showSettingsSheet = true
         }
         #endif
         .onOpenURL { url in
-            if url.scheme == "polarr" {
+            if url.scheme == "polar" {
                 switch url.host {
                 case "player":
                     if url.path == "/toggle" {

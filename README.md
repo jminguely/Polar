@@ -1,12 +1,12 @@
 <p align="left">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="app/static/brand/polarr-logo-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="app/static/brand/polarr-logo-light.svg">
-    <img alt="Polarr" src="app/static/brand/polarr-logo-dark.svg" height="56">
+    <source media="(prefers-color-scheme: dark)" srcset="app/static/brand/polar-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="app/static/brand/polar-logo-light.svg">
+    <img alt="Polar" src="app/static/brand/polar-logo-dark.svg" height="56">
   </picture>
 </p>
 
-A self-hosted podcast subscription manager that works as a companion to [Audiobookshelf](https://www.audiobookshelf.org/) (ABS). Polarr tracks your listening history, auto-cleans listened episodes from ABS to save disk space, and provides filtered proxy RSS feeds.
+A self-hosted podcast subscription manager that works as a companion to [Audiobookshelf](https://www.audiobookshelf.org/) (ABS). Polar tracks your listening history, auto-cleans listened episodes from ABS to save disk space, and provides filtered proxy RSS feeds.
 
 ## What It Does
 
@@ -20,7 +20,7 @@ A self-hosted podcast subscription manager that works as a companion to [Audiobo
 
 ```
 ┌──────────────┐   webhook    ┌──────────┐   API calls   ┌──────────────────┐
-│ Audiobookshelf├────────────►│  Polarr  ├──────────────►│  Audiobookshelf  │
+│ Audiobookshelf├────────────►│  Polar  ├──────────────►│  Audiobookshelf  │
 │   (player)   │              │ (FastAPI) │               │   (API server)   │
 └──────────────┘              └────┬─────┘               └──────────────────┘
                                    │
@@ -32,8 +32,8 @@ A self-hosted podcast subscription manager that works as a companion to [Audiobo
 
 ### Key Flows
 
-1. **Webhook flow** — ABS sends a webhook when an episode finishes → Polarr logs it to history → queues the episode file for deletion from ABS
-2. **Background sync** — Every 5 minutes, Polarr polls `GET /api/me` on ABS to catch any finished episodes (>95% progress) that the webhook might have missed
+1. **Webhook flow** — ABS sends a webhook when an episode finishes → Polar logs it to history → queues the episode file for deletion from ABS
+2. **Background sync** — Every 5 minutes, Polar polls `GET /api/me` on ABS to catch any finished episodes (>95% progress) that the webhook might have missed
 3. **Proxy feed** — `GET /feed/{podcast_id}` fetches the original RSS, parses the XML, removes `<item>` entries whose GUID matches a played episode, and returns the cleaned feed
 4. **Subscribe/Unsubscribe** — Toggling a subscription creates or hard-deletes the podcast in ABS via its API, then marks historical episodes as finished
 
@@ -48,8 +48,8 @@ A self-hosted podcast subscription manager that works as a companion to [Audiobo
 | `ABS_LIBRARY_ID` | ABS podcast library UUID | ✅ |
 | `PODCASTINDEX_API_KEY` | PodcastIndex API key (for metadata enrichment) | Optional |
 | `PODCASTINDEX_API_SECRET` | PodcastIndex API secret | Optional |
-| `POLARR_EXTERNAL_URL` | External URL where Polarr is reachable (for proxy feed URLs) | Optional |
-| `DATABASE_URL` | SQLAlchemy DB URL (defaults to `sqlite:///data/polarr.db`) | Optional |
+| `POLAR_EXTERNAL_URL` | External URL where Polar is reachable (for proxy feed URLs) | Optional |
+| `DATABASE_URL` | SQLAlchemy DB URL (defaults to `sqlite:///data/polar.db`) | Optional |
 
 ### Docker (Recommended)
 
@@ -61,22 +61,22 @@ cp .env.example .env  # Edit with your values
 docker compose up -d
 ```
 
-Polarr will be available at `http://localhost:8080`.
+Polar will be available at `http://localhost:8080`.
 
 ### Synology NAS Deployment (Container Manager)
 
 If you are deploying on a Synology NAS using Container Manager, you can create a Project using `docker-compose`.
 
 1. Open **Container Manager** > **Project** > **Create**.
-2. Give it a name (e.g., `polarr`) and select a path on your NAS where you want to store the data (e.g., `/docker/polarr`).
+2. Give it a name (e.g., `polar`) and select a path on your NAS where you want to store the data (e.g., `/docker/polar`).
 3. Under **Source**, choose **Create docker-compose.yml**.
 4. Paste the following configuration, replacing the environment variables with your actual values (no `.env` file needed, they are bundled in the compose file for simplicity on Synology):
 
 ```yaml
 services:
-  polarr:
-    image: ghcr.io/YOUR_GITHUB_USERNAME/polarr:main
-    container_name: polarr
+  polar:
+    image: ghcr.io/YOUR_GITHUB_USERNAME/polar:main
+    container_name: polar
     ports:
       - "8080:8080"
     volumes:
@@ -87,7 +87,7 @@ services:
       - ABS_LIBRARY_ID=your-podcast-library-id
       - PODCASTINDEX_API_KEY=
       - PODCASTINDEX_API_SECRET=
-      - POLARR_EXTERNAL_URL=http://your-synology-ip:8080
+      - POLAR_EXTERNAL_URL=http://your-synology-ip:8080
     restart: unless-stopped
 ```
 
@@ -115,7 +115,7 @@ cp .env.example .env  # Edit with your values
 ### ABS Webhook Configuration
 
 In Audiobookshelf, go to **Settings → Notifications** and add a webhook:
-- **URL**: `http://<polarr-host>:8080/webhook/abs`
+- **URL**: `http://<polar-host>:8080/webhook/abs`
 - **Events**: `item_finished`, `progress_update`
 
 ## Tech Stack

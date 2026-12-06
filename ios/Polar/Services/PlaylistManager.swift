@@ -10,19 +10,19 @@ public final class PlaylistManager {
     public private(set) var activePlaylistTitle: String?
 
     private init() {
-        activePlaylistId = UserDefaults.standard.string(forKey: "polarr_active_playlist_id")
-        activePlaylistTitle = UserDefaults.standard.string(forKey: "polarr_active_playlist_title")
+        activePlaylistId = UserDefaults.standard.string(forKey: "polar_active_playlist_id")
+        activePlaylistTitle = UserDefaults.standard.string(forKey: "polar_active_playlist_title")
     }
 
     public func setActivePlaylist(_ playlist: PlaylistItem?) {
         activePlaylistId = playlist?.id
         activePlaylistTitle = playlist?.title
         if let pl = playlist {
-            UserDefaults.standard.set(pl.id, forKey: "polarr_active_playlist_id")
-            UserDefaults.standard.set(pl.title, forKey: "polarr_active_playlist_title")
+            UserDefaults.standard.set(pl.id, forKey: "polar_active_playlist_id")
+            UserDefaults.standard.set(pl.title, forKey: "polar_active_playlist_title")
         } else {
-            UserDefaults.standard.removeObject(forKey: "polarr_active_playlist_id")
-            UserDefaults.standard.removeObject(forKey: "polarr_active_playlist_title")
+            UserDefaults.standard.removeObject(forKey: "polar_active_playlist_id")
+            UserDefaults.standard.removeObject(forKey: "polar_active_playlist_title")
         }
     }
 
@@ -214,7 +214,7 @@ public final class PlaylistManager {
         }
     }
 
-    /// Sync local playlists with the Polarr server
+    /// Sync local playlists with the Polar server
     @MainActor
     public func syncPlaylists(modelContext: ModelContext) async {
         do {

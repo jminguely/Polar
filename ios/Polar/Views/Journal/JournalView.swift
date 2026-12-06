@@ -108,7 +108,7 @@ public struct JournalView: View {
                                     }
                                 }
                                 .padding(16)
-                                .polarrCard(cornerRadius: 18)
+                                .polarCard(cornerRadius: 18)
                             }
                             .buttonStyle(.plain)
                             .padding(.horizontal, 16)
@@ -285,7 +285,7 @@ public struct JournalView: View {
             }
         }
         .padding(14)
-        .polarrCard(cornerRadius: 16)
+        .polarCard(cornerRadius: 16)
     }
 
     private var emptyJournalView: some View {
@@ -298,7 +298,7 @@ public struct JournalView: View {
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(BrandTheme.textPrimary)
 
-            Text("As you listen to episodes, Polarr automatically builds your rich listening chronology with ratings, notes, and time listened.")
+            Text("As you listen to episodes, Polar automatically builds your rich listening chronology with ratings, notes, and time listened.")
                 .font(.system(size: 14))
                 .foregroundStyle(BrandTheme.textSecondary)
                 .multilineTextAlignment(.center)

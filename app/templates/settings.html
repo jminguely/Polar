@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% block title %}Settings & Logs - Polarr{% endblock %}
+{% block title %}Settings & Logs - Polar{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
@@ -93,7 +93,7 @@
                             </label>
                             <span class="text-sm text-zinc-300 font-medium">Require Password</span>
                         </div>
-                        <p class="mt-2 text-xs text-zinc-500">When enabled, visitors must log in to view Polarr.</p>
+                        <p class="mt-2 text-xs text-zinc-500">When enabled, visitors must log in to view Polar.</p>
                     </div>
 
                     <div>
@@ -109,7 +109,7 @@
 
                 <!-- API Key Section -->
                 <div class="pt-6 border-t border-zinc-800">
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Polarr API Key</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Polar API Key</label>
                     <p class="text-xs text-zinc-500 mb-2">Used by the iOS mobile app and external clients to authenticate with <code>/api/v1/</code> endpoints using <code>Authorization: Bearer &lt;token&gt;</code>.</p>
                     <div class="flex items-center gap-2 max-w-lg mb-4">
                         <input type="text" readonly value="{{ auth_settings.api_key }}" id="api-key-input" class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs font-mono text-cyan-400">
@@ -208,7 +208,7 @@
                 <form id="regen-key-form" action="/settings/regenerate-api-key" method="post">
                     <button
                         type="button"
-                        onclick="openConfirmModal('Regenerate Polarr API Key?', 'This will invalidate the existing API Key. Any Audiobookshelf integrations using the old key will need to be updated.', 'Regenerate', () => document.getElementById('regen-key-form').submit(), true)"
+                        onclick="openConfirmModal('Regenerate Polar API Key?', 'This will invalidate the existing API Key. Any Audiobookshelf integrations using the old key will need to be updated.', 'Regenerate', () => document.getElementById('regen-key-form').submit(), true)"
                         class="inline-flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-400 px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors border border-zinc-700"
                     >
                         <span>Regenerate API Key</span>

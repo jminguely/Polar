@@ -12,7 +12,7 @@ public final class QueueManager {
         set { UserDefaults.standard.set(newValue, forKey: kQueueDirtyKey) }
     }
 
-    private let kQueueDirtyKey = "polarr_queue_dirty_v2"
+    private let kQueueDirtyKey = "polar_queue_dirty_v2"
 
     private init() {}
 

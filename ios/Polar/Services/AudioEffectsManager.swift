@@ -5,9 +5,9 @@ import SwiftUI
 public final class AudioEffectsManager {
     public static let shared = AudioEffectsManager()
 
-    private let kVoiceBoostKey = "polarr_voice_boost_enabled"
-    private let kSilenceTrimmingKey = "polarr_silence_trimming_enabled"
-    private let kSavedSecondsKey = "polarr_smart_speed_seconds_saved"
+    private let kVoiceBoostKey = "polar_voice_boost_enabled"
+    private let kSilenceTrimmingKey = "polar_silence_trimming_enabled"
+    private let kSavedSecondsKey = "polar_smart_speed_seconds_saved"
 
     public var isVoiceBoostEnabled: Bool {
         didSet {

@@ -136,7 +136,7 @@ public struct StatsDashboardView: View {
             }
         }
         .padding(14)
-        .polarrCard(cornerRadius: 16)
+        .polarCard(cornerRadius: 16)
     }
 
     // MARK: - Top Podcasts Card
@@ -205,7 +205,7 @@ public struct StatsDashboardView: View {
             }
         }
         .padding(16)
-        .polarrCard(cornerRadius: 18)
+        .polarCard(cornerRadius: 18)
     }
 
     // MARK: - Completion Rates Card
@@ -260,7 +260,7 @@ public struct StatsDashboardView: View {
             }
         }
         .padding(16)
-        .polarrCard(cornerRadius: 18)
+        .polarCard(cornerRadius: 18)
     }
 
     // MARK: - Networking

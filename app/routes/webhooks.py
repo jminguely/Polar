@@ -9,4 +9,4 @@ router = APIRouter(tags=["webhooks"])
 async def abs_webhook(request: Request, db: Session = Depends(get_db)):
     """Deprecated: Audiobookshelf webhook kept as safe no-op."""
     log_system_event("DEBUG", "Webhook", "Received legacy ABS webhook call; ignored as standalone player mode is active.")
-    return {"status": "deprecated", "message": "Audiobookshelf webhook is deprecated in Polarr standalone mode"}
+    return {"status": "deprecated", "message": "Audiobookshelf webhook is deprecated in Polar standalone mode"}

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Custom design palette and typography for Polarr iOS
+/// Custom design palette and typography for Polar iOS
 public enum BrandTheme {
-    // MARK: - Colors (Dark Obsidian & Graphite + Polarr Cyan Focal Accent)
+    // MARK: - Colors (Dark Obsidian & Graphite + Polar Cyan Focal Accent)
     public static let bgPrimary = Color.black                                          // #000000 Pure Obsidian Black
     public static let bgSecondary = Color(red: 18/255, green: 19/255, blue: 22/255)    // #121316 Icon Graphite Base
     public static let bgCard = Color(red: 24/255, green: 26/255, blue: 32/255)         // #181A20 Elevated Graphite Card
@@ -10,7 +10,7 @@ public enum BrandTheme {
 
     // Brand Identity Tokens
     public static let alabaster = Color(red: 248/255, green: 247/255, blue: 244/255)   // #F8F7F4 Warm Off-White Glyph
-    public static let cyan = Color(red: 6/255, green: 182/255, blue: 212/255)          // #06B6D4 Polarr Signature Cyan
+    public static let cyan = Color(red: 6/255, green: 182/255, blue: 212/255)          // #06B6D4 Polar Signature Cyan
     public static let blue = Color(red: 226/255, green: 232/255, blue: 240/255)        // Silver / Slate 200
     public static let purple = Color(red: 203/255, green: 213/255, blue: 225/255)      // Slate 300
     public static let indigo = Color(red: 148/255, green: 163/255, blue: 184/255)      // Slate 400
@@ -42,7 +42,7 @@ public enum BrandTheme {
 }
 
 // MARK: - View Modifiers
-public struct PolarrCardModifier: ViewModifier {
+public struct PolarCardModifier: ViewModifier {
     var isInteractive: Bool = false
     var cornerRadius: CGFloat = 16
 
@@ -59,8 +59,8 @@ public struct PolarrCardModifier: ViewModifier {
 }
 
 public extension View {
-    func polarrCard(cornerRadius: CGFloat = 16) -> some View {
-        modifier(PolarrCardModifier(cornerRadius: cornerRadius))
+    func polarCard(cornerRadius: CGFloat = 16) -> some View {
+        modifier(PolarCardModifier(cornerRadius: cornerRadius))
     }
     
     func formatTime(seconds: Int) -> String {

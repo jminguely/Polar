@@ -344,7 +344,7 @@ public struct InboxView: View {
             }
         }
         .padding(14)
-        .polarrCard(cornerRadius: 16)
+        .polarCard(cornerRadius: 16)
         .contextMenu {
             NavigationLink(destination: PodcastDetailView(target: podTarget)) {
                 Label("View Podcast (\(ep.podcastTitle))", systemImage: "radio")
@@ -665,7 +665,7 @@ public struct InboxView: View {
                 }
             }
             .padding(10)
-            .polarrCard(cornerRadius: 16)
+            .polarCard(cornerRadius: 16)
             .overlay(
                 RoundedRectangle(cornerRadius: 16)
                     .stroke((isCurrent || item.isResuming) ? BrandTheme.cyan.opacity(isCurrent ? 0.7 : 0.35) : Color.clear, lineWidth: 1.5)

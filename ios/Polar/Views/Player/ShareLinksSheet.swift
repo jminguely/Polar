@@ -81,7 +81,7 @@ public struct ShareLinksSheet: View {
                         Spacer()
                     }
                     .padding(12)
-                    .polarrCard(cornerRadius: 16)
+                    .polarCard(cornerRadius: 16)
 
                     if isLoading {
                         VStack(spacing: 12) {
@@ -217,7 +217,7 @@ public struct ShareLinksSheet: View {
             }
         }
         .padding(12)
-        .polarrCard(cornerRadius: 14)
+        .polarCard(cornerRadius: 14)
     }
 
     private func serviceStyle(for service: String) -> (icon: String, color: Color) {

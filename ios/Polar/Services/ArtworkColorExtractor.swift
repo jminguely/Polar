@@ -205,7 +205,7 @@ public actor ArtworkColorExtractor {
         )
 
         // MARK: - WCAG 2.1 Contrast Calculations
-        // Polarr's player modal is an immersive dark canvas.
+        // Polar's player modal is an immersive dark canvas.
         // Typography is calibrated to crisp white and high-contrast silver (>= 12:1 ratio).
         let textPrimary = Color.white
         let textSecondary = Color(red: 226/255, green: 232/255, blue: 240/255) // #E2E8F0

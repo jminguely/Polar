@@ -56,7 +56,7 @@ public struct JournalNoteSheet: View {
                             }
                         }
                         .padding(14)
-                        .polarrCard(cornerRadius: 14)
+                        .polarCard(cornerRadius: 14)
                     }
 
                     // Personal Notes & Journal Entry
@@ -84,7 +84,7 @@ public struct JournalNoteSheet: View {
                             }
                         }
                         .padding(12)
-                        .polarrCard(cornerRadius: 14)
+                        .polarCard(cornerRadius: 14)
                     }
 
                     Spacer()

@@ -12,7 +12,7 @@ def get_podcastindex_headers(api_key: str = None, api_secret: str = None) -> Dic
     data_to_hash = api_key + api_secret + api_header_time
     sha_1 = hashlib.sha1(data_to_hash.encode("utf-8")).hexdigest()
     return {
-        "User-Agent": "Polarr/2.0",
+        "User-Agent": "Polar/2.0",
         "X-Auth-Key": api_key,
         "X-Auth-Date": api_header_time,
         "Authorization": sha_1

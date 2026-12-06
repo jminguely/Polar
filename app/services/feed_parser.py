@@ -20,9 +20,9 @@ def clear_proxy_cache(podcast_id: Optional[int] = None):
 
 def get_podcast_proxy_url(podcast_id: int, db=None) -> str:
     """Build canonical proxy feed URL for a given podcast ID, taking auth into account."""
-    from ..core.config import POLARR_EXTERNAL_URL
+    from ..core.config import POLAR_EXTERNAL_URL
     from ..core.auth import get_auth_settings
-    polarr_ext = (POLARR_EXTERNAL_URL or "http://localhost:8080").rstrip("/")
+    polar_ext = (POLAR_EXTERNAL_URL or "http://localhost:8080").rstrip("/")
 
     should_close = False
     if db is None:
@@ -32,8 +32,8 @@ def get_podcast_proxy_url(podcast_id: int, db=None) -> str:
     try:
         auth_settings = get_auth_settings(db)
         if auth_settings.get("auth_protect_feeds") and auth_settings.get("api_key"):
-            return f"{polarr_ext}/feed/{podcast_id}?apikey={auth_settings['api_key']}"
-        return f"{polarr_ext}/feed/{podcast_id}"
+            return f"{polar_ext}/feed/{podcast_id}?apikey={auth_settings['api_key']}"
+        return f"{polar_ext}/feed/{podcast_id}"
     finally:
         if should_close:
             db.close()
@@ -66,7 +66,7 @@ def fetch_feed_episodes_with_meta(feed_url: str) -> Tuple[List[Dict[str, Any]], 
             return cached_data, artwork, meta
 
     try:
-        r = requests.get(feed_url, headers={"User-Agent": "Polarr/2.0"}, timeout=12)
+        r = requests.get(feed_url, headers={"User-Agent": "Polar/2.0"}, timeout=12)
         r.raise_for_status()
         d = feedparser.parse(r.content)
 
@@ -133,7 +133,7 @@ def fetch_feed_preview(feed_url: str) -> Dict[str, Any]:
     Fetch feed metadata (title, author, description, artwork) and recent episodes for preview.
     """
     try:
-        r = requests.get(feed_url, headers={"User-Agent": "Polarr/2.0"}, timeout=12)
+        r = requests.get(feed_url, headers={"User-Agent": "Polar/2.0"}, timeout=12)
         r.raise_for_status()
         d = feedparser.parse(r.content)
 
@@ -208,7 +208,7 @@ def generate_proxy_feed_xml(podcast, played_guids: Set[str]) -> Optional[bytes]:
             return cached_content
 
     try:
-        r = requests.get(podcast.feed_url, headers={"User-Agent": "Polarr/2.0"}, timeout=15)
+        r = requests.get(podcast.feed_url, headers={"User-Agent": "Polar/2.0"}, timeout=15)
         r.raise_for_status()
 
         parser = etree.XMLParser(strip_cdata=False, recover=True)
@@ -282,8 +282,8 @@ def generate_proxy_feed_xml(podcast, played_guids: Set[str]) -> Optional[bytes]:
                         parent.remove(item)
 
         # 4. Replace or inject atom:link self URL to point to proxy feed
-        polarr_ext = os.getenv("POLARR_EXTERNAL_URL", "http://localhost:8080").rstrip("/")
-        proxy_url = f"{polarr_ext}/feed/{podcast.id}"
+        polar_ext = os.getenv("POLAR_EXTERNAL_URL", "http://localhost:8080").rstrip("/")
+        proxy_url = f"{polar_ext}/feed/{podcast.id}"
         ns = {
             "atom": "http://www.w3.org/2005/Atom",
             "itunes": "http://www.itunes.com/dtds/podcast-1.0.dtd",

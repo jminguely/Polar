@@ -76,7 +76,7 @@ def _lookup_itunes_id_via_apple_search(feed_url: Optional[str], title: Optional[
         res = requests.get(
             "https://itunes.apple.com/search",
             params={"media": "podcast", "term": term, "limit": 10},
-            headers={"User-Agent": "Polarr/2.0"},
+            headers={"User-Agent": "Polar/2.0"},
             timeout=8,
         )
         if not res.ok:
@@ -157,7 +157,7 @@ def _lookup_apple_episode_url(
             res = requests.get(
                 "https://itunes.apple.com/lookup",
                 params={"id": itunes_id, "entity": "podcastEpisode", "limit": 200},
-                headers={"User-Agent": "Polarr/2.0"},
+                headers={"User-Agent": "Polar/2.0"},
                 timeout=8,
             )
             if res.ok:

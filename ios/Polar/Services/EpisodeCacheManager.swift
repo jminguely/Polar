@@ -8,7 +8,7 @@ public final class EpisodeCacheManager {
 
     private let fileManager = FileManager.default
     private let lock = NSLock()
-    private let ioQueue = DispatchQueue(label: "ch.minguely.polarr.episodecache.io", qos: .utility)
+    private let ioQueue = DispatchQueue(label: "ch.minguely.polar.episodecache.io", qos: .utility)
 
     private var memoryCache: [Int: [APIEpisode]] = [:]
     private var knownMissingIds: Set<Int> = []
@@ -16,7 +16,7 @@ public final class EpisodeCacheManager {
 
     private init() {
         let dir = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("PolarrEpisodeCache", isDirectory: true)
+            .appendingPathComponent("PolarEpisodeCache", isDirectory: true)
         if !fileManager.fileExists(atPath: dir.path) {
             try? fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
         }

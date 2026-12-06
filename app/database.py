@@ -3,7 +3,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 import os
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///data/polarr.db")
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///data/polar.db")
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False, "timeout": 15})
 
 @event.listens_for(Engine, "connect")

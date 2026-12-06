@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% block title %}Subscriptions - Polarr{% endblock %}
+{% block title %}Subscriptions - Polar{% endblock %}
 
 {% block content %}
 <div class="space-y-8">
@@ -232,7 +232,7 @@
         const formId = btn.dataset.formId;
         openConfirmModal(
             `Unsubscribe from ${title}?`,
-            'This will unsubscribe and remove downloaded episode files from Audiobookshelf. History will remain preserved in Polarr.',
+            'This will unsubscribe and remove downloaded episode files from Audiobookshelf. History will remain preserved in Polar.',
             'Unsubscribe',
             () => document.getElementById(formId).submit(),
             true

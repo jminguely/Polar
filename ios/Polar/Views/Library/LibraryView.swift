@@ -199,6 +199,6 @@ public struct LibraryView: View {
             }
         }
         .padding(10)
-        .polarrCard(cornerRadius: 16)
+        .polarCard(cornerRadius: 16)
     }
 }

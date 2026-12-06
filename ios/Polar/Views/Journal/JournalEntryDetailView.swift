@@ -60,7 +60,7 @@ public struct JournalEntryDetailView: View {
                             Spacer()
                         }
                         .padding(16)
-                        .polarrCard(cornerRadius: 18)
+                        .polarCard(cornerRadius: 18)
                     }
                     .buttonStyle(.plain)
 
@@ -100,7 +100,7 @@ public struct JournalEntryDetailView: View {
                             }
                         }
                         .padding(14)
-                        .polarrCard(cornerRadius: 14)
+                        .polarCard(cornerRadius: 14)
                     }
 
                     // Personal Notes Section
@@ -128,7 +128,7 @@ public struct JournalEntryDetailView: View {
                             }
                         }
                         .padding(12)
-                        .polarrCard(cornerRadius: 14)
+                        .polarCard(cornerRadius: 14)
                     }
 
                     // Chapter Bookmarks Section
@@ -157,7 +157,7 @@ public struct JournalEntryDetailView: View {
                                 .font(.system(size: 13))
                                 .foregroundStyle(BrandTheme.textMuted)
                                 .padding(14)
-                                .polarrCard(cornerRadius: 14)
+                                .polarCard(cornerRadius: 14)
                         } else {
                             VStack(spacing: 8) {
                                 ForEach(entry.bookmarks.sorted(by: { $0.timestampSecs < $1.timestampSecs })) { bm in
@@ -177,7 +177,7 @@ public struct JournalEntryDetailView: View {
                                         Spacer()
                                     }
                                     .padding(10)
-                                    .polarrCard(cornerRadius: 10)
+                                    .polarCard(cornerRadius: 10)
                                 }
                             }
                         }
@@ -264,7 +264,7 @@ public struct JournalEntryDetailView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(10)
-        .polarrCard(cornerRadius: 12)
+        .polarCard(cornerRadius: 12)
     }
 
     private func saveChanges() {

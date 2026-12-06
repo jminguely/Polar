@@ -19,7 +19,7 @@ if _env_path.exists():
     except Exception:
         pass
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///data/polarr.db")
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///data/polar.db")
 
 
 
@@ -29,9 +29,9 @@ PODCASTINDEX_API_SECRET = os.getenv("PODCASTINDEX_API_SECRET", "")
 AUTH_ENABLED = os.getenv("AUTH_ENABLED", "false").lower() in ("true", "1", "yes")
 AUTH_PROTECT_FEEDS = os.getenv("AUTH_PROTECT_FEEDS", "false").lower() in ("true", "1", "yes")
 AUTH_USERNAME = os.getenv("AUTH_USERNAME", "admin")
-AUTH_PASSWORD = os.getenv("AUTH_PASSWORD", "polarr123")
-AUTH_POLARR_API_KEY = os.getenv("POLARR_API_KEY", secrets.token_hex(16))
-POLARR_API_KEY = AUTH_POLARR_API_KEY
+AUTH_PASSWORD = os.getenv("AUTH_PASSWORD", "polar123")
+AUTH_POLAR_API_KEY = os.getenv("POLAR_API_KEY", secrets.token_hex(16))
+POLAR_API_KEY = AUTH_POLAR_API_KEY
 _secret_file = Path(__file__).resolve().parent.parent.parent / "data" / ".session_secret"
 if "SESSION_SECRET_KEY" in os.environ:
     SESSION_SECRET_KEY = os.environ["SESSION_SECRET_KEY"]
@@ -50,4 +50,4 @@ else:
 
 PROXY_FEED_CACHE_TTL = int(os.getenv("PROXY_FEED_CACHE_TTL", "180")) # 3 minutes
 FEED_CACHE_TTL = int(os.getenv("FEED_CACHE_TTL", "300"))             # 5 minutes
-POLARR_EXTERNAL_URL = os.getenv("POLARR_EXTERNAL_URL", "http://localhost:8080").rstrip("/")
+POLAR_EXTERNAL_URL = os.getenv("POLAR_EXTERNAL_URL", "http://localhost:8080").rstrip("/")

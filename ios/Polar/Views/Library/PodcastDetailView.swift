@@ -459,7 +459,7 @@ public struct PodcastDetailView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
-                    .polarrCard(cornerRadius: 14)
+                    .polarCard(cornerRadius: 14)
                     .padding(.horizontal, 16)
                 }
             }
@@ -626,7 +626,7 @@ public struct PodcastDetailView: View {
                 }
             }
             .padding(16)
-            .polarrCard(cornerRadius: 16)
+            .polarCard(cornerRadius: 16)
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(BrandTheme.cyan.opacity(0.55), lineWidth: 1.5)
@@ -846,7 +846,7 @@ public struct PodcastDetailView: View {
             }
         }
         .padding(14)
-        .polarrCard(cornerRadius: 14)
+        .polarCard(cornerRadius: 14)
     }
 
     // MARK: - Data Loading & Lazy Persistence

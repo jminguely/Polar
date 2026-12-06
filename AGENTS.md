@@ -1,8 +1,8 @@
-# Polarr — Agent Guidelines
+# Polar — Agent Guidelines
 
 ## Project Overview
 
-Polarr is a self-hosted podcast subscription manager that acts as a companion to **Audiobookshelf (ABS)**. It tracks listening history, auto-deletes listened episodes, and provides filtered proxy RSS feeds.
+Polar is a self-hosted podcast subscription manager that acts as a companion to **Audiobookshelf (ABS)**. It tracks listening history, auto-deletes listened episodes, and provides filtered proxy RSS feeds.
 
 ## Tech Stack
 
@@ -18,7 +18,7 @@ Polarr is a self-hosted podcast subscription manager that acts as a companion to
 ## Project Structure
 
 ```
-polarr/
+polar/
 ├── app/
 │   ├── core/            # Config, auth session/API keys, logger with auto-pruning
 │   ├── database.py      # DB engine, session factory, get_db dependency, migrations
@@ -28,7 +28,7 @@ polarr/
 │   ├── static/          # Compiled Tailwind CSS (tailwind.min.css, input.css)
 │   ├── templates/       # Jinja2 HTML templates (*arr dark theme with Lucide SVGs)
 │   └── main.py          # App factory, lifespan background tasks, router mounting
-├── data/                # SQLite database (polarr.db), gitignored
+├── data/                # SQLite database (polar.db), gitignored
 ├── scripts/             # One-off migration/debug scripts (not part of the app)
 ├── Dockerfile
 ├── docker-compose.yml
@@ -39,10 +39,10 @@ polarr/
 
 ## Key Architecture Decisions
 
-### Audiobookshelf is the audio player, Polarr is the history tracker
+### Audiobookshelf is the audio player, Polar is the history tracker
 - ABS manages podcast files and playback
-- Polarr manages subscriptions, history, and cleanup
-- Polarr talks to ABS via its REST API (auth via Bearer token)
+- Polar manages subscriptions, history, and cleanup
+- Polar talks to ABS via its REST API (auth via Bearer token)
 
 ### Two mechanisms catch finished episodes
 1. **Webhook** (`POST /webhook/abs`) — ABS pushes `item_finished` / `progress_update` events
@@ -110,8 +110,8 @@ app/
 
 These are features the owner is interested in. Use this context when making design decisions:
 
-1. **Search** — Search podcasts by title or feed URL within Polarr
+1. **Search** — Search podcasts by title or feed URL within Polar
 2. **Better error handling** — Replace `alert()` JS popups with proper toast/notification UI (e.g. using a lightweight JS library or custom CSS notifications)
 3. **Tests** — Add pytest unit and integration tests (mock the ABS API)
 4. **Statistics & insights** — Listening stats dashboard: episodes per week, total listened, per-podcast breakdowns
-5. **Podcast discovery** — Browse/search PodcastIndex directly from Polarr to add new podcasts without needing to know the RSS URL
+5. **Podcast discovery** — Browse/search PodcastIndex directly from Polar to add new podcasts without needing to know the RSS URL

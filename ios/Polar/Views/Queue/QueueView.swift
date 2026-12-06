@@ -164,7 +164,7 @@ public struct QueueView: View {
             }
         }
         .padding(12)
-        .polarrCard(cornerRadius: 14)
+        .polarCard(cornerRadius: 14)
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(isCurrent ? BrandTheme.cyan.opacity(0.6) : Color.clear, lineWidth: 1.5)
