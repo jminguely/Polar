@@ -140,3 +140,20 @@
     --helvet-accent-hover: #7C3AED;
   }
 }
+[data-accent="cyan"] {
+  --helvet-accent: #0E7490;
+  --helvet-accent-fill: #22D3EE;
+  --helvet-accent-hover: #06B6D4;
+  --helvet-accent-on-fill: #111114;
+  --helvet-rail-dot-color: #22D3EE;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-accent="cyan"],
+  [data-theme="dark"][data-accent="cyan"] {
+    --helvet-accent: #22D3EE;
+    --helvet-accent-fill: #22D3EE;
+    --helvet-accent-hover: #67E8F9;
+    --helvet-accent-on-fill: #111114;
+    --helvet-rail-dot-color: #22D3EE;
+  }
+}

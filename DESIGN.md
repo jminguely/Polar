@@ -4,7 +4,7 @@
 
 ## Visual World
 
-**Helvet Chassis + Glacier Emerald** — adaptive Swiss monochrome precision (cool alabaster Light Mode `#F6F6F8`, deep obsidian Dark Mode `#0E0E10`, `0.5–1pt` hairlines, tabular numerals, custom quiet monochrome chrome) with **Glacier Emerald** (`#157A4B` / `#34C77B`) strictly reserved as a fine precision touch (app icon highlight, active rail dot, single primary CTA per view).
+**Helvet Chassis + Polar Electric Cyan** — adaptive Swiss monochrome precision (cool alabaster Light Mode `#F6F6F8`, deep obsidian Dark Mode `#0E0E10`, `0.5–1pt` hairlines, tabular numerals, custom quiet monochrome chrome) with **Polar Electric Cyan** (`rgb(34, 211, 238)` / `#22D3EE` Dark & CTA fill, `#0E7490` Light text) strictly reserved as a fine precision touch (app icon highlight, active rail dot, single primary CTA per view).
 
 > Inherited from **Helvet** (`~/Dev/helvet/docs/DESIGN.md` & `tokens/tokens.json`).
 
@@ -19,11 +19,11 @@
 
 All monochrome chassis and semantic tokens inherit directly from `HelvetTheme.swift` and `helvet-tokens.css` (`~/Dev/helvet/tokens/tokens.json`).
 
-- **App Precision Accent:** `emerald` (**Glacier Emerald**)
-  - Light: `#157A4B`
-  - Dark: `#34C77B`
-  - CTA Fill: `#157A4B` (white text, ≥4.6:1 AA)
-  - Hover: `#11653E` (Light) / `#1B8F59` (Dark)
+- **App Precision Accent:** `cyan` (**Polar Electric Cyan**)
+  - Light Text / Links: `#0E7490` (≥5.3:1 AA on `#FFFFFF` / `#F6F6F8`)
+  - Dark Text / Links / Rail Dot: `#22D3EE` (`rgb(34, 211, 238)`)
+  - CTA Fill: `#22D3EE` (`rgb(34, 211, 238)`) with `#111114` obsidian ink label (10.5:1 AAA)
+  - Hover: `#06B6D4` (Light) / `#67E8F9` (Dark)
 
 ## Typography
 
@@ -32,7 +32,7 @@ All monochrome chassis and semantic tokens inherit directly from `HelvetTheme.sw
 
 ## Signature Components
 
-- **Monochrome Navigation Rail / Sidebar**: `224px` `rail` background separated by a `1px` `hairline`, `selection` active pill + `6pt` Glacier Emerald dot, zero system blue.
-- **4-Tier Button Grammar**: Primary (`accentFill`, max 1 per view), Secondary (`surface` + `hairline`), Ghost (`inkSecondary`), Link (`inkPrimary` → Glacier Emerald on hover).
+- **Monochrome Navigation Rail / Sidebar**: `224px` `rail` background separated by a `1px` `hairline`, `selection` active pill + `6pt` Polar Electric Cyan dot (`#22D3EE`), zero system blue.
+- **4-Tier Button Grammar**: Primary (`accentFill` + `#111114` ink, max 1 per view), Secondary (`surface` + `hairline`), Ghost (`inkSecondary`), Link (`inkPrimary` → Polar Cyan on hover).
 - **Micro-Dot Status Pills**: `surfaceSubtle` + `hairline` + `5.5pt` semantic dot (`positive`, `warning`, `critical`, `info`). Only `critical` states tint the pill background lightly.
-- **App Icon & Brand Mark**: Anodized obsidian casing, Swiss Ivory Polar geometric glyph, single Glacier Emerald precision detail.
+- **App Icon & Splash Mark**: Adaptive Light (`#111114` arcs on `#F6F6F8`) and Dark (`#F8F7F4` arcs on `#0E0E10`) Polar mark with `#22D3EE` Electric Cyan center dot.

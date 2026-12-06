@@ -50,7 +50,7 @@ public struct BookmarksDrawerSheet: View {
                             } label: {
                                 Label("Add Here", systemImage: "plus.circle.fill")
                                     .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(Color.white)
+                                    .foregroundStyle(HelvetTheme.accentOnFill)
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 8)
                                     .background(HelvetTheme.accentFill)

@@ -91,7 +91,7 @@ public struct AddToPlaylistSheet: View {
                             } label: {
                                 Label("Create Playlist", systemImage: "plus.circle.fill")
                                     .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(Color.white)
+                                    .foregroundStyle(HelvetTheme.accentOnFill)
                                     .padding(.horizontal, 16)
                                     .padding(.vertical, 10)
                                     .background(HelvetTheme.accentFill)

@@ -115,7 +115,7 @@ public struct PlaylistsContentView: View {
                     } label: {
                         Label("Create Playlist", systemImage: "plus.circle.fill")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(HelvetTheme.accentOnFill)
                             .padding(.horizontal, 18)
                             .padding(.vertical, 10)
                             .background(HelvetTheme.accentFill)
@@ -195,7 +195,7 @@ public struct PlaylistsContentView: View {
                                         )
                                     Image(systemName: isPlayingThis ? "pause.fill" : "play.fill")
                                         .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(isPlayingThis ? Color.white : HelvetTheme.inkPrimary)
+                                        .foregroundStyle(isPlayingThis ? HelvetTheme.accentOnFill : HelvetTheme.inkPrimary)
                                         .offset(x: isPlayingThis ? 0 : 1)
                                 }
                             }

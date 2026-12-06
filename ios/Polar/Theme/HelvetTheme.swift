@@ -14,6 +14,7 @@ public enum HelvetAccent: String, CaseIterable, Sendable {
         case emerald // Glacier Emerald
         case amber // Signal Ochre
         case plum // Graphite Plum
+        case cyan // Polar Electric Cyan
 
     public var color: Color {
         switch self {
@@ -22,6 +23,7 @@ public enum HelvetAccent: String, CaseIterable, Sendable {
         case .emerald: return .helvetAdaptive(light: (0.082, 0.478, 0.294), dark: (0.204, 0.780, 0.482))
         case .amber: return .helvetAdaptive(light: (0.659, 0.365, 0.000), dark: (0.941, 0.639, 0.169))
         case .plum: return .helvetAdaptive(light: (0.494, 0.227, 0.949), dark: (0.655, 0.545, 0.980))
+        case .cyan: return .helvetAdaptive(light: (0.055, 0.455, 0.565), dark: (0.133, 0.827, 0.933))
         }
     }
 
@@ -32,6 +34,7 @@ public enum HelvetAccent: String, CaseIterable, Sendable {
         case .emerald: return .helvetAdaptive(light: (0.082, 0.478, 0.294), dark: (0.082, 0.478, 0.294))
         case .amber: return .helvetAdaptive(light: (0.659, 0.365, 0.000), dark: (0.659, 0.365, 0.000))
         case .plum: return .helvetAdaptive(light: (0.427, 0.157, 0.851), dark: (0.427, 0.157, 0.851))
+        case .cyan: return .helvetAdaptive(light: (0.133, 0.827, 0.933), dark: (0.133, 0.827, 0.933))
         }
     }
 
@@ -42,6 +45,14 @@ public enum HelvetAccent: String, CaseIterable, Sendable {
         case .emerald: return .helvetAdaptive(light: (0.067, 0.396, 0.243), dark: (0.106, 0.561, 0.349))
         case .amber: return .helvetAdaptive(light: (0.549, 0.302, 0.000), dark: (0.761, 0.420, 0.000))
         case .plum: return .helvetAdaptive(light: (0.357, 0.129, 0.714), dark: (0.486, 0.227, 0.929))
+        case .cyan: return .helvetAdaptive(light: (0.024, 0.714, 0.831), dark: (0.404, 0.910, 0.976))
+        }
+    }
+
+    public var onFill: Color {
+        switch self {
+        case .cyan: return Color(red: 0.067, green: 0.067, blue: 0.078) // #111114 (10.5:1 AAA on #22D3EE)
+        default: return Color.white
         }
     }
 }
@@ -49,11 +60,12 @@ public enum HelvetAccent: String, CaseIterable, Sendable {
 /// Helvet Studio monochrome chassis + per-app precision accent.
 /// Set `HelvetTheme.appAccent` once at app startup (or override default below).
 public enum HelvetTheme {
-    public static var appAccent: HelvetAccent = .emerald
+    public static var appAccent: HelvetAccent = .cyan
 
     public static var accent: Color { appAccent.color }
     public static var accentFill: Color { appAccent.fill }
     public static var accentHover: Color { appAccent.hover }
+    public static var accentOnFill: Color { appAccent.onFill }
 
     // MARK: - Adaptive Monochrome Chassis
 

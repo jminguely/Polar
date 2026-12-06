@@ -208,7 +208,7 @@ public struct ShareLinksSheet: View {
                 ShareLink(item: shareURL) {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(HelvetTheme.accentOnFill)
                         .frame(width: 34, height: 34)
                         .background(HelvetTheme.accentFill)
                         .clipShape(Circle())

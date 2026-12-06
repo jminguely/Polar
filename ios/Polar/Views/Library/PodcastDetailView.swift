@@ -418,7 +418,7 @@ public struct PodcastDetailView: View {
                     HStack(spacing: 8) {
                         if isSubscribing {
                             ProgressView()
-                                .tint(.white)
+                                .tint(HelvetTheme.accentOnFill)
                                 .scaleEffect(0.85)
                         } else {
                             Image(systemName: "plus.circle.fill")
@@ -427,7 +427,7 @@ public struct PodcastDetailView: View {
                         Text(isSubscribing ? "Subscribing..." : "Subscribe to Podcast")
                             .font(.system(size: 14, weight: .semibold))
                     }
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(HelvetTheme.accentOnFill)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 11)
                     .background(HelvetTheme.accentFill)
@@ -611,7 +611,7 @@ public struct PodcastDetailView: View {
                                 .frame(width: 44, height: 44)
                             Image(systemName: isCurrent && audioManager.isPlaying ? "pause.fill" : "play.fill")
                                 .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(HelvetTheme.accentOnFill)
                                 .offset(x: isCurrent && audioManager.isPlaying ? 0 : 1)
                         }
                     }

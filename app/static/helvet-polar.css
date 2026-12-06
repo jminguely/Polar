@@ -110,7 +110,7 @@ a {
   width: var(--helvet-rail-dot);
   height: var(--helvet-rail-dot);
   border-radius: 50%;
-  background: var(--helvet-accent);
+  background: var(--helvet-rail-dot-color, var(--helvet-accent));
   flex-shrink: 0;
 }
 
@@ -121,6 +121,10 @@ a {
 }
 
 /* Buttons — extensions to web-starter.css */
+.helvet-btn-primary {
+  color: var(--helvet-accent-on-fill, #ffffff);
+}
+
 .helvet-btn-sm {
   font-size: 0.75rem;
   padding: 5px 10px;

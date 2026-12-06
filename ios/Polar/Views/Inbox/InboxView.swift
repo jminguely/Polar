@@ -299,7 +299,7 @@ public struct InboxView: View {
                         Text("Play")
                             .font(.system(size: 13, weight: .semibold))
                     }
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(HelvetTheme.accentOnFill)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .background(HelvetTheme.accentFill)

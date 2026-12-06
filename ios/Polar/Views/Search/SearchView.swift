@@ -156,7 +156,7 @@ public struct SearchView: View {
                 } label: {
                     Text("Subscribe")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(HelvetTheme.accentOnFill)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
                         .background(HelvetTheme.accentFill)
@@ -258,13 +258,13 @@ public struct SearchView: View {
                         } label: {
                             HStack {
                                 if isSubscribing {
-                                    ProgressView().tint(.white)
+                                    ProgressView().tint(HelvetTheme.accentOnFill)
                                 } else {
                                     Text("Subscribe")
                                 }
                             }
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(HelvetTheme.accentOnFill)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 13)
                             .background(HelvetTheme.accentFill)

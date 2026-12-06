@@ -108,7 +108,7 @@ public struct HelvetPrimaryButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Color.white)
+            .foregroundStyle(HelvetTheme.accentOnFill)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(configuration.isPressed ? HelvetTheme.accentHover : HelvetTheme.accentFill)

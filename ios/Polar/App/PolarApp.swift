@@ -6,7 +6,7 @@ public struct PolarApp: App {
     public let sharedModelContainer: ModelContainer
 
     public init() {
-        HelvetTheme.appAccent = .emerald
+        HelvetTheme.appAccent = .cyan
         let schema = Schema([
             PodcastItem.self,
             NewEpisodeItem.self,

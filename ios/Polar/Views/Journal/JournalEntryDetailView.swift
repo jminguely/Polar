@@ -189,7 +189,7 @@ public struct JournalEntryDetailView: View {
                     } label: {
                         Text("Save Changes")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(HelvetTheme.accentOnFill)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 13)
                             .background(HelvetTheme.accentFill)

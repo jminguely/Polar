@@ -167,7 +167,7 @@ public struct EpisodeDetailSheet: View {
                                             .font(.system(size: 14, weight: .semibold))
                                             .monospacedDigit()
                                     }
-                                    .foregroundStyle(Color.white)
+                                    .foregroundStyle(HelvetTheme.accentOnFill)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 12)
                                     .background(HelvetTheme.accentFill)
@@ -205,7 +205,7 @@ public struct EpisodeDetailSheet: View {
                                     Text("Play")
                                         .font(.system(size: 14, weight: .semibold))
                                 }
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(HelvetTheme.accentOnFill)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
                                 .background(HelvetTheme.accentFill)
