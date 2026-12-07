@@ -448,6 +448,18 @@ public final class APIClient {
         try await performVoid(endpoint: "/inbox/\(id)/dismiss", method: "POST")
     }
 
+    public func undismissInboxEpisode(id: Int) async throws {
+        try await performVoid(endpoint: "/inbox/\(id)/undismiss", method: "POST")
+    }
+
+    public func skipInboxEpisode(id: Int) async throws {
+        try await performVoid(endpoint: "/inbox/\(id)/skip", method: "POST")
+    }
+
+    public func unskipInboxEpisode(id: Int) async throws {
+        try await performVoid(endpoint: "/inbox/\(id)/unskip", method: "POST")
+    }
+
     public func queueInboxEpisode(id: Int) async throws -> APIQueueItem {
         return try await perform(endpoint: "/inbox/\(id)/queue", method: "POST")
     }

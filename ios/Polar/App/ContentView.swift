@@ -24,7 +24,9 @@ public struct ContentView: View {
     public var body: some View {
         ZStack(alignment: .bottom) {
             TabView(selection: $selectedTab) {
-                InboxView()
+                InboxView(onOpenQueue: {
+                    selectedTab = .queue
+                })
                     .tabItem {
                         Label("Inbox", systemImage: "tray.fill")
                     }

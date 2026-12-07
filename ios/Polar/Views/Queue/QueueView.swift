@@ -10,8 +10,17 @@ public struct QueueView: View {
     @Bindable var syncManager = SyncManager.shared
 
     @State private var shareTarget: ShareTarget? = nil
+    @State private var selectedPodcastTarget: PodcastTarget? = nil
 
     public init() {}
+
+    private var totalRemainingSecs: Int {
+        queueItems.reduce(0) { sum, item in
+            let dur = item.durationSecs ?? 0
+            let prog = Int(audioManager.getSavedProgress(for: item.episodeGuid) ?? Double(item.progressSecs))
+            return sum + max(0, dur - (prog > 10 ? prog : 0))
+        }
+    }
 
     public var body: some View {
         NavigationStack {
@@ -22,26 +31,34 @@ public struct QueueView: View {
                     emptyQueueView
                 } else {
                     List {
+                        queueSummaryHeader
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+
                         ForEach(queueItems) { item in
                             queueRow(item)
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
-                                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                                .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                         }
                         .onMove(perform: moveItems)
                         .onDelete(perform: deleteItems)
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
-                    .padding(.bottom, 90)
+                    .contentMargins(.bottom, 96, for: .scrollContent)
                 }
             }
             .navigationTitle("Up Next")
+            .navigationDestination(item: $selectedPodcastTarget) { target in
+                PodcastDetailView(target: target)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if !queueItems.isEmpty {
                         EditButton()
-                            .foregroundStyle(BrandTheme.cyan)
+                            .foregroundStyle(HelvetTheme.accent)
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -49,7 +66,7 @@ public struct QueueView: View {
                         Button("Clear") {
                             QueueManager.shared.clear(modelContext: modelContext)
                         }
-                        .foregroundStyle(BrandTheme.rose)
+                        .foregroundStyle(HelvetTheme.critical)
                     }
                 }
             }
@@ -59,6 +76,26 @@ public struct QueueView: View {
             .onAppear {
                 QueueManager.shared.pruneCompletedEpisodes(modelContext: modelContext)
             }
+        }
+    }
+
+    private var queueSummaryHeader: some View {
+        HStack(spacing: 6) {
+            Text("\(queueItems.count) \(queueItems.count == 1 ? "episode" : "episodes")")
+                .font(.system(size: 12, weight: .medium).monospacedDigit())
+                .foregroundStyle(HelvetTheme.inkTertiary)
+
+            if totalRemainingSecs > 0 {
+                Text("·")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(HelvetTheme.inkTertiary)
+
+                Text("\(formatTotalDuration(seconds: totalRemainingSecs)) remaining")
+                    .font(.system(size: 12, weight: .medium).monospacedDigit())
+                    .foregroundStyle(HelvetTheme.inkTertiary)
+            }
+
+            Spacer()
         }
     }
 
@@ -80,74 +117,99 @@ public struct QueueView: View {
         let savedProg = audioManager.getSavedProgress(for: item.episodeGuid) ?? Double(item.progressSecs)
         let hasProgress = savedProg > 10
 
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                NavigationLink(destination: PodcastDetailView(target: podTarget)) {
-                    AsyncArtworkView(urlString: item.podcastArtworkUrl, size: 48, cornerRadius: 10)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                Button {
+                    selectedPodcastTarget = podTarget
+                } label: {
+                    AsyncArtworkView(urlString: item.podcastArtworkUrl, size: 52, cornerRadius: 10)
                 }
                 .buttonStyle(.plain)
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.episodeTitle)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(isCurrent ? BrandTheme.cyan : BrandTheme.textPrimary)
+                Button {
+                    selectedPodcastTarget = podTarget
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.episodeTitle)
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundStyle(isCurrent ? HelvetTheme.accent : HelvetTheme.inkPrimary)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+
+                        Text(item.podcastTitle)
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(HelvetTheme.inkSecondary)
+                            .lineLimit(1)
+
+                        HStack(spacing: 5) {
+                            if hasProgress, let dur = item.durationSecs, dur > 0 {
+                                let remaining = max(0, dur - Int(savedProg))
+                                Text("\(formatTime(seconds: remaining)) left")
+                                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                                    .foregroundStyle(HelvetTheme.accent)
+                                Text("·")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
+                                Text("\(formatTime(seconds: Int(savedProg))) / \(formatTime(seconds: dur))")
+                                    .font(.system(size: 11, weight: .medium).monospacedDigit())
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
+                            } else if hasProgress {
+                                Text("Resume at \(formatTime(seconds: Int(savedProg)))")
+                                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                                    .foregroundStyle(HelvetTheme.accent)
+                            } else if let dur = item.durationSecs {
+                                Text(formatTime(seconds: dur))
+                                    .font(.system(size: 11, weight: .medium).monospacedDigit())
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
+                            }
+                        }
                         .lineLimit(1)
-
-                    NavigationLink(destination: PodcastDetailView(target: podTarget)) {
-                        HStack(spacing: 3) {
-                            Text(item.podcastTitle)
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(BrandTheme.textSecondary)
-                                .lineLimit(1)
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 8, weight: .bold))
-                                .foregroundStyle(BrandTheme.textMuted)
-                        }
                     }
-                    .buttonStyle(.plain)
-
-                    HStack(spacing: 8) {
-                        if hasProgress, let dur = item.durationSecs, dur > 0 {
-                            let remaining = max(0, dur - Int(savedProg))
-                            Text("\(formatTime(seconds: remaining)) left")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                .foregroundStyle(BrandTheme.cyan)
-                            Text("• \(formatTime(seconds: Int(savedProg))) / \(formatTime(seconds: dur))")
-                                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                .foregroundStyle(BrandTheme.textMuted)
-                        } else if hasProgress {
-                            Text("Resume at \(formatTime(seconds: Int(savedProg)))")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                .foregroundStyle(BrandTheme.cyan)
-                        } else if let dur = item.durationSecs {
-                            Text(formatTime(seconds: dur))
-                                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                .foregroundStyle(BrandTheme.textMuted)
-                        }
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-
-                Spacer()
+                .buttonStyle(.plain)
 
                 if isCurrent {
                     Button {
                         audioManager.togglePlayPause()
                     } label: {
-                        Image(systemName: audioManager.isPlaying ? "waveform" : "pause.circle.fill")
-                            .font(.system(size: 20))
-                            .foregroundStyle(BrandTheme.cyan)
+                        Image(systemName: audioManager.isPlaying ? "waveform" : "pause.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(HelvetTheme.accent)
                             .symbolEffect(.variableColor.iterative, isActive: audioManager.isPlaying)
+                            .frame(width: 36, height: 36)
+                            .background(HelvetTheme.accent.opacity(0.14))
+                            .clipShape(Circle())
+                            .overlay(
+                                Circle()
+                                    .stroke(HelvetTheme.accent.opacity(0.35), lineWidth: HelvetTheme.hairlineWidth)
+                            )
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(audioManager.isPlaying ? "Pause" : "Resume")
                 } else {
                     Button {
                         QueueManager.shared.playQueuedItem(item, modelContext: modelContext)
                     } label: {
-                        Image(systemName: "play.circle")
-                            .font(.system(size: 24))
-                            .foregroundStyle(BrandTheme.textSecondary)
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(HelvetTheme.inkPrimary)
+                            .offset(x: 1)
+                            .frame(width: 36, height: 36)
+                            .background(HelvetTheme.surfaceSubtle)
+                            .clipShape(Circle())
+                            .overlay(
+                                Circle()
+                                    .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
+                            )
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Play \(item.episodeTitle)")
                 }
             }
 
@@ -156,8 +218,8 @@ public struct QueueView: View {
                 let ratio = min(1.0, max(0.0, savedProg / Double(dur)))
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(HelvetTheme.hairline)
-                        Capsule().fill(BrandTheme.cyan).frame(width: geo.size.width * CGFloat(ratio))
+                        Capsule().fill(HelvetTheme.surfaceSubtle)
+                        Capsule().fill(HelvetTheme.accent).frame(width: geo.size.width * CGFloat(ratio))
                     }
                 }
                 .frame(height: 3)
@@ -167,10 +229,12 @@ public struct QueueView: View {
         .polarCard(cornerRadius: 14)
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(isCurrent ? BrandTheme.cyan.opacity(0.6) : Color.clear, lineWidth: 1.5)
+                .stroke(isCurrent ? HelvetTheme.accent.opacity(0.55) : Color.clear, lineWidth: 1.5)
         )
         .contextMenu {
-            NavigationLink(destination: PodcastDetailView(target: podTarget)) {
+            Button {
+                selectedPodcastTarget = podTarget
+            } label: {
                 Label("View Podcast (\(item.podcastTitle))", systemImage: "radio")
             }
 
@@ -207,6 +271,15 @@ public struct QueueView: View {
                 Label("Remove from Queue", systemImage: "trash")
             }
         }
+    }
+
+    private func formatTotalDuration(seconds: Int) -> String {
+        let hrs = seconds / 3600
+        let mins = (seconds % 3600) / 60
+        if hrs > 0 {
+            return "\(hrs)h \(mins)m"
+        }
+        return "\(max(1, mins))m"
     }
 
     private var emptyQueueView: some View {

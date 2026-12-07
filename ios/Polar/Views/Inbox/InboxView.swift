@@ -16,6 +16,37 @@ struct MyFlowItem: Identifiable {
     let lastPlayedAt: Date
 }
 
+struct InboxUndoAction: Identifiable, Equatable {
+    enum Kind: Equatable {
+        case queued(playNext: Bool)
+        case skipped
+    }
+
+    let id = UUID()
+    let episodeId: Int
+    let episodeGuid: String
+    let episodeTitle: String
+    let kind: Kind
+
+    var label: String {
+        switch kind {
+        case .queued(let playNext):
+            return playNext ? "Added to Play Next" : "Added to Queue"
+        case .skipped:
+            return "Skipped"
+        }
+    }
+
+    var iconName: String {
+        switch kind {
+        case .queued:
+            return "text.badge.checkmark"
+        case .skipped:
+            return "slash.circle"
+        }
+    }
+}
+
 public struct InboxView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(filter: #Predicate<NewEpisodeItem> { !$0.isDismissed }, sort: \.pubDate, order: .reverse)
@@ -32,8 +63,14 @@ public struct InboxView: View {
     @State private var selectedEpisodeForPlaylist: NewEpisodeItem? = nil
     @State private var shareTarget: ShareTarget? = nil
     @State private var cacheReloadTrigger: Int = 0
+    @State private var undoAction: InboxUndoAction? = nil
+    @State private var undoDismissTask: Task<Void, Never>? = nil
 
-    public init() {}
+    public let onOpenQueue: (() -> Void)?
+
+    public init(onOpenQueue: (() -> Void)? = nil) {
+        self.onOpenQueue = onOpenQueue
+    }
 
     private var queuedGuids: Set<String> {
         Set(queueItems.map(\.episodeGuid))
@@ -50,7 +87,7 @@ public struct InboxView: View {
         )
 
         for pod in subscribed {
-            let sourceEpisodes: [APIEpisode]
+            var sourceEpisodes: [APIEpisode]
             if let cached = EpisodeCacheManager.shared.getCachedEpisodes(for: pod.id, allowDiskRead: false), !cached.isEmpty {
                 sourceEpisodes = cached
             } else {
@@ -72,6 +109,29 @@ public struct InboxView: View {
                         is_queued: chosen.isQueued
                     )
                 }
+            }
+
+            // Ensure a currently playing episode from this podcast immediately surfaces in My Flow
+            // even if it was just dismissed from New Releases and isn't in the podcast cache yet.
+            if let current = audioManager.currentEpisode,
+               current.podcastId == pod.id,
+               !sourceEpisodes.contains(where: { $0.guid == current.episodeGuid }) {
+                let activeEp = APIEpisode(
+                    guid: current.episodeGuid,
+                    title: current.episodeTitle,
+                    description: nil,
+                    pub_date: nil,
+                    link: current.episodeLink,
+                    enclosure_url: current.enclosureUrl,
+                    duration_secs: current.durationSecs,
+                    played: false,
+                    skipped: false,
+                    completion_type: nil,
+                    played_at: nil,
+                    rating: nil,
+                    is_queued: queuedGuids.contains(current.episodeGuid)
+                )
+                sourceEpisodes.insert(activeEp, at: 0)
             }
 
             guard !sourceEpisodes.isEmpty else { continue }
@@ -149,9 +209,9 @@ public struct InboxView: View {
 
                                         Spacer()
 
-                                        Text("\(episodes.count) episodes")
-                                            .font(.system(size: 12))
-                                            .foregroundStyle(BrandTheme.textMuted)
+                                        Text("\(episodes.count) \(episodes.count == 1 ? "episode" : "episodes")")
+                                            .font(.system(size: 12).monospacedDigit())
+                                            .foregroundStyle(HelvetTheme.inkTertiary)
                                     }
                                     .padding(.horizontal, 16)
                                     .padding(.top, flowItems.isEmpty ? 8 : 4)
@@ -159,6 +219,12 @@ public struct InboxView: View {
                                     LazyVStack(spacing: 12) {
                                         ForEach(episodes) { ep in
                                             inboxCard(for: ep)
+                                                .transition(
+                                                    .asymmetric(
+                                                        insertion: .opacity,
+                                                        removal: .opacity.combined(with: .scale(scale: 0.96))
+                                                    )
+                                                )
                                         }
                                     }
                                     .padding(.horizontal, 16)
@@ -181,6 +247,17 @@ public struct InboxView: View {
                     .refreshable {
                         await refreshInbox()
                     }
+                }
+
+                if let activeUndo = undoAction {
+                    VStack {
+                        Spacer()
+                        undoToastView(for: activeUndo)
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, audioManager.currentEpisode != nil ? 76 : 16)
+                    }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(10)
                 }
             }
             .navigationTitle("What's New")
@@ -245,11 +322,60 @@ public struct InboxView: View {
         )
         let isQueued = queuedGuids.contains(ep.episodeGuid)
 
-        return VStack(alignment: .leading, spacing: 10) {
-            NavigationLink(destination: PodcastDetailView(target: podTarget)) {
-                inboxHeaderRow(for: ep, showChevron: true)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 10) {
+                NavigationLink(destination: PodcastDetailView(target: podTarget)) {
+                    inboxHeaderRow(for: ep, showChevron: true)
+                }
+                .buttonStyle(.plain)
+
+                Menu {
+                    NavigationLink(destination: PodcastDetailView(target: podTarget)) {
+                        Label("View Podcast", systemImage: "radio")
+                    }
+
+                    Button {
+                        queueAndDismissEpisode(ep, playNext: true)
+                    } label: {
+                        Label("Play Next", systemImage: "text.insert")
+                    }
+
+                    Button {
+                        selectedEpisodeForPlaylist = ep
+                    } label: {
+                        Label("Add to Playlist", systemImage: "music.note.list")
+                    }
+
+                    Button {
+                        shareTarget = ShareTarget(
+                            podcastId: ep.podcastId,
+                            feedUrl: matchingPod?.feedUrl,
+                            podcastTitle: ep.podcastTitle,
+                            artworkUrl: ep.podcastArtworkUrl,
+                            episodeGuid: ep.episodeGuid,
+                            episodeTitle: ep.title
+                        )
+                    } label: {
+                        Label("Share Episode", systemImage: "square.and.arrow.up")
+                    }
+
+                    Divider()
+
+                    Button {
+                        dismissEpisodeOnly(ep)
+                    } label: {
+                        Label("Dismiss Only (Keep Unplayed)", systemImage: "eye.slash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(HelvetTheme.inkTertiary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("More actions")
             }
-            .buttonStyle(.plain)
 
             Button {
                 let apiEp = APIEpisode(
@@ -272,79 +398,97 @@ public struct InboxView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(ep.title)
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(BrandTheme.textPrimary)
+                        .foregroundStyle(HelvetTheme.inkPrimary)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
 
                     if let desc = ep.episodeDescription, !desc.isEmpty {
                         Text(cleanHTML(desc))
                             .font(.system(size: 13))
-                            .foregroundStyle(BrandTheme.textSecondary)
+                            .foregroundStyle(HelvetTheme.inkSecondary)
                             .multilineTextAlignment(.leading)
                             .lineLimit(2)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
-            Divider().background(BrandTheme.border)
+            Rectangle()
+                .fill(HelvetTheme.hairline)
+                .frame(height: HelvetTheme.hairlineWidth)
 
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 Button {
                     playEpisode(ep)
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "play.fill")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(HelvetTheme.accent)
                         Text("Play")
                             .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(HelvetTheme.inkPrimary)
                     }
-                    .foregroundStyle(HelvetTheme.accentOnFill)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(HelvetTheme.accentFill)
-                    .clipShape(Capsule())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background(HelvetTheme.surfaceSubtle)
+                    .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous)
+                            .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
+                    )
                 }
+                .buttonStyle(.plain)
 
                 Button {
-                    toggleQueueEpisode(ep, isCurrentlyQueued: isQueued)
+                    queueAndDismissEpisode(ep, playNext: false)
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: isQueued ? "checkmark" : "plus")
-                            .font(.system(size: 12, weight: .bold))
-                        Text(isQueued ? "Queued" : "Queue")
+                        Image(systemName: "text.badge.plus")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(HelvetTheme.inkPrimary)
+                        Text("Queue")
                             .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(HelvetTheme.inkPrimary)
                     }
-                    .foregroundStyle(isQueued ? BrandTheme.emerald : BrandTheme.textPrimary)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(BrandTheme.bgSecondary)
-                    .clipShape(Capsule())
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background(HelvetTheme.surfaceSubtle)
+                    .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous)
+                            .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
+                    )
                 }
-
-                Spacer()
-
-                Button {
-                    selectedEpisodeForPlaylist = ep
-                } label: {
-                    Image(systemName: "music.note.list")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(BrandTheme.textSecondary)
-                        .padding(8)
-                }
+                .buttonStyle(.plain)
 
                 Button {
-                    dismissEpisode(ep)
+                    skipEpisode(ep)
                 } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(BrandTheme.textMuted)
-                        .padding(8)
+                    HStack(spacing: 6) {
+                        Image(systemName: "slash.circle")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(HelvetTheme.inkSecondary)
+                        Text("Skip")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(HelvetTheme.inkSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background(HelvetTheme.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous)
+                            .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
+                    )
                 }
+                .buttonStyle(.plain)
             }
         }
         .padding(14)
-        .polarCard(cornerRadius: 16)
+        .polarCard(cornerRadius: 14)
         .contextMenu {
             NavigationLink(destination: PodcastDetailView(target: podTarget)) {
                 Label("View Podcast (\(ep.podcastTitle))", systemImage: "radio")
@@ -357,15 +501,15 @@ public struct InboxView: View {
             }
 
             Button {
-                enqueueInboxEpisode(ep, playNext: true)
+                queueAndDismissEpisode(ep, playNext: true)
             } label: {
                 Label("Play Next", systemImage: "text.insert")
             }
 
             Button {
-                toggleQueueEpisode(ep, isCurrentlyQueued: isQueued)
+                queueAndDismissEpisode(ep, playNext: false)
             } label: {
-                Label(isQueued ? "Remove from Queue" : "Add to Queue", systemImage: isQueued ? "minus.circle" : "plus")
+                Label("Add to Queue", systemImage: "text.badge.plus")
             }
 
             Button {
@@ -390,11 +534,54 @@ public struct InboxView: View {
             Divider()
 
             Button(role: .destructive) {
-                dismissEpisode(ep)
+                skipEpisode(ep)
             } label: {
-                Label("Dismiss from Inbox", systemImage: "xmark")
+                Label("Skip Episode", systemImage: "slash.circle")
             }
         }
+    }
+
+    private func undoToastView(for action: InboxUndoAction) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: action.iconName)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(action.kind == .skipped ? HelvetTheme.warning : HelvetTheme.accent)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(action.label)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(HelvetTheme.inkPrimary)
+
+                Text(action.episodeTitle)
+                    .font(.system(size: 11))
+                    .foregroundStyle(HelvetTheme.inkSecondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            Button {
+                performUndo(action)
+            } label: {
+                Text("Undo")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(HelvetTheme.accent)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(HelvetTheme.surfaceSubtle)
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(HelvetTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
+        )
+        .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 4)
     }
 
     private var emptyInboxView: some View {
@@ -463,27 +650,173 @@ public struct InboxView: View {
     private func playEpisode(_ ep: NewEpisodeItem) {
         guard let playable = makePlayable(from: ep) else { return }
         audioManager.play(episode: playable, startAt: -1, source: .standalone)
-    }
 
-    private func enqueueInboxEpisode(_ ep: NewEpisodeItem, playNext: Bool) {
-        guard let playable = makePlayable(from: ep) else { return }
-        QueueManager.shared.addToQueue(episode: playable, playNext: playNext, modelContext: modelContext)
-    }
+        let epId = ep.id
+        withAnimation(.snappy(duration: 0.26)) {
+            ep.isDismissed = true
+        }
+        try? modelContext.save()
 
-    private func toggleQueueEpisode(_ ep: NewEpisodeItem, isCurrentlyQueued: Bool) {
-        if isCurrentlyQueued {
-            QueueManager.shared.remove(episodeGuid: ep.episodeGuid, modelContext: modelContext)
-        } else {
-            enqueueInboxEpisode(ep, playNext: false)
+        let generator = UIImpactFeedbackGenerator(style: .light)
+        generator.impactOccurred()
+
+        Task {
+            try? await APIClient.shared.dismissInboxEpisode(id: epId)
         }
     }
 
-    private func dismissEpisode(_ ep: NewEpisodeItem) {
-        ep.isDismissed = true
+    private func queueAndDismissEpisode(_ ep: NewEpisodeItem, playNext: Bool) {
+        guard let playable = makePlayable(from: ep) else { return }
+        let epId = ep.id
+        let epGuid = ep.episodeGuid
+        let epTitle = ep.title
+
+        QueueManager.shared.addToQueue(episode: playable, playNext: playNext, modelContext: modelContext)
+        withAnimation(.snappy(duration: 0.26)) {
+            ep.isQueued = true
+            ep.isDismissed = true
+        }
+        try? modelContext.save()
+
+        showUndoToast(InboxUndoAction(
+            episodeId: epId,
+            episodeGuid: epGuid,
+            episodeTitle: epTitle,
+            kind: .queued(playNext: playNext)
+        ))
+
+        Task {
+            try? await APIClient.shared.dismissInboxEpisode(id: epId)
+        }
+    }
+
+    private func skipEpisode(_ ep: NewEpisodeItem) {
+        let epId = ep.id
+        let epGuid = ep.episodeGuid
+        let epTitle = ep.title
+        let podId = ep.podcastId
+        let podTitle = ep.podcastTitle
+        let podArtwork = ep.podcastArtworkUrl
+        let durSecs = ep.durationSecs
+
+        // Clear any local playback progress or queue entry for this episode
+        audioManager.clearSavedProgress(for: epGuid)
+        QueueManager.shared.remove(episodeGuid: epGuid, modelContext: modelContext)
+
+        // Immediately record a local skipped JournalEntryItem so My Flow & Library reflect it without waiting for sync
+        let jDesc = FetchDescriptor<JournalEntryItem>(predicate: #Predicate { $0.episodeGuid == epGuid })
+        if let existing = try? modelContext.fetch(jDesc).first {
+            existing.isSkipped = true
+            existing.completionType = "skipped"
+            existing.isSynced = true
+        } else {
+            let skippedEntry = JournalEntryItem(
+                id: Int.random(in: 100_000...999_999),
+                podcastId: podId,
+                podcastTitle: podTitle,
+                podcastArtworkUrl: podArtwork,
+                episodeGuid: epGuid,
+                episodeTitle: epTitle,
+                completionType: "skipped",
+                episodeDurationSecs: durSecs,
+                timeListenedSecs: 0,
+                playedAt: Date(),
+                isSkipped: true,
+                isSynced: true
+            )
+            modelContext.insert(skippedEntry)
+        }
+
+        withAnimation(.snappy(duration: 0.26)) {
+            ep.isDismissed = true
+            ep.isQueued = false
+        }
+        try? modelContext.save()
+
+        let generator = UIImpactFeedbackGenerator(style: .light)
+        generator.impactOccurred()
+
+        showUndoToast(InboxUndoAction(
+            episodeId: epId,
+            episodeGuid: epGuid,
+            episodeTitle: epTitle,
+            kind: .skipped
+        ))
+
+        Task {
+            try? await APIClient.shared.skipInboxEpisode(id: epId)
+        }
+    }
+
+    private func dismissEpisodeOnly(_ ep: NewEpisodeItem) {
+        let epId = ep.id
+        withAnimation(.snappy(duration: 0.26)) {
+            ep.isDismissed = true
+        }
         try? modelContext.save()
 
         Task {
-            try? await APIClient.shared.dismissInboxEpisode(id: ep.id)
+            try? await APIClient.shared.dismissInboxEpisode(id: epId)
+        }
+    }
+
+    private func showUndoToast(_ action: InboxUndoAction) {
+        undoDismissTask?.cancel()
+        withAnimation(.snappy(duration: 0.24)) {
+            undoAction = action
+        }
+        undoDismissTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4.5))
+            guard !Task.isCancelled else { return }
+            withAnimation(.snappy(duration: 0.24)) {
+                if undoAction?.id == action.id {
+                    undoAction = nil
+                }
+            }
+        }
+    }
+
+    private func performUndo(_ action: InboxUndoAction) {
+        undoDismissTask?.cancel()
+        withAnimation(.snappy(duration: 0.24)) {
+            undoAction = nil
+        }
+
+        let targetId = action.episodeId
+        let targetGuid = action.episodeGuid
+
+        switch action.kind {
+        case .queued:
+            QueueManager.shared.remove(episodeGuid: targetGuid, modelContext: modelContext)
+            let desc = FetchDescriptor<NewEpisodeItem>(predicate: #Predicate { $0.id == targetId })
+            if let item = try? modelContext.fetch(desc).first {
+                withAnimation(.snappy(duration: 0.26)) {
+                    item.isDismissed = false
+                    item.isQueued = false
+                }
+                try? modelContext.save()
+            }
+            Task {
+                try? await APIClient.shared.undismissInboxEpisode(id: targetId)
+            }
+
+        case .skipped:
+            let jDesc = FetchDescriptor<JournalEntryItem>(predicate: #Predicate { $0.episodeGuid == targetGuid })
+            if let entries = try? modelContext.fetch(jDesc) {
+                for entry in entries where entry.isSkipped || entry.completionType == "skipped" {
+                    modelContext.delete(entry)
+                }
+            }
+            let desc = FetchDescriptor<NewEpisodeItem>(predicate: #Predicate { $0.id == targetId })
+            if let item = try? modelContext.fetch(desc).first {
+                withAnimation(.snappy(duration: 0.26)) {
+                    item.isDismissed = false
+                }
+            }
+            try? modelContext.save()
+            Task {
+                try? await APIClient.shared.unskipInboxEpisode(id: targetId)
+            }
         }
     }
 
@@ -501,35 +834,39 @@ public struct InboxView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
                     Text(ep.podcastTitle)
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(BrandTheme.cyan)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(HelvetTheme.inkPrimary)
                         .lineLimit(1)
 
                     if showChevron {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(BrandTheme.textMuted)
+                            .foregroundStyle(HelvetTheme.inkTertiary)
                     }
                 }
 
-                if let pub = ep.pubDate {
-                    Text(relativeDateString(for: pub))
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(BrandTheme.textMuted)
+                HStack(spacing: 5) {
+                    if let pub = ep.pubDate {
+                        Text(relativeDateString(for: pub))
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                            .foregroundStyle(HelvetTheme.inkTertiary)
+                    }
+
+                    if ep.pubDate != nil && ep.durationSecs != nil {
+                        Text("·")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(HelvetTheme.inkTertiary)
+                    }
+
+                    if let dur = ep.durationSecs {
+                        Text(formatTime(seconds: dur))
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                            .foregroundStyle(HelvetTheme.inkSecondary)
+                    }
                 }
             }
 
-            Spacer()
-
-            if let dur = ep.durationSecs {
-                Text(formatTime(seconds: dur))
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(BrandTheme.textSecondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(BrandTheme.bgSecondary)
-                    .clipShape(Capsule())
-            }
+            Spacer(minLength: 4)
         }
     }
 
@@ -563,8 +900,40 @@ public struct InboxView: View {
                 Text("• Resume & Next up")
                     .font(.system(size: 12))
                     .foregroundStyle(BrandTheme.textMuted)
+                    .lineLimit(1)
 
-                Spacer()
+                Spacer(minLength: 8)
+
+                if let onOpenQueue {
+                    Button {
+                        onOpenQueue()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "list.bullet")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(HelvetTheme.accent)
+
+                            Text(queueItems.isEmpty ? "Queue" : "Queue · \(queueItems.count)")
+                                .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(HelvetTheme.inkPrimary)
+
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(HelvetTheme.inkTertiary)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(HelvetTheme.surfaceSubtle)
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule()
+                                .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
+                        )
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(queueItems.isEmpty ? "Open Queue" : "Open Queue, \(queueItems.count) episodes")
+                }
             }
             .padding(.horizontal, 16)
 
@@ -625,9 +994,17 @@ public struct InboxView: View {
                             .multilineTextAlignment(.leading)
 
                         HStack(spacing: 6) {
-                            if item.isResuming {
-                                Text("Resume \(formatTime(seconds: Int(item.progressSecs)))")
+                            if isCurrent && item.progressSecs < 1 {
+                                Text(isPlaying ? "Playing" : "Paused")
                                     .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(BrandTheme.cyan)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(BrandTheme.cyan.opacity(0.16))
+                                    .clipShape(Capsule())
+                            } else if item.isResuming {
+                                Text("Resume \(formatTime(seconds: Int(item.progressSecs)))")
+                                    .font(.system(size: 9, weight: .bold).monospacedDigit())
                                     .foregroundStyle(BrandTheme.cyan)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)

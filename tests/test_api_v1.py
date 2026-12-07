@@ -81,7 +81,7 @@ def test_inbox_flow(client, db_session):
     assert len(items) == 2
     assert items[0]["title"] == "Episode 102: Evening Brief"  # newest first
 
-    # 2. Dismiss item
+    # 2. Dismiss & undismiss item
     res = client.post(f"/api/v1/inbox/{ep1.id}/dismiss")
     assert res.status_code == 200
     res = client.get("/api/v1/inbox")
@@ -89,17 +89,46 @@ def test_inbox_flow(client, db_session):
     assert len(items) == 1
     assert items[0]["id"] == ep2.id
 
-    # 3. Queue item from inbox
+    res = client.post(f"/api/v1/inbox/{ep1.id}/undismiss")
+    assert res.status_code == 200
+    res = client.get("/api/v1/inbox")
+    assert len(res.json()) == 2
+
+    # 3. Skip & unskip item (True Skip -> PlayHistory + dismissed, Undo -> restored)
+    res = client.post(f"/api/v1/inbox/{ep1.id}/skip")
+    assert res.status_code == 200
+    assert res.json()["skipped"] is True
+    res = client.get("/api/v1/inbox")
+    assert len(res.json()) == 1
+    skipped_row = db_session.query(PlayHistory).filter(
+        PlayHistory.podcast_id == pod.id,
+        PlayHistory.episode_guid == "guid-101",
+    ).first()
+    assert skipped_row is not None
+    assert skipped_row.is_skipped is True
+
+    res = client.post(f"/api/v1/inbox/{ep1.id}/unskip")
+    assert res.status_code == 200
+    assert res.json()["skipped"] is False
+    assert db_session.query(PlayHistory).filter(
+        PlayHistory.podcast_id == pod.id,
+        PlayHistory.episode_guid == "guid-101",
+    ).first() is None
+    assert len(client.get("/api/v1/inbox").json()) == 2
+
+    # 4. Queue item from inbox (adds to queue and removes from inbox)
     res = client.post(f"/api/v1/inbox/{ep2.id}/queue")
     assert res.status_code == 200
     q_data = res.json()
     assert q_data["episode_guid"] == "guid-102"
     assert q_data["position"] == 0
 
-    # Verify queue contains it
+    # Verify queue contains it and inbox no longer lists ep2
     q_res = client.get("/api/v1/queue")
     assert q_res.status_code == 200
     assert len(q_res.json()) == 1
+    inbox_ids = [it["id"] for it in client.get("/api/v1/inbox").json()]
+    assert ep2.id not in inbox_ids
 
 
 def test_journal_and_bookmarks(client, db_session):

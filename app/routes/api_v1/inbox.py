@@ -4,8 +4,9 @@ from sqlalchemy import desc
 from typing import List
 
 from ...database import get_db
-from ...models import NewEpisode, Podcast, QueueItem, EpisodeProgress
+from ...models import NewEpisode, Podcast, QueueItem, EpisodeProgress, PlayHistory
 from ...schemas import NewEpisodeResponse, QueueItemResponse
+from ...services.feed_parser import clear_proxy_cache
 from ...services.sync_service import check_all_podcasts_sync
 
 router = APIRouter(prefix="/inbox", tags=["API Inbox"])
@@ -52,9 +53,86 @@ def dismiss_inbox_episode(episode_id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"status": "ok", "message": "Episode dismissed from inbox"}
 
+@router.post("/{episode_id}/undismiss")
+def undismiss_inbox_episode(episode_id: int, db: Session = Depends(get_db)):
+    """Restore a dismissed episode back to the inbox (used for Undo)."""
+    episode = db.query(NewEpisode).filter(NewEpisode.id == episode_id).first()
+    if not episode:
+        raise HTTPException(status_code=404, detail="Episode not found in inbox")
+
+    episode.is_dismissed = False
+    db.commit()
+    return {"status": "ok", "message": "Episode restored to inbox"}
+
+@router.post("/{episode_id}/skip")
+def skip_inbox_episode(episode_id: int, db: Session = Depends(get_db)):
+    """Mark a new inbox episode as skipped in history, purge from queue/progress, and dismiss from inbox."""
+    episode = db.query(NewEpisode).filter(NewEpisode.id == episode_id).first()
+    if not episode:
+        raise HTTPException(status_code=404, detail="Episode not found in inbox")
+
+    clean_guid = str(episode.episode_guid).strip()
+    existing = db.query(PlayHistory).filter(
+        PlayHistory.podcast_id == episode.podcast_id,
+        PlayHistory.episode_guid == clean_guid,
+    ).first()
+
+    if existing:
+        existing.is_skipped = True
+        existing.completion_type = "skipped"
+        if episode.title and not existing.episode_title:
+            existing.episode_title = episode.title
+        if episode.duration_secs and not existing.episode_duration_secs:
+            existing.episode_duration_secs = episode.duration_secs
+    else:
+        db.add(PlayHistory(
+            podcast_id=episode.podcast_id,
+            episode_guid=clean_guid,
+            episode_title=episode.title,
+            episode_duration_secs=episode.duration_secs,
+            is_skipped=True,
+            completion_type="skipped",
+        ))
+
+    db.query(QueueItem).filter(
+        QueueItem.podcast_id == episode.podcast_id,
+        QueueItem.episode_guid == clean_guid,
+    ).delete()
+    db.query(EpisodeProgress).filter(
+        EpisodeProgress.podcast_id == episode.podcast_id,
+        EpisodeProgress.episode_guid == clean_guid,
+    ).delete()
+
+    episode.is_dismissed = True
+    episode.is_queued = False
+    db.commit()
+    clear_proxy_cache(episode.podcast_id)
+    return {"status": "ok", "skipped": True, "message": "Episode skipped"}
+
+@router.post("/{episode_id}/unskip")
+def unskip_inbox_episode(episode_id: int, db: Session = Depends(get_db)):
+    """Undo skipping an inbox episode: remove skipped PlayHistory and restore to inbox."""
+    episode = db.query(NewEpisode).filter(NewEpisode.id == episode_id).first()
+    if not episode:
+        raise HTTPException(status_code=404, detail="Episode not found in inbox")
+
+    clean_guid = str(episode.episode_guid).strip()
+    existing = db.query(PlayHistory).filter(
+        PlayHistory.podcast_id == episode.podcast_id,
+        PlayHistory.episode_guid == clean_guid,
+        PlayHistory.is_skipped == True,
+    ).first()
+    if existing:
+        db.delete(existing)
+
+    episode.is_dismissed = False
+    db.commit()
+    clear_proxy_cache(episode.podcast_id)
+    return {"status": "ok", "skipped": False, "message": "Episode restored to inbox"}
+
 @router.post("/{episode_id}/queue", response_model=QueueItemResponse)
 def queue_inbox_episode(episode_id: int, db: Session = Depends(get_db)):
-    """Add a new inbox episode directly into the playback queue."""
+    """Add a new inbox episode directly into the playback queue and dismiss it from inbox."""
     episode = db.query(NewEpisode).filter(NewEpisode.id == episode_id).first()
     if not episode:
         raise HTTPException(status_code=404, detail="Episode not found in inbox")
@@ -67,6 +145,7 @@ def queue_inbox_episode(episode_id: int, db: Session = Depends(get_db)):
 
     if existing_queue:
         episode.is_queued = True
+        episode.is_dismissed = True
         db.commit()
         return QueueItemResponse(
             id=existing_queue.id,
@@ -101,6 +180,7 @@ def queue_inbox_episode(episode_id: int, db: Session = Depends(get_db)):
     )
     db.add(queue_item)
     episode.is_queued = True
+    episode.is_dismissed = True
     db.commit()
     db.refresh(queue_item)
 

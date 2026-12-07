@@ -52,9 +52,9 @@ public enum FlowHelper {
             return Date.distantPast
         }
 
-        // 1. In-progress episodes (most recently played first)
+        // 1. In-progress episodes (currently active episode immediately, plus >10s progress, most recently played first)
         let continueListening = ordered
-            .filter { !isDone($0) && progressSeconds(for: $0) > 10 }
+            .filter { !isDone($0) && (currentEpisodeGuid == $0.guid || progressSeconds(for: $0) > 10) }
             .sorted { lastPlayedDate(for: $0) > lastPlayedDate(for: $1) }
 
         let continueGuids = Set(continueListening.map(\.guid))
