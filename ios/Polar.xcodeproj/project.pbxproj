@@ -451,6 +451,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Polar-macOS.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_TEAM = 7Q735N778K;
 				ENABLE_PREVIEWS = YES;
@@ -461,6 +462,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ch.minguely.polar;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = YES;
@@ -477,6 +479,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Polar-macOS.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_TEAM = 7Q735N778K;
 				ENABLE_PREVIEWS = YES;
@@ -487,6 +490,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ch.minguely.polar;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = YES;
