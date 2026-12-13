@@ -5,12 +5,13 @@ from fastapi import APIRouter, Request, Depends, HTTPException, Form, Background
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from sqlalchemy.orm import Session
 from ..database import get_db
-from ..models import Podcast, PlayHistory, AppSetting
+from ..models import Podcast, Subscription, PlayHistory, AppSetting
 from ..core.auth import require_auth
 from ..core.logger import log_system_event
 from ..services.feed_parser import fetch_feed_episodes, clear_proxy_cache, get_podcast_proxy_url
 from ..services.podcastindex import is_podcastindex_configured, get_podcast_by_feed_url, get_episodes_by_feed_id
 from ..services.sync_service import handle_episode_listened, handle_episode_unplayed
+from ..services.subscription_service import subscribe_podcast, unsubscribe_podcast
 
 router = APIRouter(tags=["podcasts"], dependencies=[Depends(require_auth)])
 
@@ -24,8 +25,12 @@ def flash_redirect(url: str, message: str, level: str = "success") -> RedirectRe
 @router.get("/", response_class=HTMLResponse)
 def index_page(request: Request, db: Session = Depends(get_db)):
     from ..main import templates
-    active_podcasts = db.query(Podcast).filter(Podcast.subscribed == True).order_by(Podcast.title.asc()).all()
-    archived_podcasts = db.query(Podcast).filter(Podcast.subscribed == False).order_by(Podcast.title.asc()).all()
+    active_podcasts = (
+        db.query(Podcast)
+        .join(Subscription, Subscription.podcast_id == Podcast.id)
+        .order_by(Podcast.title.asc())
+        .all()
+    )
 
     # Precalculate listen stats for active podcasts
     active_items = []
@@ -36,17 +41,9 @@ def index_page(request: Request, db: Session = Depends(get_db)):
             "listened_count": listened_count,
         })
 
-    archived_items = []
-    for p in archived_podcasts:
-        archived_items.append({
-            "podcast": p,
-            "listened_count": len([h for h in p.history if not h.is_skipped]),
-        })
-
     return templates.TemplateResponse(request=request, name="index.html", context={
         "request": request,
         "active_podcasts": active_items,
-        "archived_podcasts": archived_items,
     })
 
 @router.get("/podcast/{podcast_id}", response_class=HTMLResponse)
@@ -250,9 +247,10 @@ def save_podcast_settings(
     if feed_url and feed_url.strip() != podcast.feed_url:
         podcast.feed_url = feed_url.strip()
 
-    podcast.sync_order = sync_order
-    podcast.sync_limit = max(1, min(sync_limit, 999))
-    podcast.sync_start_after_guid = sync_start_after_guid.strip() if sync_start_after_guid else None
+    if podcast.subscription:
+        podcast.subscription.sync_order = sync_order
+        podcast.subscription.sync_limit = max(1, min(sync_limit, 999))
+        podcast.subscription.sync_start_after_guid = sync_start_after_guid.strip() if sync_start_after_guid else None
     db.commit()
     clear_proxy_cache(podcast.id)
 
@@ -268,8 +266,10 @@ def set_start_after(
     podcast = db.query(Podcast).filter(Podcast.id == podcast_id).first()
     if not podcast:
         raise HTTPException(status_code=404, detail="Podcast not found")
+    if not podcast.subscription:
+        raise HTTPException(status_code=400, detail="Podcast is not subscribed")
 
-    podcast.sync_start_after_guid = episode_guid.strip() if episode_guid else None
+    podcast.subscription.sync_start_after_guid = episode_guid.strip() if episode_guid else None
     db.commit()
     clear_proxy_cache(podcast.id)
     return {"status": "ok", "start_after": podcast.sync_start_after_guid}
@@ -281,16 +281,14 @@ def toggle_podcast(podcast_id: int, source: str = None, background_tasks: Backgr
         raise HTTPException(status_code=404, detail="Podcast not found")
 
     was_subscribed = podcast.subscribed
-    podcast.subscribed = not was_subscribed
     redirect_target = "/" if source == "index" else f"/podcast/{podcast_id}"
 
-    db.commit()
-    clear_proxy_cache(podcast.id)
-
     if was_subscribed:
+        unsubscribe_podcast(db, podcast)
         log_system_event("INFO", "Sync", f"Unsubscribed '{podcast.title}'")
-        return flash_redirect(redirect_target, f"Unsubscribed from '{podcast.title}'.")
+        return flash_redirect(redirect_target, f"Removed '{podcast.title}' from subscriptions. History & stats preserved.")
     else:
+        subscribe_podcast(db, podcast)
         from ..services.sync_service import poll_podcast_for_new_episodes
         if background_tasks:
             background_tasks.add_task(poll_podcast_for_new_episodes, podcast, db)

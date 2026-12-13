@@ -1,6 +1,16 @@
 import pytest
 from datetime import datetime, timedelta
-from app.models import Podcast, PlayHistory, NewEpisode, QueueItem, ChapterBookmark
+from app.models import Podcast, Subscription, PlayHistory, NewEpisode, QueueItem, ChapterBookmark
+
+
+def _create_subscribed_podcast(db_session, title: str, feed_url: str) -> Podcast:
+    pod = Podcast(title=title, feed_url=feed_url)
+    db_session.add(pod)
+    db_session.commit()
+    db_session.add(Subscription(podcast_id=pod.id))
+    db_session.commit()
+    db_session.refresh(pod)
+    return pod
 
 def test_podcasts_crud(client, db_session):
     # 1. Create podcast
@@ -47,10 +57,7 @@ def test_podcasts_crud(client, db_session):
 
 def test_inbox_flow(client, db_session):
     # Setup podcast
-    pod = Podcast(title="News Daily", feed_url="https://example.com/news.xml", subscribed=True)
-    db_session.add(pod)
-    db_session.commit()
-    db_session.refresh(pod)
+    pod = _create_subscribed_podcast(db_session, "News Daily", "https://example.com/news.xml")
 
     # Add inbox items
     ep1 = NewEpisode(
@@ -132,10 +139,7 @@ def test_inbox_flow(client, db_session):
 
 
 def test_journal_and_bookmarks(client, db_session):
-    pod = Podcast(title="Science Weekly", feed_url="https://example.com/science.xml", subscribed=True)
-    db_session.add(pod)
-    db_session.commit()
-    db_session.refresh(pod)
+    pod = _create_subscribed_podcast(db_session, "Science Weekly", "https://example.com/science.xml")
 
     # 1. Create journal entry
     res = client.post("/api/v1/journal", json={
@@ -186,10 +190,7 @@ def test_journal_and_bookmarks(client, db_session):
 
 
 def test_queue_management(client, db_session):
-    pod = Podcast(title="History Cast", feed_url="https://example.com/hist.xml", subscribed=True)
-    db_session.add(pod)
-    db_session.commit()
-    db_session.refresh(pod)
+    pod = _create_subscribed_podcast(db_session, "History Cast", "https://example.com/hist.xml")
 
     # Add 3 items to queue
     q1 = client.post("/api/v1/queue", json={
@@ -239,10 +240,7 @@ def test_queue_management(client, db_session):
 
 
 def test_sync_push_and_pull(client, db_session):
-    pod = Podcast(title="Sync Podcast", feed_url="https://example.com/sync.xml", subscribed=True)
-    db_session.add(pod)
-    db_session.commit()
-    db_session.refresh(pod)
+    pod = _create_subscribed_podcast(db_session, "Sync Podcast", "https://example.com/sync.xml")
 
     # Register device
     reg_res = client.post("/api/v1/sync/register", json={
@@ -288,10 +286,7 @@ def test_sync_push_and_pull(client, db_session):
 
 
 def test_stats_endpoints(client, db_session):
-    pod = Podcast(title="Data Stories", feed_url="https://example.com/data.xml", subscribed=True)
-    db_session.add(pod)
-    db_session.commit()
-    db_session.refresh(pod)
+    pod = _create_subscribed_podcast(db_session, "Data Stories", "https://example.com/data.xml")
 
     h1 = PlayHistory(
         podcast_id=pod.id,
@@ -342,9 +337,7 @@ def test_stats_endpoints(client, db_session):
     assert len(top_res.json()) == 1
 
 def test_toggle_episode_skip(client, db_session):
-    pod = Podcast(title="Skip Test Pod", feed_url="https://example.com/skip.xml", subscribed=True)
-    db_session.add(pod)
-    db_session.commit()
+    pod = _create_subscribed_podcast(db_session, "Skip Test Pod", "https://example.com/skip.xml")
 
     # 1. Skip episode
     res = client.post(f"/api/v1/podcasts/{pod.id}/episodes/test-guid-123/toggle-skip")
@@ -367,9 +360,7 @@ def test_toggle_episode_skip(client, db_session):
     assert hist2 is None
 
 def test_search_preview_and_local(client, db_session, monkeypatch):
-    pod = Podcast(title="Discover Pod", feed_url="https://example.com/discover.xml", subscribed=True)
-    db_session.add(pod)
-    db_session.commit()
+    pod = _create_subscribed_podcast(db_session, "Discover Pod", "https://example.com/discover.xml")
 
     # Local search
     res = client.get("/api/v1/search/local?q=Discover")

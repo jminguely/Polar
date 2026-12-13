@@ -1,11 +1,13 @@
 from datetime import datetime, timedelta
-from app.models import EpisodeProgress, PlayHistory, Podcast, QueueItem
+from app.models import EpisodeProgress, PlayHistory, Podcast, Subscription, QueueItem
 from app.services import feed_parser, share_service
 
 
 def test_unified_episode_progress_and_queue_resume(client, db_session):
-    pod = Podcast(title="Progress Pod", feed_url="https://example.com/prog.xml", subscribed=True)
+    pod = Podcast(title="Progress Pod", feed_url="https://example.com/prog.xml")
     db_session.add(pod)
+    db_session.commit()
+    db_session.add(Subscription(podcast_id=pod.id))
     db_session.commit()
     db_session.refresh(pod)
 
@@ -71,8 +73,10 @@ def test_unified_episode_progress_and_queue_resume(client, db_session):
 
 
 def test_queue_play_next_dedup_reorder_and_prune(client, db_session):
-    pod = Podcast(title="Queue Pod", feed_url="https://example.com/q.xml", subscribed=True)
+    pod = Podcast(title="Queue Pod", feed_url="https://example.com/q.xml")
     db_session.add(pod)
+    db_session.commit()
+    db_session.add(Subscription(podcast_id=pod.id))
     db_session.commit()
     db_session.refresh(pod)
 
@@ -224,9 +228,10 @@ def test_share_links_resolution(client, db_session, monkeypatch):
         title="Floodcast",
         feed_url="https://feeds.acast.com/public/shows/floodcast",
         website_url="https://shows.acast.com/floodcast",
-        subscribed=True,
     )
     db_session.add(acast_pod)
+    db_session.commit()
+    db_session.add(Subscription(podcast_id=acast_pod.id))
     db_session.commit()
     db_session.refresh(acast_pod)
 
@@ -298,7 +303,6 @@ def test_share_links_resolution(client, db_session, monkeypatch):
         feed_url="https://indie.example.org/rss.xml",
         website_url="https://indie.example.org",
         itunes_id="999888777",
-        subscribed=False,
     )
     db_session.add(other_pod)
     db_session.commit()

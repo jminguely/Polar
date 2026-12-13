@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Optional, List, Dict, Any
 from sqlalchemy.orm import Session
 from ..database import SessionLocal
-from ..models import Podcast, PlayHistory, ListeningJournal, NewEpisode, QueueItem, EpisodeProgress, AppSetting, SyncLog
+from ..models import Podcast, Subscription, PlayHistory, ListeningJournal, NewEpisode, QueueItem, EpisodeProgress, AppSetting, SyncLog
 from ..core.logger import log_system_event
 from .feed_parser import clear_proxy_cache, fetch_feed_episodes, get_podcast_proxy_url
 
@@ -218,7 +218,11 @@ def check_all_podcasts_sync(log_id: Optional[int] = None) -> None:
             db.add(sync_log)
             db.commit()
 
-        subscribed = db.query(Podcast).filter(Podcast.subscribed == True).all()
+        subscribed = (
+            db.query(Podcast)
+            .join(Subscription, Subscription.podcast_id == Podcast.id)
+            .all()
+        )
         if not subscribed:
             if sync_log:
                 sync_log.status = "success"

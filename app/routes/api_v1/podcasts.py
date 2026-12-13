@@ -4,7 +4,7 @@ from typing import List, Optional
 from datetime import datetime
 
 from ...database import get_db
-from ...models import Podcast, PlayHistory, QueueItem, NewEpisode, EpisodeProgress, AppSetting
+from ...models import Podcast, Subscription, PlayHistory, QueueItem, NewEpisode, EpisodeProgress
 from ...schemas import (
     PodcastResponse,
     PodcastCreate,
@@ -20,6 +20,7 @@ from ...services.feed_parser import (
     clear_proxy_cache,
 )
 from ...services.sync_service import poll_podcast_for_new_episodes
+from ...services.subscription_service import find_podcast, subscribe_podcast, unsubscribe_podcast
 
 router = APIRouter(prefix="/podcasts", tags=["API Podcasts"])
 
@@ -41,16 +42,8 @@ def _format_podcast_response(p: Podcast, listened_count: int) -> PodcastResponse
     )
 
 
-def _find_podcast_by_feed_url(db: Session, feed_url: str) -> Optional[Podcast]:
-    clean = feed_url.strip()
-    if not clean:
-        return None
-    existing = db.query(Podcast).filter(Podcast.feed_url == clean).first()
-    if existing:
-        return existing
-    stripped = clean.rstrip("/")
-    alt = stripped if clean.endswith("/") else f"{stripped}/"
-    return db.query(Podcast).filter(Podcast.feed_url == alt).first()
+def _find_podcast_by_feed_url(db: Session, feed_url: str, itunes_id: Optional[str] = None) -> Optional[Podcast]:
+    return find_podcast(db, feed_url=feed_url, itunes_id=itunes_id)
 
 
 def _build_episode_responses(
@@ -105,11 +98,11 @@ def _build_episode_responses(
 
 
 @router.get("", response_model=List[PodcastResponse])
-def list_podcasts(subscribed_only: bool = False, db: Session = Depends(get_db)):
-    """List all podcasts with play history counts."""
+def list_podcasts(subscribed_only: bool = True, db: Session = Depends(get_db)):
+    """List podcasts with play history counts. Defaults to active subscriptions only."""
     query = db.query(Podcast)
     if subscribed_only:
-        query = query.filter(Podcast.subscribed == True)
+        query = query.join(Subscription, Subscription.podcast_id == Podcast.id)
     podcasts = query.order_by(Podcast.title.asc()).all()
 
     results = []
@@ -171,9 +164,12 @@ def ensure_podcast(payload: PodcastEnsureRequest, db: Session = Depends(get_db))
     if not clean_url:
         raise HTTPException(status_code=400, detail="feed_url is required")
 
-    existing = _find_podcast_by_feed_url(db, clean_url)
+    existing = _find_podcast_by_feed_url(db, clean_url, itunes_id=payload.itunes_id)
     if existing:
         changed = False
+        if clean_url and existing.feed_url != clean_url:
+            existing.feed_url = clean_url
+            changed = True
         if payload.artwork_url and not existing.artwork_url:
             existing.artwork_url = payload.artwork_url
             changed = True
@@ -205,18 +201,12 @@ def ensure_podcast(payload: PodcastEnsureRequest, db: Session = Depends(get_db))
         if feed_meta.get("website_url") and not website_url:
             website_url = feed_meta["website_url"]
 
-    sync_order_setting = db.query(AppSetting).filter(AppSetting.key == "default_sync_order").first()
-    sync_limit_setting = db.query(AppSetting).filter(AppSetting.key == "default_sync_limit").first()
-
     podcast = Podcast(
         title=(title or "Podcast").strip(),
         feed_url=clean_url,
         artwork_url=artwork_url,
         website_url=website_url,
         itunes_id=payload.itunes_id,
-        subscribed=False,
-        sync_order=sync_order_setting.value if sync_order_setting else "oldest_first",
-        sync_limit=int(sync_limit_setting.value) if sync_limit_setting else 5,
         created_at=datetime.utcnow(),
     )
     db.add(podcast)
@@ -231,14 +221,38 @@ def create_podcast(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
-    """Subscribe to a new podcast by feed URL."""
+    """Subscribe to a new podcast (or re-subscribe to an existing one, preserving history & stats)."""
     feed_url = payload.feed_url.strip()
-    existing = _find_podcast_by_feed_url(db, feed_url)
+    existing = _find_podcast_by_feed_url(db, feed_url, itunes_id=payload.itunes_id)
     if existing:
-        if not existing.subscribed:
-            existing.subscribed = True
+        was_subscribed = existing.subscribed
+        changed = False
+        if feed_url and existing.feed_url != feed_url:
+            existing.feed_url = feed_url
+            changed = True
+        if payload.artwork_url and not existing.artwork_url:
+            existing.artwork_url = payload.artwork_url
+            changed = True
+        if payload.website_url and not existing.website_url:
+            existing.website_url = payload.website_url
+            changed = True
+        if payload.itunes_id and not existing.itunes_id:
+            existing.itunes_id = payload.itunes_id
+            changed = True
+        if changed:
             db.commit()
+            db.refresh(existing)
+
+        if not was_subscribed:
+            subscribe_podcast(
+                db,
+                existing,
+                sync_order=payload.sync_order if "sync_order" in payload.model_fields_set else None,
+                sync_limit=payload.sync_limit if "sync_limit" in payload.model_fields_set else None,
+                sync_start_after_guid=payload.sync_start_after_guid if "sync_start_after_guid" in payload.model_fields_set else None,
+            )
             background_tasks.add_task(poll_podcast_for_new_episodes, existing, db)
+
         listened_count = db.query(PlayHistory).filter(
             PlayHistory.podcast_id == existing.id,
             PlayHistory.is_skipped == False,
@@ -247,39 +261,37 @@ def create_podcast(
 
     title = payload.title
     artwork_url = payload.artwork_url
-    website_url = None
+    website_url = payload.website_url
 
     # If title or artwork not provided, parse upstream RSS feed
     if not title or not artwork_url:
         _, feed_art, feed_meta = fetch_feed_episodes_with_meta(feed_url)
         if feed_art and not artwork_url:
             artwork_url = feed_art
-        if feed_meta.get("website_url"):
+        if feed_meta.get("website_url") and not website_url:
             website_url = feed_meta["website_url"]
         if not title:
             title = feed_meta.get("title") or "New Podcast"
-
-    sync_order_setting = db.query(AppSetting).filter(AppSetting.key == "default_sync_order").first()
-    sync_limit_setting = db.query(AppSetting).filter(AppSetting.key == "default_sync_limit").first()
-
-    default_sync_order = payload.sync_order or (sync_order_setting.value if sync_order_setting else "oldest_first")
-    default_sync_limit = payload.sync_limit or (int(sync_limit_setting.value) if sync_limit_setting else 5)
 
     podcast = Podcast(
         title=title,
         feed_url=feed_url,
         artwork_url=artwork_url,
         website_url=website_url,
-        subscribed=True,
-        sync_order=default_sync_order,
-        sync_limit=default_sync_limit,
-        sync_start_after_guid=payload.sync_start_after_guid,
+        itunes_id=payload.itunes_id,
         created_at=datetime.utcnow(),
     )
     db.add(podcast)
     db.commit()
     db.refresh(podcast)
 
+    subscribe_podcast(
+        db,
+        podcast,
+        sync_order=payload.sync_order if "sync_order" in payload.model_fields_set else None,
+        sync_limit=payload.sync_limit if "sync_limit" in payload.model_fields_set else None,
+        sync_start_after_guid=payload.sync_start_after_guid if "sync_start_after_guid" in payload.model_fields_set else None,
+    )
     background_tasks.add_task(poll_podcast_for_new_episodes, podcast, db)
 
     return _format_podcast_response(podcast, 0)
@@ -313,17 +325,30 @@ def update_podcast(podcast_id: int, payload: PodcastUpdate, db: Session = Depend
         podcast.feed_url = payload.feed_url.strip()
     if payload.artwork_url is not None:
         podcast.artwork_url = payload.artwork_url.strip()
-    if payload.sync_order is not None:
-        podcast.sync_order = payload.sync_order
-    if payload.sync_limit is not None:
-        podcast.sync_limit = payload.sync_limit
-    if payload.sync_start_after_guid is not None:
-        podcast.sync_start_after_guid = payload.sync_start_after_guid.strip() if payload.sync_start_after_guid else None
-    if payload.subscribed is not None:
-        podcast.subscribed = payload.subscribed
 
-    db.commit()
-    clear_proxy_cache(podcast.id)
+    if payload.subscribed is False:
+        db.commit()
+        unsubscribe_podcast(db, podcast)
+    elif payload.subscribed is True:
+        db.commit()
+        subscribe_podcast(
+            db,
+            podcast,
+            sync_order=payload.sync_order,
+            sync_limit=payload.sync_limit,
+            sync_start_after_guid=payload.sync_start_after_guid,
+        )
+    else:
+        if podcast.subscription:
+            if payload.sync_order is not None:
+                podcast.subscription.sync_order = payload.sync_order
+            if payload.sync_limit is not None:
+                podcast.subscription.sync_limit = max(1, min(payload.sync_limit, 999))
+            if payload.sync_start_after_guid is not None:
+                podcast.subscription.sync_start_after_guid = payload.sync_start_after_guid.strip() or None
+            podcast.subscription.updated_at = datetime.utcnow()
+        db.commit()
+        clear_proxy_cache(podcast.id)
 
     listened_count = db.query(PlayHistory).filter(
         PlayHistory.podcast_id == podcast.id,
@@ -335,20 +360,13 @@ def update_podcast(podcast_id: int, payload: PodcastUpdate, db: Session = Depend
 
 @router.delete("/{podcast_id}")
 def delete_podcast(podcast_id: int, hard: bool = False, db: Session = Depends(get_db)):
-    """Unsubscribe (soft delete) or remove podcast completely."""
+    """Remove a podcast's subscription and purge its inbox while preserving history & stats."""
     podcast = db.query(Podcast).filter(Podcast.id == podcast_id).first()
     if not podcast:
         raise HTTPException(status_code=404, detail="Podcast not found")
 
-    clear_proxy_cache(podcast.id)
-    if hard:
-        db.delete(podcast)
-        db.commit()
-        return {"status": "ok", "message": f"Podcast '{podcast.title}' permanently deleted."}
-    else:
-        podcast.subscribed = False
-        db.commit()
-        return {"status": "ok", "message": f"Unsubscribed from '{podcast.title}'."}
+    unsubscribe_podcast(db, podcast)
+    return {"status": "ok", "message": f"Removed '{podcast.title}' from subscriptions. History & stats preserved."}
 
 
 @router.get("/{podcast_id}/episodes", response_model=List[EpisodeResponse])

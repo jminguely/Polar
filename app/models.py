@@ -10,20 +10,53 @@ class Podcast(Base):
     feed_url = Column(String, unique=True, index=True)
     artwork_url = Column(String, nullable=True)
     abs_id = Column(String, unique=True, nullable=True)  # Kept for backward compatibility, deprecated
-    itunes_id = Column(String, nullable=True)
+    itunes_id = Column(String, nullable=True, index=True)
     website_url = Column(String, nullable=True)
-    subscribed = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
-    # Sync settings
-    sync_order = Column(String, default="oldest_first")   # "oldest_first" or "newest_first"
-    sync_limit = Column(Integer, default=5)                # Number of episodes to keep in feed
-    sync_start_after_guid = Column(String, nullable=True)  # Episode GUID to start syncing after
-
-    history = relationship("PlayHistory", back_populates="podcast", cascade="all, delete-orphan")
+    subscription = relationship(
+        "Subscription",
+        back_populates="podcast",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+    history = relationship("PlayHistory", back_populates="podcast", passive_deletes=True)
     new_episodes = relationship("NewEpisode", back_populates="podcast", cascade="all, delete-orphan")
     queue_items = relationship("QueueItem", back_populates="podcast", cascade="all, delete-orphan")
     progress_items = relationship("EpisodeProgress", back_populates="podcast", cascade="all, delete-orphan")
+
+    @property
+    def subscribed(self) -> bool:
+        return self.subscription is not None
+
+    @property
+    def sync_order(self) -> str:
+        return self.subscription.sync_order if self.subscription else "oldest_first"
+
+    @property
+    def sync_limit(self) -> int:
+        return self.subscription.sync_limit if self.subscription else 5
+
+    @property
+    def sync_start_after_guid(self) -> str | None:
+        return self.subscription.sync_start_after_guid if self.subscription else None
+
+    @property
+    def subscribed_at(self):
+        return self.subscription.subscribed_at if self.subscription else None
+
+
+class Subscription(Base):
+    __tablename__ = "subscriptions"
+    id = Column(Integer, primary_key=True, index=True)
+    podcast_id = Column(Integer, ForeignKey("podcasts.id", ondelete="CASCADE"), unique=True, index=True, nullable=False)
+    sync_order = Column(String, default="oldest_first", nullable=False)   # "oldest_first" or "newest_first"
+    sync_limit = Column(Integer, default=5, nullable=False)               # Number of episodes to keep in feed
+    sync_start_after_guid = Column(String, nullable=True)                 # Episode GUID to start syncing after
+    subscribed_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    podcast = relationship("Podcast", back_populates="subscription")
 
 class PlayHistory(Base):
     __tablename__ = "play_history"

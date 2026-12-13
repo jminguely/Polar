@@ -4,7 +4,7 @@ from sqlalchemy import desc
 from typing import List
 
 from ...database import get_db
-from ...models import NewEpisode, Podcast, QueueItem, EpisodeProgress, PlayHistory
+from ...models import NewEpisode, Podcast, Subscription, QueueItem, EpisodeProgress, PlayHistory
 from ...schemas import NewEpisodeResponse, QueueItemResponse
 from ...services.feed_parser import clear_proxy_cache
 from ...services.sync_service import check_all_podcasts_sync
@@ -17,7 +17,8 @@ def get_inbox_episodes(limit: int = 50, db: Session = Depends(get_db)):
     items = (
         db.query(NewEpisode)
         .join(Podcast, NewEpisode.podcast_id == Podcast.id)
-        .filter(Podcast.subscribed == True, NewEpisode.is_dismissed == False)
+        .join(Subscription, Subscription.podcast_id == Podcast.id)
+        .filter(NewEpisode.is_dismissed == False)
         .order_by(desc(NewEpisode.pub_date), desc(NewEpisode.discovered_at))
         .limit(limit)
         .all()

@@ -82,5 +82,35 @@ def init_db():
                     if "sync_token" not in dev_cols:
                         conn.execute(text("ALTER TABLE device_syncs ADD COLUMN sync_token VARCHAR"))
                     conn.commit()
+
+                # One-time migration: backfill legacy podcasts.subscribed=1 into subscriptions table
+                migrated = conn.execute(
+                    text("SELECT value FROM app_settings WHERE key = 'migration_subscriptions_v1'")
+                ).fetchone()
+                if not migrated:
+                    if pod_cols and "subscribed" in pod_cols:
+                        conn.execute(text("""
+                            INSERT OR IGNORE INTO subscriptions (
+                                podcast_id,
+                                sync_order,
+                                sync_limit,
+                                sync_start_after_guid,
+                                subscribed_at,
+                                updated_at
+                            )
+                            SELECT
+                                id,
+                                COALESCE(NULLIF(sync_order, ''), 'oldest_first'),
+                                COALESCE(sync_limit, 5),
+                                sync_start_after_guid,
+                                COALESCE(created_at, CURRENT_TIMESTAMP),
+                                COALESCE(created_at, CURRENT_TIMESTAMP)
+                            FROM podcasts
+                            WHERE subscribed = 1
+                        """))
+                    conn.execute(text(
+                        "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('migration_subscriptions_v1', 'done')"
+                    ))
+                    conn.commit()
     except Exception as e:
         print(f"DB migration notice: {e}")

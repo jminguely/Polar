@@ -22,8 +22,8 @@ def get_proxy_feed(podcast_id: int, request: Request, db: Session = Depends(get_
                 raise HTTPException(status_code=401, detail="Unauthorized feed access: missing or invalid API Key")
 
     podcast = db.query(Podcast).filter(Podcast.id == podcast_id).first()
-    if not podcast:
-        raise HTTPException(status_code=404, detail="Podcast not found")
+    if not podcast or not podcast.subscription:
+        raise HTTPException(status_code=404, detail="Podcast not found or not subscribed")
 
     histories = db.query(PlayHistory).filter(PlayHistory.podcast_id == podcast.id).all()
     played_guids = {str(h.episode_guid).strip() for h in histories if h.episode_guid}

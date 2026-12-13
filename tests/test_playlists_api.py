@@ -1,15 +1,16 @@
 import pytest
 from datetime import datetime
-from app.models import Podcast, Playlist, PlaylistEpisode, NewEpisode
+from app.models import Podcast, Subscription, Playlist, PlaylistEpisode, NewEpisode
 
 def test_playlist_crud_and_episodes(client, db_session):
     pod = Podcast(
         title="Test Podcast",
         feed_url="https://example.com/feed.xml",
         artwork_url="https://example.com/art.jpg",
-        subscribed=True
     )
     db_session.add(pod)
+    db_session.commit()
+    db_session.add(Subscription(podcast_id=pod.id))
     db_session.commit()
     db_session.refresh(pod)
 

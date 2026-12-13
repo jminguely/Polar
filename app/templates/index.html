@@ -11,7 +11,7 @@
                 <h1 class="text-2xl font-semibold tracking-tight helvet-ink-primary">Subscriptions</h1>
                 <span class="helvet-pill-quiet tabular">{{ active_podcasts|length }} active</span>
             </div>
-            <p class="text-sm helvet-ink-secondary mt-1">Manage podcast subscriptions and automated sync rules with Audiobookshelf.</p>
+            <p class="text-sm helvet-ink-secondary mt-1">Manage your active podcast subscriptions and feed sync rules.</p>
         </div>
 
         <div class="flex items-center gap-2.5">
@@ -118,8 +118,8 @@
                                         data-form-id="unsub-form-{{ podcast.id }}"
                                         onclick="confirmUnsubscribe(this)"
                                         class="helvet-icon-btn is-danger"
-                                        title="Unsubscribe"
-                                        aria-label="Unsubscribe"
+                                        title="Remove subscription"
+                                        aria-label="Remove subscription"
                                     >
                                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                                             <polyline points="3 6 5 6 21 6"/>
@@ -145,75 +145,15 @@
         </div>
     </div>
 
-    <!-- Archived / Unsubscribed Podcasts Card -->
-    {% if archived_podcasts %}
-    <div class="helvet-card overflow-hidden">
-        <div class="px-5 py-3.5 border-b helvet-border flex items-center justify-between">
-            <h2 class="text-xs font-semibold uppercase tracking-wider helvet-ink-tertiary">Archived / Unsubscribed</h2>
-            <span class="text-xs helvet-ink-tertiary tabular">{{ archived_podcasts|length }}</span>
-        </div>
-
-        <div class="overflow-x-auto">
-            <table class="helvet-table">
-                <thead>
-                    <tr>
-                        <th class="px-5 py-3 w-16">Cover</th>
-                        <th class="px-5 py-3">Podcast</th>
-                        <th class="px-5 py-3 hidden sm:table-cell">Listened</th>
-                        <th class="px-5 py-3 text-right">Action</th>
-                    </tr>
-                </thead>
-                <tbody class="text-sm">
-                    {% for item in archived_podcasts %}
-                    {% set podcast = item.podcast %}
-                    <tr>
-                        <td class="px-5 py-3 whitespace-nowrap">
-                            {% if podcast.artwork_url %}
-                            <img src="{{ podcast.artwork_url }}" alt="{{ podcast.title }}" class="w-9 h-9 rounded-lg object-cover grayscale opacity-70 helvet-bg-subtle border helvet-border">
-                            {% else %}
-                            <div class="w-9 h-9 rounded-lg helvet-bg-subtle border helvet-border flex items-center justify-center helvet-ink-tertiary">
-                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                                    <circle cx="12" cy="12" r="2"/>
-                                </svg>
-                            </div>
-                            {% endif %}
-                        </td>
-                        <td class="px-5 py-3">
-                            <a href="/podcast/{{ podcast.id }}" class="font-medium helvet-link">
-                                {{ podcast.title }}
-                            </a>
-                        </td>
-                        <td class="px-5 py-3 text-xs helvet-ink-tertiary hidden sm:table-cell tabular">
-                            {{ item.listened_count }} episodes recorded
-                        </td>
-                        <td class="px-5 py-3 text-right">
-                            <form action="/podcast/{{ podcast.id }}/toggle?source=index" method="post" class="inline">
-                                <button type="submit" class="helvet-btn helvet-btn-secondary helvet-btn-sm">
-                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <line x1="12" y1="5" x2="12" y2="19"/>
-                                        <line x1="5" y1="12" x2="19" y2="12"/>
-                                    </svg>
-                                    <span>Resubscribe</span>
-                                </button>
-                            </form>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-    {% endif %}
-
 </div>
 <script>
     function confirmUnsubscribe(btn) {
         const title = btn.dataset.title || 'this podcast';
         const formId = btn.dataset.formId;
         openConfirmModal(
-            `Unsubscribe from ${title}?`,
-            'This will unsubscribe and remove downloaded episode files from Audiobookshelf. History will remain preserved in Polar.',
-            'Unsubscribe',
+            `Remove ${title}?`,
+            'This will remove the podcast from your subscriptions and clear its inbox. Your listening history, ratings, and statistics will be preserved.',
+            'Remove',
             () => document.getElementById(formId).submit(),
             true
         );

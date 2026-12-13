@@ -5,7 +5,7 @@ from typing import Optional
 from datetime import datetime
 
 from ...database import get_db
-from ...models import DeviceSync, EpisodeProgress, PlayHistory, Podcast, QueueItem
+from ...models import DeviceSync, EpisodeProgress, PlayHistory, Podcast, Subscription, QueueItem
 from ...schemas import (
     DeviceRegisterRequest,
     EpisodeProgressResponse,
@@ -234,7 +234,12 @@ def sync_pull(
     formatted_entries = [_format_entry(e) for e in entries]
 
     # 2. Fetch subscriptions
-    podcasts = db.query(Podcast).filter(Podcast.subscribed == True).order_by(Podcast.title.asc()).all()
+    podcasts = (
+        db.query(Podcast)
+        .join(Subscription, Subscription.podcast_id == Podcast.id)
+        .order_by(Podcast.title.asc())
+        .all()
+    )
     sub_ids = {p.id for p in podcasts}
     formatted_subs = [_format_sync_podcast(p, db) for p in podcasts]
 

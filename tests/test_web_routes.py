@@ -1,10 +1,12 @@
 import pytest
-from app.models import Podcast, PlayHistory
+from app.models import Podcast, Subscription, PlayHistory
 
 def test_web_pages_render_without_abs(client, db_session):
     # Create sample podcast and history
-    pod = Podcast(title="Web Test Podcast", feed_url="https://example.com/web.xml", subscribed=True)
+    pod = Podcast(title="Web Test Podcast", feed_url="https://example.com/web.xml")
     db_session.add(pod)
+    db_session.commit()
+    db_session.add(Subscription(podcast_id=pod.id))
     db_session.commit()
     db_session.refresh(pod)
 

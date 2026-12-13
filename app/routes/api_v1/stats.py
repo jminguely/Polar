@@ -5,7 +5,7 @@ from typing import List, Optional
 from datetime import datetime, timedelta
 
 from ...database import get_db
-from ...models import PlayHistory, Podcast
+from ...models import PlayHistory, Podcast, Subscription
 from ...schemas import (
     StatsOverviewResponse,
     PodcastStatsResponse,
@@ -32,7 +32,9 @@ def get_stats_overview(db: Session = Depends(get_db)):
         PlayHistory.completion_type == "abandoned"
     ).count()
 
-    podcasts_count = db.query(Podcast).count()
+    subscribed_ids = {row[0] for row in db.query(Subscription.podcast_id).all()}
+    history_podcast_ids = {row[0] for row in db.query(PlayHistory.podcast_id).distinct().all() if row[0] is not None}
+    podcasts_count = len(subscribed_ids | history_podcast_ids)
 
     first_record = db.query(PlayHistory).order_by(PlayHistory.played_at.asc()).first()
     first_date = first_record.played_at if first_record else None
@@ -55,8 +57,15 @@ def get_stats_overview(db: Session = Depends(get_db)):
 
 @router.get("/by-podcast", response_model=List[PodcastStatsResponse])
 def get_stats_by_podcast(db: Session = Depends(get_db)):
-    """Listening metrics grouped by podcast."""
-    podcasts = db.query(Podcast).order_by(Podcast.title.asc()).all()
+    """Listening metrics grouped by podcast (active subscriptions + removed podcasts with history)."""
+    subscribed_ids = {row[0] for row in db.query(Subscription.podcast_id).all()}
+    history_podcast_ids = {row[0] for row in db.query(PlayHistory.podcast_id).distinct().all() if row[0] is not None}
+    relevant_ids = subscribed_ids | history_podcast_ids
+
+    if not relevant_ids:
+        return []
+
+    podcasts = db.query(Podcast).filter(Podcast.id.in_(relevant_ids)).order_by(Podcast.title.asc()).all()
     results = []
 
     for pod in podcasts:
@@ -141,7 +150,12 @@ def get_top_podcasts(period: str = Query("all", pattern="^(month|year|all)$"), l
 @router.get("/completion-rates", response_model=List[CompletionRateResponse])
 def get_completion_rates(db: Session = Depends(get_db)):
     """Completion rate for each active subscription."""
-    podcasts = db.query(Podcast).filter(Podcast.subscribed == True).order_by(Podcast.title.asc()).all()
+    podcasts = (
+        db.query(Podcast)
+        .join(Subscription, Subscription.podcast_id == Podcast.id)
+        .order_by(Podcast.title.asc())
+        .all()
+    )
     results = []
 
     for pod in podcasts:

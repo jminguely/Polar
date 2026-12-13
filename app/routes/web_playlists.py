@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 
 from ..database import get_db
-from ..models import Playlist, PlaylistEpisode, Podcast
+from ..models import Playlist, PlaylistEpisode, Podcast, Subscription
 from ..core.auth import require_auth
 from ..core.logger import log_system_event
 from .podcasts import flash_redirect
@@ -18,7 +18,12 @@ router = APIRouter(tags=["web_playlists"], dependencies=[Depends(require_auth)])
 def playlists_page(request: Request, db: Session = Depends(get_db)):
     from ..main import templates
     playlists = db.query(Playlist).order_by(desc(Playlist.updated_at)).all()
-    podcasts = db.query(Podcast).filter(Podcast.subscribed == True).order_by(Podcast.title.asc()).all()
+    podcasts = (
+        db.query(Podcast)
+        .join(Subscription, Subscription.podcast_id == Podcast.id)
+        .order_by(Podcast.title.asc())
+        .all()
+    )
 
     return templates.TemplateResponse(request=request, name="playlists.html", context={
         "request": request,

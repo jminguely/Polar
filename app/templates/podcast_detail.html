@@ -38,9 +38,9 @@
             <div class="flex-1 min-w-0">
                 <div class="flex flex-wrap items-center gap-2 mb-2">
                     {% if podcast.subscribed %}
-                    <span class="helvet-pill" data-state="positive">Active</span>
+                    <span class="helvet-pill" data-state="positive">Subscribed</span>
                     {% else %}
-                    <span class="helvet-pill" data-state="info">Archived</span>
+                    <span class="helvet-pill" data-state="info">Not Subscribed</span>
                     {% endif %}
 
                     <span class="helvet-pill-quiet tabular">
@@ -51,7 +51,8 @@
 
                 <h1 id="podcast-title" class="text-2xl sm:text-3xl font-semibold tracking-tight helvet-ink-primary mb-3 leading-tight">{{ podcast.title }}</h1>
 
-                <!-- Copyable Proxy Feed URL -->
+                <!-- Copyable Proxy Feed URL (active subscriptions only) -->
+                {% if podcast.subscribed %}
                 <div class="flex items-center gap-2 max-w-xl">
                     <div class="flex-1 helvet-code-box px-3 py-1.5 text-xs tabular truncate">
                         /feed/{{ podcast.id }}
@@ -70,6 +71,7 @@
                         <span id="copy-text">Copy URL</span>
                     </button>
                 </div>
+                {% endif %}
             </div>
 
             <!-- Toolbar Action Group (Max 1 Primary CTA) -->
@@ -112,7 +114,7 @@
                             <polyline points="3 6 5 6 21 6"/>
                             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
                         </svg>
-                        <span>Unsubscribe</span>
+                        <span>Remove</span>
                     </button>
                     {% else %}
                     <button type="submit" class="helvet-btn helvet-btn-primary helvet-btn-sm w-full">
@@ -120,7 +122,7 @@
                             <line x1="12" y1="5" x2="12" y2="19"/>
                             <line x1="5" y1="12" x2="19" y2="12"/>
                         </svg>
-                        <span>Subscribe & Sync</span>
+                        <span>Subscribe</span>
                     </button>
                     {% endif %}
                 </form>
@@ -264,9 +266,9 @@
     function confirmUnsubscribe() {
         const title = document.getElementById('podcast-title')?.textContent?.trim() || 'this podcast';
         openConfirmModal(
-            `Unsubscribe from ${title}?`,
-            'This will remove the podcast and delete all audio files from Audiobookshelf. History is preserved in Polar.',
-            'Unsubscribe',
+            `Remove ${title}?`,
+            'This will remove the podcast from your subscriptions and clear its inbox. Your listening history, ratings, and statistics will be preserved.',
+            'Remove',
             () => document.getElementById('podcast-toggle-form').submit(),
             true
         );

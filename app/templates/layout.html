@@ -499,7 +499,7 @@
                                     html += `
                                         <a href="/podcast/${p.id}" class="flex items-center justify-between px-3.5 py-2.5 text-sm border-b helvet-border hover:opacity-80 transition-opacity">
                                             <span class="font-medium helvet-ink-primary">${p.title}</span>
-                                            <span class="helvet-pill" data-state="${p.subscribed ? 'positive' : 'info'}">${p.subscribed ? 'Active' : 'Archived'}</span>
+                                            <span class="helvet-pill" data-state="${p.subscribed ? 'positive' : 'info'}">${p.subscribed ? 'Subscribed' : 'Not Subscribed'}</span>
                                         </a>
                                     `;
                                 });

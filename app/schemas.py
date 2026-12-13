@@ -12,7 +12,8 @@ class PodcastBase(BaseModel):
     sync_start_after_guid: Optional[str] = None
 
 class PodcastCreate(PodcastBase):
-    pass
+    itunes_id: Optional[str] = None
+    website_url: Optional[str] = None
 
 class PodcastUpdate(BaseModel):
     title: Optional[str] = None
