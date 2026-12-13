@@ -1,0 +1,63 @@
+.PHONY: help dev dev-ios test install clean release-check release release-dry release-ios-check release-ios release-ios-dry
+
+.DEFAULT_GOAL := help
+
+## Print available Helvet commands for Polar
+help:
+	@echo "Polar — Helvet Standard Commands"
+	@echo ""
+	@awk '/^## /{doc=substr($$0,4)} /^[a-zA-Z0-9_-]+:/{if(doc){printf "  \033[1m%-20s\033[0m %s\n", substr($$1,1,length($$1)-1), doc; doc=""}}' $(MAKEFILE_LIST)
+
+## Run the local FastAPI backend with hot-reload
+dev:
+	./run.sh
+
+## Regenerate Xcode project from ios/project.yml and open in Xcode
+dev-ios:
+	cd ios && xcodegen generate && open Polar.xcodeproj
+
+## Run the backend pytest suite
+test:
+	.venv/bin/python -m pytest -v tests/
+
+## Build Release Mac Catalyst app, install to /Applications/Polar.app, and launch
+install:
+	./ios/install_mac.sh
+
+## Verify prerequisites for a backend (Docker / GHCR) release
+release-check:
+	./scripts/release-check.sh
+
+## Cut & push a backend release tag to GHCR (BUMP=patch|minor|major or VERSION=1.2.0, YES=1)
+release:
+	./scripts/release.sh \
+		$(if $(VERSION),--version $(VERSION),--bump $(or $(BUMP),patch)) \
+		$(if $(YES),--yes) \
+		$(if $(SKIP_TESTS),--skip-tests)
+
+## Dry-run backend release without tagging or pushing
+release-dry:
+	./scripts/release.sh --no-publish --yes \
+		$(if $(VERSION),--version $(VERSION),--bump $(or $(BUMP),patch)) \
+		$(if $(SKIP_TESTS),--skip-tests)
+
+## Verify App Store Connect API key and prerequisites for iOS TestFlight releases
+release-ios-check:
+	./scripts/release-ios-check.sh
+
+## Upload a new iOS build to TestFlight (optional: BUMP=patch|minor|major, VERSION=1.1.0, YES=1, SKIP_TESTS=1)
+release-ios:
+	./scripts/release-ios.sh \
+		$(if $(VERSION),--version $(VERSION),$(if $(BUMP),--bump $(BUMP))) \
+		$(if $(YES),--yes) \
+		$(if $(SKIP_TESTS),--skip-tests)
+
+## Archive iOS locally into dist/ without uploading to TestFlight or committing
+release-ios-dry:
+	./scripts/release-ios.sh --no-publish --yes \
+		$(if $(VERSION),--version $(VERSION),$(if $(BUMP),--bump $(BUMP))) \
+		$(if $(SKIP_TESTS),--skip-tests)
+
+## Clean local build artifacts
+clean:
+	rm -rf dist ios/DerivedData ios/.build-mac

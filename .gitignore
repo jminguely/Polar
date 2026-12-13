@@ -24,9 +24,6 @@ data/*
 *.db-wal
 *.db-shm
 
-# One-off migration/debug scripts
-scripts/
-
 # IDE
 .vscode/
 .idea/
@@ -46,3 +43,4 @@ Thumbs.db
 project.xcworkspace/
 xcuserdata/
 DerivedData/
+.build-mac/
