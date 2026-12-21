@@ -23,7 +23,8 @@ struct InboxUndoAction: Identifiable, Equatable {
     }
 
     let id = UUID()
-    let episodeId: Int
+    let episodeId: Int?
+    let podcastId: Int
     let episodeGuid: String
     let episodeTitle: String
     let kind: Kind
@@ -660,14 +661,13 @@ public struct InboxView: View {
         let generator = UIImpactFeedbackGenerator(style: .light)
         generator.impactOccurred()
 
-        Task {
-            try? await APIClient.shared.dismissInboxEpisode(id: epId)
-        }
+        SyncManager.shared.dismissInboxEpisode(id: epId)
     }
 
     private func queueAndDismissEpisode(_ ep: NewEpisodeItem, playNext: Bool) {
         guard let playable = makePlayable(from: ep) else { return }
         let epId = ep.id
+        let podId = ep.podcastId
         let epGuid = ep.episodeGuid
         let epTitle = ep.title
 
@@ -680,14 +680,13 @@ public struct InboxView: View {
 
         showUndoToast(InboxUndoAction(
             episodeId: epId,
+            podcastId: podId,
             episodeGuid: epGuid,
             episodeTitle: epTitle,
             kind: .queued(playNext: playNext)
         ))
 
-        Task {
-            try? await APIClient.shared.dismissInboxEpisode(id: epId)
-        }
+        SyncManager.shared.dismissInboxEpisode(id: epId)
     }
 
     private func skipEpisode(_ ep: NewEpisodeItem) {
@@ -695,57 +694,75 @@ public struct InboxView: View {
         let epGuid = ep.episodeGuid
         let epTitle = ep.title
         let podId = ep.podcastId
-        let podTitle = ep.podcastTitle
-        let podArtwork = ep.podcastArtworkUrl
-        let durSecs = ep.durationSecs
+        let matchingPod = allPodcasts.first(where: { $0.id == podId })
 
-        // Clear any local playback progress or queue entry for this episode
-        audioManager.clearSavedProgress(for: epGuid)
-        QueueManager.shared.remove(episodeGuid: epGuid, modelContext: modelContext)
-
-        // Immediately record a local skipped JournalEntryItem so My Flow & Library reflect it without waiting for sync
-        let jDesc = FetchDescriptor<JournalEntryItem>(predicate: #Predicate { $0.episodeGuid == epGuid })
-        if let existing = try? modelContext.fetch(jDesc).first {
-            existing.isSkipped = true
-            existing.completionType = "skipped"
-            existing.isSynced = true
-        } else {
-            let skippedEntry = JournalEntryItem(
-                id: Int.random(in: 100_000...999_999),
-                podcastId: podId,
-                podcastTitle: podTitle,
-                podcastArtworkUrl: podArtwork,
-                episodeGuid: epGuid,
-                episodeTitle: epTitle,
-                completionType: "skipped",
-                episodeDurationSecs: durSecs,
-                timeListenedSecs: 0,
-                playedAt: Date(),
-                isSkipped: true,
-                isSynced: true
-            )
-            modelContext.insert(skippedEntry)
-        }
+        let playable = PlayableEpisode(
+            podcastId: podId,
+            podcastTitle: ep.podcastTitle,
+            podcastArtworkUrl: ep.podcastArtworkUrl,
+            episodeGuid: epGuid,
+            episodeTitle: epTitle,
+            enclosureUrl: ep.enclosureUrl ?? "",
+            durationSecs: ep.durationSecs,
+            feedUrl: matchingPod?.feedUrl
+        )
 
         withAnimation(.snappy(duration: 0.26)) {
-            ep.isDismissed = true
-            ep.isQueued = false
+            SyncManager.shared.skipEpisode(
+                episode: playable,
+                inboxItemId: epId,
+                modelContext: modelContext
+            )
+            cacheReloadTrigger += 1
         }
-        try? modelContext.save()
 
         let generator = UIImpactFeedbackGenerator(style: .light)
         generator.impactOccurred()
 
         showUndoToast(InboxUndoAction(
             episodeId: epId,
+            podcastId: podId,
             episodeGuid: epGuid,
             episodeTitle: epTitle,
             kind: .skipped
         ))
+    }
 
-        Task {
-            try? await APIClient.shared.skipInboxEpisode(id: epId)
+    private func skipFlowEpisode(_ item: MyFlowItem) {
+        let epGuid = item.episode.guid
+        let matchingInboxId = episodes.first(where: { $0.episodeGuid == epGuid })?.id
+
+        let playable = PlayableEpisode(
+            podcastId: item.podcast.id,
+            podcastTitle: item.podcast.title,
+            podcastArtworkUrl: item.podcast.artworkUrl,
+            episodeGuid: epGuid,
+            episodeTitle: item.episode.title,
+            enclosureUrl: item.episode.enclosure_url ?? "",
+            durationSecs: item.episode.duration_secs,
+            feedUrl: item.podcast.feedUrl,
+            episodeLink: item.episode.link
+        )
+
+        withAnimation(.snappy(duration: 0.26)) {
+            SyncManager.shared.skipEpisode(
+                episode: playable,
+                inboxItemId: matchingInboxId,
+                modelContext: modelContext
+            )
+            cacheReloadTrigger += 1
         }
+
+        let generator = UIImpactFeedbackGenerator(style: .light)
+        generator.impactOccurred()
+
+        showUndoToast(InboxUndoAction(
+            episodeId: matchingInboxId,
+            podcastId: item.podcast.id,
+            episodeGuid: epGuid,
+            episodeTitle: item.episode.title,
+            kind: .skipped
+        ))
     }
 
     private func dismissEpisodeOnly(_ ep: NewEpisodeItem) {
@@ -755,9 +772,7 @@ public struct InboxView: View {
         }
         try? modelContext.save()
 
-        Task {
-            try? await APIClient.shared.dismissInboxEpisode(id: epId)
-        }
+        SyncManager.shared.dismissInboxEpisode(id: epId)
     }
 
     private func showUndoToast(_ action: InboxUndoAction) {
@@ -788,34 +803,27 @@ public struct InboxView: View {
         switch action.kind {
         case .queued:
             QueueManager.shared.remove(episodeGuid: targetGuid, modelContext: modelContext)
-            let desc = FetchDescriptor<NewEpisodeItem>(predicate: #Predicate { $0.id == targetId })
-            if let item = try? modelContext.fetch(desc).first {
-                withAnimation(.snappy(duration: 0.26)) {
-                    item.isDismissed = false
-                    item.isQueued = false
+            if let inboxId = targetId {
+                let desc = FetchDescriptor<NewEpisodeItem>(predicate: #Predicate { $0.id == inboxId })
+                if let item = try? modelContext.fetch(desc).first {
+                    withAnimation(.snappy(duration: 0.26)) {
+                        item.isDismissed = false
+                        item.isQueued = false
+                    }
+                    try? modelContext.save()
                 }
-                try? modelContext.save()
-            }
-            Task {
-                try? await APIClient.shared.undismissInboxEpisode(id: targetId)
+                SyncManager.shared.undismissInboxEpisode(id: inboxId)
             }
 
         case .skipped:
-            let jDesc = FetchDescriptor<JournalEntryItem>(predicate: #Predicate { $0.episodeGuid == targetGuid })
-            if let entries = try? modelContext.fetch(jDesc) {
-                for entry in entries where entry.isSkipped || entry.completionType == "skipped" {
-                    modelContext.delete(entry)
-                }
-            }
-            let desc = FetchDescriptor<NewEpisodeItem>(predicate: #Predicate { $0.id == targetId })
-            if let item = try? modelContext.fetch(desc).first {
-                withAnimation(.snappy(duration: 0.26)) {
-                    item.isDismissed = false
-                }
-            }
-            try? modelContext.save()
-            Task {
-                try? await APIClient.shared.unskipInboxEpisode(id: targetId)
+            withAnimation(.snappy(duration: 0.26)) {
+                SyncManager.shared.unskipEpisode(
+                    podcastId: action.podcastId,
+                    episodeGuid: targetGuid,
+                    inboxItemId: targetId,
+                    modelContext: modelContext
+                )
+                cacheReloadTrigger += 1
             }
         }
     }
@@ -1088,6 +1096,14 @@ public struct InboxView: View {
                 )
             } label: {
                 Label("Share Episode", systemImage: "square.and.arrow.up")
+            }
+
+            Divider()
+
+            Button(role: .destructive) {
+                skipFlowEpisode(item)
+            } label: {
+                Label("Skip Episode", systemImage: "slash.circle")
             }
         }
     }

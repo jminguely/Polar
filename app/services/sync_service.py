@@ -92,11 +92,11 @@ def handle_episode_listened(
                 f"Updated journal entry: '{clean_guid}' for '{podcast.title}'"
             )
 
-        # Remove from NewEpisode inbox if present
+        # Dismiss from NewEpisode inbox (keep row dismissed so Undo works and RSS polling won't re-insert it)
         db.query(NewEpisode).filter(
             NewEpisode.podcast_id == podcast.id,
             NewEpisode.episode_guid == clean_guid
-        ).delete()
+        ).update({"is_dismissed": True, "is_queued": False}, synchronize_session=False)
 
         # Remove from QueueItem if present
         db.query(QueueItem).filter(

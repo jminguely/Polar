@@ -117,6 +117,7 @@ public final class AudioManager {
 
     /// (episode, timeListened, shouldAutoAdvance)
     @ObservationIgnored public var onEpisodeFinished: ((PlayableEpisode, Double, Bool) -> Void)?
+    @ObservationIgnored public var onEpisodeSkippedWhileActive: ((PlayableEpisode, PlaybackSource) -> Void)?
     @ObservationIgnored public var onProgressUpdate: ((PlayableEpisode, Double) -> Void)?
 
     @ObservationIgnored private var player: AVPlayer?
@@ -634,6 +635,33 @@ public final class AudioManager {
             pause()
         } else {
             resume()
+        }
+    }
+
+    /// Stop playback and clear the mini-player if the given episode is currently loaded.
+    /// If `autoAdvance` is true and playback came from a Flow, Queue, or Playlist, triggers auto-advance.
+    public func stopIfPlaying(episodeGuid: String, autoAdvance: Bool = true) {
+        guard let active = currentEpisode, active.episodeGuid == episodeGuid else { return }
+        let previousSource = playbackSource
+
+        completedInSessionGuids.insert(active.episodeGuid)
+        cleanupPlayer()
+        isPlaying = false
+        isLoading = false
+        currentTime = 0
+        duration = 0
+        currentChapters = []
+        currentEpisode = nil
+        playbackSource = .standalone
+
+        clearSavedProgress(for: active.episodeGuid)
+        UserDefaults.standard.removeObject(forKey: kLastEpisodeKey)
+        UserDefaults.standard.removeObject(forKey: kLastTimeKey)
+        UserDefaults.standard.removeObject(forKey: kLastSourceKey)
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+
+        if autoAdvance {
+            onEpisodeSkippedWhileActive?(active, previousSource)
         }
     }
 

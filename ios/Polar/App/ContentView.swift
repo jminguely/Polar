@@ -141,6 +141,22 @@ public struct ContentView: View {
             }
         }
 
+        audioManager.onEpisodeSkippedWhileActive = { [self] skippedEpisode, previousSource in
+            switch previousSource {
+            case .playlist:
+                PlaylistManager.shared.handleEpisodeFinished(
+                    episodeGuid: skippedEpisode.episodeGuid,
+                    modelContext: modelContext
+                )
+            case .podcastFlow(let podcastId):
+                advanceToNextInPodcastFlow(podcastId: podcastId, after: skippedEpisode.episodeGuid)
+            case .queue:
+                QueueManager.shared.advanceToNext(after: skippedEpisode.episodeGuid, modelContext: modelContext)
+            case .standalone:
+                break
+            }
+        }
+
         audioManager.onProgressUpdate = { [self] episode, currentTime in
             if case .playlist = audioManager.playbackSource {
                 PlaylistManager.shared.recordPlaybackProgress(

@@ -10,6 +10,7 @@ public struct EpisodeDetailSheet: View {
     private let cleanedDescription: String
 
     @Query(sort: \QueueEpisodeItem.position) private var queueItems: [QueueEpisodeItem]
+    @Query private var journalEntries: [JournalEntryItem]
 
     @Bindable var audioManager = AudioManager.shared
     @Bindable var downloadManager = DownloadManager.shared
@@ -447,6 +448,13 @@ public struct EpisodeDetailSheet: View {
             .sheet(isPresented: $showShareSheet) {
                 ShareLinksSheet(target: shareTarget)
             }
+            .onAppear {
+                if let entry = journalEntries.first(where: { $0.episodeGuid == episode.guid }) {
+                    let entrySkipped = entry.isSkipped || entry.completionType == "skipped"
+                    isSkipped = entrySkipped
+                    isPlayed = !entrySkipped && entry.completionType == "finished"
+                }
+            }
         }
     }
 
@@ -537,20 +545,19 @@ public struct EpisodeDetailSheet: View {
         isSkipped.toggle()
         if isSkipped {
             isPlayed = false
-            audioManager.clearSavedProgress(for: episode.guid)
-            QueueManager.shared.remove(episodeGuid: episode.guid, modelContext: modelContext)
-        }
-        Task { @MainActor in
-            let pid = await QueueManager.shared.ensurePodcastId(
-                podcastId: target.podcastId ?? 0,
-                feedUrl: target.feedUrl,
-                title: target.title,
-                artworkUrl: target.artworkUrl,
+            SyncManager.shared.skipEpisode(
+                episode: makePlayable(),
                 modelContext: modelContext
             )
-            guard pid > 0 else { return }
-            _ = try? await APIClient.shared.toggleEpisodeSkipped(podcastId: pid, episodeGuid: episode.guid)
-            await SyncManager.shared.sync(modelContext: modelContext, force: true)
+        } else {
+            SyncManager.shared.unskipEpisode(
+                podcastId: target.podcastId,
+                feedUrl: target.feedUrl,
+                podcastTitle: target.title,
+                podcastArtworkUrl: target.artworkUrl,
+                episodeGuid: episode.guid,
+                modelContext: modelContext
+            )
         }
     }
 }

@@ -62,6 +62,12 @@ class EpisodeResponse(BaseModel):
     progress_secs: int = 0
     progress_updated_at: Optional[datetime] = None
 
+class EpisodeSkipRequest(BaseModel):
+    episode_guid: str
+    skipped: Optional[bool] = None  # None = toggle, True = force skip, False = force unskip
+    episode_title: Optional[str] = None
+    episode_duration_secs: Optional[int] = None
+
 class PodcastBrowseResponse(BaseModel):
     podcast_id: Optional[int] = None
     title: str

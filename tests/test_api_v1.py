@@ -359,6 +359,95 @@ def test_toggle_episode_skip(client, db_session):
     hist2 = db_session.query(PlayHistory).filter(PlayHistory.podcast_id == pod.id, PlayHistory.episode_guid == "test-guid-123").first()
     assert hist2 is None
 
+
+def test_json_skip_endpoint_with_url_guid_and_inbox_filtering(client, db_session):
+    pod = _create_subscribed_podcast(db_session, "URL Guid Pod", "https://example.com/urlguid.xml")
+    url_guid = "https://example.com/podcasts/ep?id=42&ref=rss#part1"
+
+    # Seed duplicate NewEpisode rows with the same URL GUID
+    ep_a = NewEpisode(podcast_id=pod.id, episode_guid=url_guid, title="URL Episode", duration_secs=1800)
+    ep_b = NewEpisode(podcast_id=pod.id, episode_guid=url_guid, title="URL Episode (dup)", duration_secs=1800)
+    ep_other = NewEpisode(podcast_id=pod.id, episode_guid="https://example.com/podcasts/ep-43", title="Other Episode", duration_secs=900)
+    db_session.add_all([ep_a, ep_b, ep_other])
+    db_session.commit()
+
+    # 1. Skip via JSON-body endpoint preserves exact URL GUID, title, duration, and dismisses all matching inbox rows
+    res = client.post(f"/api/v1/podcasts/{pod.id}/episodes/skip", json={
+        "episode_guid": url_guid,
+        "skipped": True,
+        "episode_title": "URL Episode",
+        "episode_duration_secs": 1800,
+    })
+    assert res.status_code == 200
+    assert res.json()["skipped"] is True
+
+    hist = db_session.query(PlayHistory).filter(
+        PlayHistory.podcast_id == pod.id,
+        PlayHistory.episode_guid == url_guid,
+    ).first()
+    assert hist is not None
+    assert hist.is_skipped is True
+    assert hist.episode_title == "URL Episode"
+    assert hist.episode_duration_secs == 1800
+
+    # Both duplicate NewEpisode rows are dismissed and hidden from GET /inbox
+    inbox = client.get("/api/v1/inbox").json()
+    assert [it["episode_guid"] for it in inbox] == ["https://example.com/podcasts/ep-43"]
+
+    # 2. Even if an inbox row somehow has is_dismissed=False while in PlayHistory, GET /inbox still excludes it
+    ep_a.is_dismissed = False
+    db_session.commit()
+    inbox_filtered = client.get("/api/v1/inbox").json()
+    assert [it["episode_guid"] for it in inbox_filtered] == ["https://example.com/podcasts/ep-43"]
+
+    # 3. Unskip via JSON-body endpoint removes the skipped PlayHistory row
+    res_unskip = client.post(f"/api/v1/podcasts/{pod.id}/episodes/skip", json={
+        "episode_guid": url_guid,
+        "skipped": False,
+    })
+    assert res_unskip.status_code == 200
+    assert res_unskip.json()["skipped"] is False
+    assert db_session.query(PlayHistory).filter(
+        PlayHistory.podcast_id == pod.id,
+        PlayHistory.episode_guid == url_guid,
+    ).first() is None
+
+
+def test_sync_push_skip_dismisses_inbox_and_preserves_unskip(client, db_session):
+    pod = _create_subscribed_podcast(db_session, "Sync Skip Pod", "https://example.com/syncskip.xml")
+    ep = NewEpisode(
+        podcast_id=pod.id,
+        episode_guid="https://cdn.example.com/ep/99",
+        title="Episode 99",
+        duration_secs=1500,
+    )
+    db_session.add(ep)
+    db_session.commit()
+    db_session.refresh(ep)
+
+    # Push skip via /sync/push (fallback path when offline or older backend)
+    push_res = client.post("/api/v1/sync/push", json={
+        "device_id": "ios-test",
+        "journal_entries": [{
+            "podcast_id": pod.id,
+            "episode_guid": "https://cdn.example.com/ep/99",
+            "episode_title": "Episode 99",
+            "completion_type": "skipped",
+            "episode_duration_secs": 1500,
+            "time_listened_secs": 0,
+        }],
+    })
+    assert push_res.status_code == 200
+    assert client.get("/api/v1/inbox").json() == []
+
+    # NewEpisode row is kept dismissed (not deleted), so Undo via /inbox/{id}/unskip still works
+    db_session.refresh(ep)
+    assert ep.is_dismissed is True
+
+    undo_res = client.post(f"/api/v1/inbox/{ep.id}/unskip")
+    assert undo_res.status_code == 200
+    assert len(client.get("/api/v1/inbox").json()) == 1
+
 def test_search_preview_and_local(client, db_session, monkeypatch):
     pod = _create_subscribed_podcast(db_session, "Discover Pod", "https://example.com/discover.xml")
 

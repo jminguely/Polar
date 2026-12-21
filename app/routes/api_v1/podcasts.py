@@ -13,6 +13,7 @@ from ...schemas import (
     PodcastBrowseRequest,
     PodcastBrowseResponse,
     EpisodeResponse,
+    EpisodeSkipRequest,
 )
 from ...services.feed_parser import (
     fetch_feed_episodes,
@@ -390,67 +391,92 @@ def get_podcast_episodes(podcast_id: int, db: Session = Depends(get_db)):
     return _build_episode_responses(feed_episodes, podcast_id, db)
 
 
-@router.post("/{podcast_id}/episodes/{episode_guid:path}/toggle-skip")
-def toggle_episode_skip(podcast_id: int, episode_guid: str, db: Session = Depends(get_db)):
-    """Toggle skip state of an episode for a podcast in API v1."""
+def _apply_episode_skip(
+    podcast: Podcast,
+    episode_guid: str,
+    db: Session,
+    target_skipped: Optional[bool] = None,
+    episode_title: Optional[str] = None,
+    episode_duration_secs: Optional[int] = None,
+) -> dict:
+    clean_guid = str(episode_guid).strip()
+    if not clean_guid:
+        raise HTTPException(status_code=400, detail="episode_guid is required")
+
+    existing = db.query(PlayHistory).filter(
+        PlayHistory.podcast_id == podcast.id,
+        PlayHistory.episode_guid == clean_guid,
+    ).first()
+
+    should_skip = target_skipped if target_skipped is not None else not (existing is not None and existing.is_skipped)
+
+    if not should_skip:
+        if existing and existing.is_skipped:
+            db.delete(existing)
+            db.commit()
+            clear_proxy_cache(podcast.id)
+        return {"status": "ok", "skipped": False, "message": "Marked as unskipped"}
+
+    now = datetime.utcnow()
+    if existing:
+        existing.is_skipped = True
+        existing.completion_type = "skipped"
+        existing.played_at = now
+        existing.updated_at = now
+        if episode_title and (not existing.episode_title or existing.episode_title.startswith("Episode ")):
+            existing.episode_title = episode_title
+        if episode_duration_secs is not None and existing.episode_duration_secs is None:
+            existing.episode_duration_secs = episode_duration_secs
+    else:
+        db.add(PlayHistory(
+            podcast_id=podcast.id,
+            episode_guid=clean_guid,
+            episode_title=episode_title,
+            episode_duration_secs=episode_duration_secs,
+            played_at=now,
+            is_skipped=True,
+            completion_type="skipped",
+        ))
+
+    db.query(QueueItem).filter(
+        QueueItem.podcast_id == podcast.id,
+        QueueItem.episode_guid == clean_guid,
+    ).delete()
+    db.query(NewEpisode).filter(
+        NewEpisode.podcast_id == podcast.id,
+        NewEpisode.episode_guid == clean_guid,
+    ).update({"is_dismissed": True, "is_queued": False}, synchronize_session=False)
+    db.query(EpisodeProgress).filter(
+        EpisodeProgress.podcast_id == podcast.id,
+        EpisodeProgress.episode_guid == clean_guid,
+    ).delete()
+    db.commit()
+    clear_proxy_cache(podcast.id)
+    return {"status": "ok", "skipped": True, "message": "Marked as skipped"}
+
+
+@router.post("/{podcast_id}/episodes/skip")
+def set_episode_skip(podcast_id: int, payload: EpisodeSkipRequest, db: Session = Depends(get_db)):
+    """Set or toggle skip state for an episode using a JSON body (safe for URL GUIDs behind reverse proxies)."""
     podcast = db.query(Podcast).filter(Podcast.id == podcast_id).first()
     if not podcast:
         raise HTTPException(status_code=404, detail="Podcast not found")
 
-    clean_guid = str(episode_guid).strip()
-    existing = db.query(PlayHistory).filter(
-        PlayHistory.podcast_id == podcast_id,
-        PlayHistory.episode_guid == clean_guid,
-    ).first()
+    return _apply_episode_skip(
+        podcast=podcast,
+        episode_guid=payload.episode_guid,
+        db=db,
+        target_skipped=payload.skipped,
+        episode_title=payload.episode_title,
+        episode_duration_secs=payload.episode_duration_secs,
+    )
 
-    if existing:
-        if existing.is_skipped:
-            # Unskip: remove from history so it appears as unplayed
-            db.delete(existing)
-            db.commit()
-            clear_proxy_cache(podcast.id)
-            return {"status": "ok", "skipped": False, "message": "Marked as unskipped"}
-        else:
-            # Switch to skipped and purge from Queue, Inbox, and EpisodeProgress
-            existing.is_skipped = True
-            existing.completion_type = "skipped"
-            db.query(QueueItem).filter(
-                QueueItem.podcast_id == podcast_id,
-                QueueItem.episode_guid == clean_guid,
-            ).delete()
-            db.query(NewEpisode).filter(
-                NewEpisode.podcast_id == podcast_id,
-                NewEpisode.episode_guid == clean_guid,
-            ).delete()
-            db.query(EpisodeProgress).filter(
-                EpisodeProgress.podcast_id == podcast_id,
-                EpisodeProgress.episode_guid == clean_guid,
-            ).delete()
-            db.commit()
-            clear_proxy_cache(podcast.id)
-            return {"status": "ok", "skipped": True, "message": "Marked as skipped"}
-    else:
-        # Mark skipped
-        history = PlayHistory(
-            podcast_id=podcast.id,
-            episode_guid=clean_guid,
-            is_skipped=True,
-            completion_type="skipped",
-        )
-        db.add(history)
-        # Also delete from Queue, Inbox, and EpisodeProgress if present
-        db.query(QueueItem).filter(
-            QueueItem.podcast_id == podcast_id,
-            QueueItem.episode_guid == clean_guid,
-        ).delete()
-        db.query(NewEpisode).filter(
-            NewEpisode.podcast_id == podcast_id,
-            NewEpisode.episode_guid == clean_guid,
-        ).delete()
-        db.query(EpisodeProgress).filter(
-            EpisodeProgress.podcast_id == podcast_id,
-            EpisodeProgress.episode_guid == clean_guid,
-        ).delete()
-        db.commit()
-        clear_proxy_cache(podcast.id)
-        return {"status": "ok", "skipped": True, "message": "Marked as skipped"}
+
+@router.post("/{podcast_id}/episodes/{episode_guid:path}/toggle-skip")
+def toggle_episode_skip(podcast_id: int, episode_guid: str, db: Session = Depends(get_db)):
+    """Legacy path-based toggle skip route kept for backward compatibility."""
+    podcast = db.query(Podcast).filter(Podcast.id == podcast_id).first()
+    if not podcast:
+        raise HTTPException(status_code=404, detail="Podcast not found")
+
+    return _apply_episode_skip(podcast=podcast, episode_guid=episode_guid, db=db)

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 from typing import List
+from datetime import datetime
 
 from ...database import get_db
 from ...models import NewEpisode, Podcast, Subscription, QueueItem, EpisodeProgress, PlayHistory
@@ -14,11 +15,20 @@ router = APIRouter(prefix="/inbox", tags=["API Inbox"])
 @router.get("", response_model=List[NewEpisodeResponse])
 def get_inbox_episodes(limit: int = 50, db: Session = Depends(get_db)):
     """Get newly released unplayed episodes across all subscribed podcasts."""
+    played_exists = (
+        db.query(PlayHistory.id)
+        .filter(
+            PlayHistory.podcast_id == NewEpisode.podcast_id,
+            PlayHistory.episode_guid == NewEpisode.episode_guid,
+        )
+        .exists()
+    )
     items = (
         db.query(NewEpisode)
         .join(Podcast, NewEpisode.podcast_id == Podcast.id)
         .join(Subscription, Subscription.podcast_id == Podcast.id)
         .filter(NewEpisode.is_dismissed == False)
+        .filter(~played_exists)
         .order_by(desc(NewEpisode.pub_date), desc(NewEpisode.discovered_at))
         .limit(limit)
         .all()
@@ -78,9 +88,12 @@ def skip_inbox_episode(episode_id: int, db: Session = Depends(get_db)):
         PlayHistory.episode_guid == clean_guid,
     ).first()
 
+    now = datetime.utcnow()
     if existing:
         existing.is_skipped = True
         existing.completion_type = "skipped"
+        existing.played_at = now
+        existing.updated_at = now
         if episode.title and not existing.episode_title:
             existing.episode_title = episode.title
         if episode.duration_secs and not existing.episode_duration_secs:
@@ -91,6 +104,7 @@ def skip_inbox_episode(episode_id: int, db: Session = Depends(get_db)):
             episode_guid=clean_guid,
             episode_title=episode.title,
             episode_duration_secs=episode.duration_secs,
+            played_at=now,
             is_skipped=True,
             completion_type="skipped",
         ))
@@ -104,6 +118,11 @@ def skip_inbox_episode(episode_id: int, db: Session = Depends(get_db)):
         EpisodeProgress.episode_guid == clean_guid,
     ).delete()
 
+    # Dismiss this inbox item and any duplicate rows for the same (podcast_id, episode_guid)
+    db.query(NewEpisode).filter(
+        NewEpisode.podcast_id == episode.podcast_id,
+        NewEpisode.episode_guid == clean_guid,
+    ).update({"is_dismissed": True, "is_queued": False}, synchronize_session=False)
     episode.is_dismissed = True
     episode.is_queued = False
     db.commit()

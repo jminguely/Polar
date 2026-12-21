@@ -104,6 +104,22 @@ public struct PodcastDetailView: View {
         )
     }
 
+    private var skippedGuids: Set<String> {
+        Set(
+            journalEntries
+                .filter { $0.isSkipped || $0.completionType == "skipped" }
+                .map(\.episodeGuid)
+        )
+    }
+
+    private var listenedGuids: Set<String> {
+        Set(
+            journalEntries
+                .filter { !$0.isSkipped && $0.completionType == "finished" }
+                .map(\.episodeGuid)
+        )
+    }
+
     private var queuedGuids: Set<String> {
         Set(queueItems.map(\.episodeGuid))
     }
@@ -130,14 +146,9 @@ public struct PodcastDetailView: View {
         case .unplayed:
             list = episodes.filter { !$0.played && !$0.skipped && !finishedGuids.contains($0.guid) }
         case .played:
-            let listenedGuids = Set(
-                journalEntries
-                    .filter { !$0.isSkipped && $0.completionType == "finished" }
-                    .map(\.episodeGuid)
-            )
-            list = episodes.filter { ($0.played && !$0.skipped) || listenedGuids.contains($0.guid) }
+            list = episodes.filter { ($0.played && !$0.skipped && !skippedGuids.contains($0.guid)) || listenedGuids.contains($0.guid) }
         case .skipped:
-            list = episodes.filter { $0.skipped }
+            list = episodes.filter { $0.skipped || skippedGuids.contains($0.guid) }
         case .downloaded:
             list = episodes.filter { downloadManager.isDownloaded(guid: $0.guid) }
         }
@@ -704,16 +715,19 @@ public struct PodcastDetailView: View {
 
         Divider()
 
+        let epIsSkipped = ep.skipped || skippedGuids.contains(ep.guid)
+        let epIsPlayed = (ep.played && !epIsSkipped) || listenedGuids.contains(ep.guid)
+
         Button {
             togglePlayed(ep)
         } label: {
-            Label(ep.played ? "Mark Unplayed" : "Mark Listened", systemImage: ep.played ? "arrow.uturn.backward" : "checkmark.circle")
+            Label(epIsPlayed ? "Mark Unplayed" : "Mark Listened", systemImage: epIsPlayed ? "arrow.uturn.backward" : "checkmark.circle")
         }
 
         Button {
             toggleSkip(ep)
         } label: {
-            Label(ep.skipped ? "Unskip" : "Skip", systemImage: ep.skipped ? "arrow.uturn.backward" : "slash.circle")
+            Label(epIsSkipped ? "Unskip" : "Skip", systemImage: epIsSkipped ? "arrow.uturn.backward" : "slash.circle")
         }
     }
 
@@ -755,11 +769,14 @@ public struct PodcastDetailView: View {
                                 .foregroundStyle(BrandTheme.textMuted)
                         }
 
-                        if ep.played && !ep.skipped {
+                        let epIsSkipped = ep.skipped || skippedGuids.contains(ep.guid)
+                        let epIsPlayed = (ep.played && !epIsSkipped) || listenedGuids.contains(ep.guid)
+
+                        if epIsPlayed {
                             Label("Listened", systemImage: "checkmark.circle.fill")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(BrandTheme.emerald)
-                        } else if ep.skipped {
+                        } else if epIsSkipped {
                             Label("Skipped", systemImage: "slash.circle.fill")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(BrandTheme.amber)
@@ -1105,7 +1122,8 @@ public struct PodcastDetailView: View {
     }
 
     private func toggleSkip(_ ep: APIEpisode) {
-        let newSkipped = !ep.skipped
+        let currentlySkipped = ep.skipped || skippedGuids.contains(ep.guid)
+        let newSkipped = !currentlySkipped
         if let idx = episodes.firstIndex(where: { $0.guid == ep.guid }) {
             let old = episodes[idx]
             episodes[idx] = APIEpisode(
@@ -1119,7 +1137,7 @@ public struct PodcastDetailView: View {
                 played: old.played && !newSkipped,
                 skipped: newSkipped,
                 completion_type: newSkipped ? "skipped" : (old.completion_type == "skipped" ? nil : old.completion_type),
-                played_at: old.played_at,
+                played_at: newSkipped ? SyncManager.formatISO8601(Date()) : nil,
                 rating: old.rating,
                 is_queued: newSkipped ? false : old.is_queued,
                 progress_secs: newSkipped ? 0 : old.progress_secs,
@@ -1131,15 +1149,27 @@ public struct PodcastDetailView: View {
         }
 
         if newSkipped {
-            audioManager.clearSavedProgress(for: ep.guid)
-            QueueManager.shared.remove(episodeGuid: ep.guid, modelContext: modelContext)
-        }
-
-        Task { @MainActor in
-            let pid = await ensureBackendPodcast()
-            guard pid > 0 else { return }
-            _ = try? await APIClient.shared.toggleEpisodeSkipped(podcastId: pid, episodeGuid: ep.guid)
-            await SyncManager.shared.sync(modelContext: modelContext, force: true)
+            let playable = PlayableEpisode(
+                podcastId: resolvedPodcastId ?? 0,
+                podcastTitle: resolvedTitle,
+                podcastArtworkUrl: resolvedArtworkUrl,
+                episodeGuid: ep.guid,
+                episodeTitle: ep.title,
+                enclosureUrl: ep.enclosure_url ?? "",
+                durationSecs: ep.durationSecs,
+                feedUrl: resolvedFeedUrl.isEmpty ? nil : resolvedFeedUrl,
+                episodeLink: ep.link
+            )
+            SyncManager.shared.skipEpisode(episode: playable, modelContext: modelContext)
+        } else {
+            SyncManager.shared.unskipEpisode(
+                podcastId: resolvedPodcastId,
+                feedUrl: resolvedFeedUrl.isEmpty ? nil : resolvedFeedUrl,
+                podcastTitle: resolvedTitle,
+                podcastArtworkUrl: resolvedArtworkUrl,
+                episodeGuid: ep.guid,
+                modelContext: modelContext
+            )
         }
     }
 

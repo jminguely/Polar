@@ -427,6 +427,26 @@ public final class APIClient {
         return try await perform(endpoint: "/podcasts/\(podcastId)", method: "PATCH", body: body)
     }
 
+    public func setEpisodeSkipped(
+        podcastId: Int,
+        episodeGuid: String,
+        skipped: Bool? = nil,
+        episodeTitle: String? = nil,
+        episodeDurationSecs: Int? = nil
+    ) async throws -> Bool {
+        var payload: [String: Any] = ["episode_guid": episodeGuid]
+        if let s = skipped { payload["skipped"] = s }
+        if let t = episodeTitle { payload["episode_title"] = t }
+        if let d = episodeDurationSecs { payload["episode_duration_secs"] = d }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        struct SkipResponse: Codable {
+            let status: String
+            let skipped: Bool
+        }
+        let res: SkipResponse = try await perform(endpoint: "/podcasts/\(podcastId)/episodes/skip", method: "POST", body: body)
+        return res.skipped
+    }
+
     public func toggleEpisodeSkipped(podcastId: Int, episodeGuid: String) async throws -> Bool {
         guard let encoded = episodeGuid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
             return false
