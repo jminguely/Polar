@@ -1,6 +1,10 @@
 import SwiftUI
 
+/// Helvet 2.0 adaptive warm-stone floating mini-player bar.
+/// Uses the unified active accent (active podcast artwork accent or Polar Electric Cyan),
+/// circular artwork medallion, SF Pro Rounded titles, and solid SF Symbols.
 public struct MiniPlayerBar: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable var audioManager = AudioManager.shared
     @Binding var showFullPlayer: Bool
 
@@ -9,121 +13,127 @@ public struct MiniPlayerBar: View {
     }
 
     public var body: some View {
-        let palette = audioManager.currentPalette
-
         if let episode = audioManager.currentEpisode {
             VStack(spacing: 0) {
-                // Progress Line at Top
+                // Precision Progress Hairline
                 GeometryReader { geo in
                     let progress = audioManager.duration > 0 ? (audioManager.currentTime / audioManager.duration) : 0
                     ZStack(alignment: .leading) {
                         Rectangle()
-                            .fill(palette.textSecondary.opacity(0.2))
+                            .fill(HelvetTheme.surfaceSubtle)
                         Rectangle()
-                            .fill(palette.accent)
+                            .fill(HelvetTheme.accent)
                             .frame(width: geo.size.width * CGFloat(max(0, min(1, progress))))
                     }
                 }
-                .frame(height: 2.5)
+                .frame(height: 3)
 
                 HStack(spacing: 12) {
-                    // Artwork
-                    AsyncArtworkView(urlString: episode.podcastArtworkUrl, size: 44, cornerRadius: 10)
+                    Button {
+                        showFullPlayer = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            AsyncArtworkView(urlString: episode.podcastArtworkUrl, size: 42, isCircular: true)
 
-                    // Episode Info
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(episode.episodeTitle)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(palette.textPrimary)
-                            .lineLimit(1)
-
-                        HStack(spacing: 4) {
-                            if let plTitle = PlaylistManager.shared.activePlaylistTitle {
-                                Image(systemName: "music.note.list")
-                                    .font(.system(size: 8, weight: .bold))
-                                    .foregroundStyle(palette.accent)
-                                Text(plTitle)
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(palette.accent)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(episode.episodeTitle)
+                                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                    .foregroundStyle(HelvetTheme.inkPrimary)
                                     .lineLimit(1)
-                                Text("•")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(palette.textMuted)
+
+                                HStack(spacing: 5) {
+                                    if let plTitle = PlaylistManager.shared.activePlaylistTitle {
+                                        MicroDot(HelvetTheme.accent, size: 5)
+                                        Text(plTitle)
+                                            .font(.system(.caption2, design: .rounded, weight: .semibold))
+                                            .foregroundStyle(HelvetTheme.accent)
+                                            .lineLimit(1)
+                                        Text("·")
+                                            .font(.caption2.bold())
+                                            .foregroundStyle(HelvetTheme.inkTertiary)
+                                    }
+                                    Text(episode.podcastTitle)
+                                        .font(.caption)
+                                        .foregroundStyle(HelvetTheme.inkSecondary)
+                                        .lineLimit(1)
+                                }
                             }
-                            Text(episode.podcastTitle)
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(palette.textSecondary)
-                                .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("helvet.miniplayer.open")
 
-                    Spacer()
-
-                    // Quick Skip Backward
+                    // Quick Skip Backward 15s
                     Button {
                         audioManager.skipBackward(seconds: 15)
                     } label: {
                         Image(systemName: "gobackward.15")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(palette.textSecondary)
+                            .foregroundStyle(HelvetTheme.inkSecondary)
+                            .frame(width: 34, height: 34)
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Skip backward 15 seconds")
 
-                    // Play / Pause Button
+                    // Unified Accent Play / Pause Button
                     Button {
                         audioManager.togglePlayPause()
                     } label: {
                         ZStack {
                             Circle()
-                                .fill(palette.accent)
+                                .fill(HelvetTheme.accentFill)
                                 .frame(width: 38, height: 38)
 
                             if audioManager.isLoading {
                                 ProgressView()
-                                    .tint(palette.controlOnAccent)
+                                    .tint(HelvetTheme.accentOnFill)
                                     .scaleEffect(0.7)
                             } else {
                                 Image(systemName: audioManager.isPlaying ? "pause.fill" : "play.fill")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundStyle(palette.controlOnAccent)
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(HelvetTheme.accentOnFill)
                                     .offset(x: audioManager.isPlaying ? 0 : 1)
                             }
                         }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(audioManager.isPlaying ? "Pause" : "Play")
+                    .accessibilityIdentifier("helvet.miniplayer.playPause")
 
-                    // Quick Skip Forward
+                    // Quick Skip Forward 30s
                     Button {
                         audioManager.skipForward(seconds: 30)
                     } label: {
                         Image(systemName: "goforward.30")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(palette.textSecondary)
+                            .foregroundStyle(HelvetTheme.inkSecondary)
+                            .frame(width: 34, height: 34)
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Skip forward 30 seconds")
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 8)
+                .padding(.vertical, 9)
             }
-            .background(
-                LinearGradient(
-                    colors: [palette.secondary.opacity(0.95), palette.dominantDark.opacity(0.98)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+            .background(HelvetTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusCard, style: .continuous))
+            .shadow(
+                color: colorScheme == .light ? Color.black.opacity(0.08) : Color.black.opacity(0.45),
+                radius: 16,
+                x: 0,
+                y: 4
             )
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(palette.textPrimary.opacity(0.12), lineWidth: 1)
-            )
-            .shadow(color: Color.black.opacity(0.4), radius: 12, x: 0, y: -2)
-            .padding(.horizontal, 12)
-            .padding(.bottom, 4)
+            .padding(.horizontal, 14)
+            .padding(.bottom, 6)
             .contentShape(Rectangle())
             .onTapGesture {
                 showFullPlayer = true
             }
+            .accessibilityIdentifier("helvet.miniplayer.bar")
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }

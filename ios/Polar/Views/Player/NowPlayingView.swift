@@ -49,14 +49,16 @@ public struct NowPlayingView: View {
                             dismiss()
                         } label: {
                             Image(systemName: "chevron.down")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundStyle(Color.white.opacity(0.85))
-                                .frame(width: 44, height: 44)
+                                .font(.system(size: 17, weight: .bold))
+                                .foregroundStyle(Color.white.opacity(0.88))
+                                .frame(width: 40, height: 40)
+                                .background(Color.white.opacity(0.10), in: Circle())
                         }
+                        .accessibilityIdentifier("helvet.nowPlaying.dismiss")
 
                         Spacer()
 
-                        // Tappable Podcast Navigation in Center (works for BOTH subscribed & unsubscribed podcasts!)
+                        // Tappable Podcast Navigation in Center (No uppercase kicker)
                         Button {
                             if let found = allPodcasts.first(where: { $0.id == episode.podcastId }) {
                                 selectedPodcastTarget = PodcastTarget(podcast: found)
@@ -70,21 +72,18 @@ public struct NowPlayingView: View {
                                 )
                             }
                         } label: {
-                            VStack(spacing: 2) {
-                                Text("NOW PLAYING")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .tracking(1.5)
-                                    .foregroundStyle(Color.white.opacity(0.60))
-                                HStack(spacing: 4) {
-                                    Text(episode.podcastTitle)
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(Color.white.opacity(0.95))
-                                        .lineLimit(1)
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 9, weight: .semibold))
-                                        .foregroundStyle(Color.white.opacity(0.50))
-                                }
+                            HStack(spacing: 5) {
+                                Text(episode.podcastTitle)
+                                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                    .foregroundStyle(Color.white.opacity(0.95))
+                                    .lineLimit(1)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(Color.white.opacity(0.55))
                             }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Color.white.opacity(0.08), in: Capsule())
                         }
                         .buttonStyle(.plain)
 
@@ -178,27 +177,23 @@ public struct NowPlayingView: View {
 
                     Spacer(minLength: 12)
 
-                    // Large Album Artwork with Glow
-                    ZStack {
-                        AsyncArtworkView(urlString: episode.podcastArtworkUrl, size: 280, cornerRadius: 24)
-                            .shadow(color: palette.accent.opacity(0.35), radius: 30, x: 0, y: 10)
-                            .shadow(color: Color.black.opacity(0.6), radius: 20, x: 0, y: 8)
-                    }
-                    .padding(.horizontal, 32)
+                    // Large Album Artwork (Crisp dark elevation, zero neon halo)
+                    AsyncArtworkView(urlString: episode.podcastArtworkUrl, size: 280, cornerRadius: 24)
+                        .shadow(color: Color.black.opacity(0.45), radius: 24, x: 0, y: 12)
+                        .padding(.horizontal, 32)
 
                     if let badge = playbackSourceBadge {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 6) {
                             Image(systemName: badge.icon)
-                                .font(.system(size: 10, weight: .bold))
+                                .font(.caption2.weight(.bold))
                             Text(badge.label)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(.caption, design: .rounded, weight: .semibold))
                         }
                         .foregroundStyle(palette.accent)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 3)
-                        .background(Color.white.opacity(0.12))
-                        .clipShape(Capsule())
-                        .padding(.top, 8)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(Color.white.opacity(0.10), in: Capsule())
+                        .padding(.top, 10)
                     }
 
                     Spacer(minLength: 20)
@@ -206,13 +201,13 @@ public struct NowPlayingView: View {
                     // Episode Title & Podcast Title
                     VStack(alignment: .leading, spacing: 6) {
                         Text(episode.episodeTitle)
-                            .font(.system(size: 20, weight: .bold))
+                            .font(.system(.title3, design: .rounded, weight: .bold))
                             .foregroundStyle(Color.white)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
 
                         Text(episode.podcastTitle)
-                            .font(.system(size: 15, weight: .medium))
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
                             .foregroundStyle(palette.accent)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -342,18 +337,18 @@ public struct NowPlayingView: View {
                                 Circle()
                                     .fill(palette.accent)
                                     .frame(width: 72, height: 72)
-                                    .shadow(color: palette.accent.opacity(0.4), radius: 16, x: 0, y: 6)
 
                                 if audioManager.isLoading {
                                     ProgressView().tint(palette.controlOnAccent).scaleEffect(1.2)
                                 } else {
                                     Image(systemName: audioManager.isPlaying ? "pause.fill" : "play.fill")
-                                        .font(.system(size: 30, weight: .bold))
+                                        .font(.system(size: 28, weight: .bold))
                                         .foregroundStyle(palette.controlOnAccent)
                                         .offset(x: audioManager.isPlaying ? 0 : 2)
                                 }
                             }
                         }
+                        .accessibilityIdentifier("helvet.nowPlaying.playPause")
 
                         // 30s Forward
                         Button {
@@ -546,7 +541,7 @@ public struct NowPlayingView: View {
         case .queue:
             return ("list.bullet.rectangle.portrait", "Playing from: Queue")
         case .podcastFlow:
-            return ("sparkles", "Playing from: Podcast Flow")
+            return ("play.square.stack.fill", "Podcast Flow")
         case .standalone:
             return nil
         }

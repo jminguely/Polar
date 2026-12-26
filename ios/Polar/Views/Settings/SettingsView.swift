@@ -5,6 +5,8 @@ public struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
 
+    public let showsDismissButton: Bool
+
     @State private var serverURL: String = ""
     @State private var apiKey: String = ""
     @State private var connectionStatus: String?
@@ -12,41 +14,45 @@ public struct SettingsView: View {
     @Bindable var syncManager = SyncManager.shared
     @Bindable var audioManager = AudioManager.shared
 
-    public init() {}
+    public init(showsDismissButton: Bool = true) {
+        self.showsDismissButton = showsDismissButton
+    }
 
     public var body: some View {
         NavigationStack {
             ZStack {
-                BrandTheme.bgPrimary.ignoresSafeArea()
+                HelvetTheme.canvas.ignoresSafeArea()
 
                 Form {
-                    Section("Polar Cloud Backend") {
+                    Section("Polar Server") {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Server URL")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(BrandTheme.textMuted)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(HelvetTheme.inkTertiary)
                             TextField("http://192.168.1.100:8080", text: $serverURL)
                                 .autocorrectionDisabled()
                                 .textInputAutocapitalization(.never)
                                 .keyboardType(.URL)
-                                .foregroundStyle(BrandTheme.textPrimary)
+                                .foregroundStyle(HelvetTheme.inkPrimary)
+                                .accessibilityIdentifier("helvet.settings.serverURL")
                         }
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text("API Key")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(BrandTheme.textMuted)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(HelvetTheme.inkTertiary)
                             SecureField("Enter API Key", text: $apiKey)
                                 .autocorrectionDisabled()
                                 .textInputAutocapitalization(.never)
-                                .foregroundStyle(BrandTheme.textPrimary)
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                         }
 
                         HStack {
                             Button("Test Connection") {
                                 testConnection()
                             }
-                            .foregroundStyle(BrandTheme.cyan)
+                            .font(.system(.callout, design: .rounded, weight: .semibold))
+                            .foregroundStyle(HelvetTheme.accent)
                             .disabled(isTesting)
 
                             Spacer()
@@ -54,13 +60,15 @@ public struct SettingsView: View {
                             if isTesting {
                                 ProgressView().scaleEffect(0.8)
                             } else if let status = connectionStatus {
-                                Text(status)
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(status.contains("Success") ? BrandTheme.emerald : BrandTheme.rose)
+                                HelvetStatusPill(
+                                    status.contains("Connected") ? "Connected" : "Failed",
+                                    kind: status.contains("Connected") ? .positive : .critical,
+                                    onSurfaceBackground: true
+                                )
                             }
                         }
                     }
-                    .listRowBackground(BrandTheme.bgCard)
+                    .listRowBackground(HelvetTheme.surface)
 
                     Section {
                         Picker("Auto-Complete Threshold", selection: $audioManager.completionThresholdSeconds) {
@@ -75,29 +83,43 @@ public struct SettingsView: View {
                     } header: {
                         Text("Playback")
                     } footer: {
-                        Text("When pausing or switching episodes within this remaining time (clamped to 5% for episodes under 10 min), Polar marks the episode completed and removes it from your queue without cutting off active playback.")
-                            .font(.system(size: 11))
-                            .foregroundStyle(BrandTheme.textMuted)
+                        Text("When pausing or switching episodes within this remaining time (clamped to 5% for episodes under 10 min), Polar marks the episode completed and removes it from your queue.")
+                            .font(.caption)
+                            .foregroundStyle(HelvetTheme.inkTertiary)
                     }
-                    .listRowBackground(BrandTheme.bgCard)
+                    .listRowBackground(HelvetTheme.surface)
 
                     Section("Device & Sync") {
                         HStack {
+                            Text("Sync Status")
+                                .foregroundStyle(HelvetTheme.inkPrimary)
+                            Spacer()
+                            HelvetStatusPill(
+                                syncManager.isSyncing ? "Syncing" : (syncManager.syncError == nil ? "Ready" : "Error"),
+                                kind: syncManager.isSyncing ? .warning : (syncManager.syncError == nil ? .positive : .critical),
+                                onSurfaceBackground: true
+                            )
+                        }
+                        .accessibilityIdentifier("helvet.settings.syncStatus")
+
+                        HStack {
                             Text("Device ID")
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                             Spacer()
                             Text(APIClient.shared.deviceId)
-                                .font(.system(size: 12, design: .monospaced))
-                                .foregroundStyle(BrandTheme.textMuted)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(HelvetTheme.inkTertiary)
                         }
 
                         if let lastSync = syncManager.lastSyncTime {
                             HStack {
                                 Text("Last Synced")
+                                    .foregroundStyle(HelvetTheme.inkPrimary)
                                 Spacer()
                                 Text(lastSync.formatted(date: .abbreviated, time: .shortened))
-                                    .font(.system(size: 12))
+                                    .font(.caption)
                                     .monospacedDigit()
-                                    .foregroundStyle(BrandTheme.textMuted)
+                                    .foregroundStyle(HelvetTheme.inkSecondary)
                             }
                         }
 
@@ -109,6 +131,7 @@ public struct SettingsView: View {
                         } label: {
                             HStack {
                                 Text("Sync Now")
+                                    .font(.system(.callout, design: .rounded, weight: .semibold))
                                 Spacer()
                                 if syncManager.isSyncing {
                                     ProgressView().scaleEffect(0.8)
@@ -116,38 +139,48 @@ public struct SettingsView: View {
                                     Image(systemName: "arrow.triangle.2.circlepath")
                                 }
                             }
-                            .foregroundStyle(BrandTheme.cyan)
+                            .foregroundStyle(HelvetTheme.accent)
                         }
                     }
-                    .listRowBackground(BrandTheme.bgCard)
+                    .listRowBackground(HelvetTheme.surface)
 
                     Section("About") {
                         HStack {
                             Text("Version")
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                             Spacer()
-                            Text("2.0 (Native iOS)")
-                                .foregroundStyle(BrandTheme.textMuted)
+                            Text("2.0 (Helvet Chassis)")
+                                .monospacedDigit()
+                                .foregroundStyle(HelvetTheme.inkSecondary)
                         }
                         HStack {
                             Text("Architecture")
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                             Spacer()
-                            Text("SwiftUI + SwiftData + AVPlayer")
-                                .foregroundStyle(BrandTheme.textMuted)
+                            Text("SwiftUI · SwiftData · AVPlayer")
+                                .foregroundStyle(HelvetTheme.inkSecondary)
                         }
                     }
-                    .listRowBackground(BrandTheme.bgCard)
+                    .listRowBackground(HelvetTheme.surface)
                 }
                 .scrollContentBackground(.hidden)
+                #if targetEnvironment(macCatalyst)
+                .frame(maxWidth: 760)
+                #endif
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        saveSettings()
-                        dismiss()
+                if showsDismissButton {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") {
+                            saveSettings()
+                            dismiss()
+                        }
+                        .font(.system(.callout, design: .rounded, weight: .semibold))
+                        .foregroundStyle(HelvetTheme.inkPrimary)
+                        .accessibilityIdentifier("helvet.settings.done")
                     }
-                    .foregroundStyle(BrandTheme.cyan)
                 }
             }
             .onAppear {
@@ -171,7 +204,7 @@ public struct SettingsView: View {
             do {
                 _ = try await APIClient.shared.fetchStatsOverview()
                 isTesting = false
-                connectionStatus = "Connected Successfully!"
+                connectionStatus = "Connected Successfully"
             } catch {
                 isTesting = false
                 connectionStatus = "Failed: \(error.localizedDescription)"

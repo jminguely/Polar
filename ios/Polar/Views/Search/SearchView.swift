@@ -33,70 +33,110 @@ public struct SearchView: View {
 
     public var body: some View {
         NavigationStack {
-            ZStack {
-                BrandTheme.bgPrimary.ignoresSafeArea()
-
-                VStack(spacing: 0) {
-                    if isSearching {
-                        ProgressView("Searching PodcastIndex...")
-                            .tint(BrandTheme.cyan)
-                            .foregroundStyle(BrandTheme.textSecondary)
-                            .padding(.top, 40)
-                        Spacer()
-                    } else if results.isEmpty && !queryText.isEmpty {
-                        VStack(spacing: 12) {
-                            Image(systemName: "magnifyingglass")
-                                .font(.system(size: 40))
-                                .foregroundStyle(BrandTheme.textMuted)
-                            Text("No podcasts found for \"\(queryText)\"")
-                                .font(.system(size: 15))
-                                .foregroundStyle(BrandTheme.textSecondary)
-                        }
-                        .padding(.top, 60)
-                        Spacer()
-                    } else if results.isEmpty {
-                        emptyStateView
-                    } else {
-                        ScrollView {
-                            LazyVStack(spacing: 12) {
-                                ForEach(results) { item in
-                                    searchResultCard(item)
-                                }
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.top, 12)
-                            .padding(.bottom, 90)
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Discover")
-            .searchable(text: $queryText, prompt: "Search podcast directory...")
-            .onSubmit(of: .search) {
-                performSearch()
-            }
-            .navigationDestination(item: $browseTarget) { target in
-                PodcastDetailView(target: target)
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(BrandTheme.textSecondary)
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
+            VStack(spacing: 0) {
+                HelvetRootHeader("Discover") {
                     Button {
                         showRSSSheet = true
                     } label: {
-                        Label("Add RSS", systemImage: "link.badge.plus")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(BrandTheme.cyan)
+                        Image(systemName: "link.badge.plus")
+                            .font(.callout.weight(.semibold))
+                    }
+                    .buttonStyle(.polarIcon)
+                    .accessibilityLabel("Add RSS Feed")
+                    .accessibilityIdentifier("helvet.discover.addRSS")
+
+                    #if !targetEnvironment(macCatalyst)
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape.fill")
+                            .font(.callout.weight(.semibold))
+                    }
+                    .buttonStyle(.polarIcon)
+                    .accessibilityLabel("Settings")
+                    #endif
+                }
+
+                // Warm-Stone Capsule Search Field
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HelvetTheme.inkTertiary)
+
+                    TextField("Search podcast directory…", text: $queryText)
+                        .font(.system(.body, design: .rounded))
+                        .foregroundStyle(HelvetTheme.inkPrimary)
+                        .submitLabel(.search)
+                        .onSubmit {
+                            performSearch()
+                        }
+                        .accessibilityIdentifier("helvet.discover.search")
+
+                    if !queryText.isEmpty {
+                        Button {
+                            queryText = ""
+                            results = []
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(HelvetTheme.inkTertiary)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(HelvetTheme.surface, in: Capsule())
+                .padding(.horizontal, 20)
+                .padding(.top, 4)
+                .padding(.bottom, 12)
+
+                if isSearching {
+                    Spacer()
+                    ProgressView("Searching PodcastIndex…")
+                        .tint(HelvetTheme.inkPrimary)
+                        .foregroundStyle(HelvetTheme.inkSecondary)
+                    Spacer()
+                } else if results.isEmpty && !queryText.isEmpty {
+                    Spacer()
+                    VStack(spacing: 12) {
+                        ZStack {
+                            Circle()
+                                .fill(HelvetTheme.surface)
+                                .frame(width: 68, height: 68)
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 26, weight: .semibold))
+                                .foregroundStyle(HelvetTheme.inkTertiary)
+                        }
+                        Text("No podcasts found for \"\(queryText)\"")
+                            .font(.system(.subheadline, design: .rounded, weight: .medium))
+                            .foregroundStyle(HelvetTheme.inkSecondary)
+                    }
+                    Spacer()
+                } else if results.isEmpty {
+                    emptyStateView
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(results.enumerated()), id: \.element.feed_url) { index, item in
+                                searchResultRow(item)
+
+                                if index < results.count - 1 {
+                                    Rectangle()
+                                        .fill(HelvetTheme.hairline)
+                                        .frame(height: HelvetTheme.hairlineWidth)
+                                        .padding(.leading, 84)
+                                        .padding(.trailing, 20)
+                                }
+                            }
+                        }
+                        .padding(.bottom, 108)
+                    }
+                }
+            }
+            .background(HelvetTheme.canvas.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(item: $browseTarget) { target in
+                PodcastDetailView(target: target)
             }
             .sheet(isPresented: $showRSSSheet) {
                 directRSSSheet
@@ -107,7 +147,7 @@ public struct SearchView: View {
         }
     }
 
-    private func searchResultCard(_ item: APISearchResult) -> some View {
+    private func searchResultRow(_ item: APISearchResult) -> some View {
         let isAlreadySubscribed = subscribedPodcasts.contains {
             $0.feedUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/")) == item.feed_url.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         }
@@ -116,27 +156,28 @@ public struct SearchView: View {
         return HStack(spacing: 12) {
             NavigationLink(destination: PodcastDetailView(target: targetPod)) {
                 HStack(spacing: 12) {
-                    AsyncArtworkView(urlString: item.artwork_url, size: 56, cornerRadius: 12)
+                    AsyncArtworkView(urlString: item.artwork_url, size: 54, isCircular: true)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.title ?? "Untitled")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(BrandTheme.textPrimary)
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                            .foregroundStyle(HelvetTheme.inkPrimary)
                             .lineLimit(1)
                             .multilineTextAlignment(.leading)
 
                         if let author = item.author, !author.isEmpty {
                             Text(author)
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(BrandTheme.textSecondary)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(HelvetTheme.inkSecondary)
                                 .lineLimit(1)
                                 .multilineTextAlignment(.leading)
                         }
 
                         if let epCount = item.episode_count {
                             Text("\(epCount) episodes")
-                                .font(.system(size: 11))
-                                .foregroundStyle(BrandTheme.textMuted)
+                                .font(.caption2)
+                                .monospacedDigit()
+                                .foregroundStyle(HelvetTheme.inkTertiary)
                         }
                     }
                 }
@@ -155,132 +196,109 @@ public struct SearchView: View {
                     subscribe(to: item)
                 } label: {
                     Text("Subscribe")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(.caption, design: .rounded, weight: .semibold))
                         .foregroundStyle(HelvetTheme.accentOnFill)
                         .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .background(HelvetTheme.accentFill)
-                        .clipShape(Capsule())
+                        .padding(.vertical, 8)
+                        .background(HelvetTheme.accentFill, in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(12)
-        .polarCard(cornerRadius: 16)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
     }
 
     private var emptyStateView: some View {
         VStack(spacing: 16) {
             Spacer()
-            Image(systemName: "waveform.and.magnifyingglass")
-                .font(.system(size: 52, weight: .light))
-                .foregroundStyle(BrandTheme.textMuted)
+            ZStack {
+                Circle()
+                    .fill(HelvetTheme.surface)
+                    .frame(width: 76, height: 76)
+                Image(systemName: "waveform")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(HelvetTheme.inkTertiary)
+            }
 
-            Text("Find Your Next Favorite Podcast")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(BrandTheme.textPrimary)
+            Text("Find Your Next Podcast")
+                .font(.system(.title3, design: .rounded, weight: .bold))
+                .foregroundStyle(HelvetTheme.inkPrimary)
 
-            Text("Search across millions of podcasts powered by PodcastIndex, browse episodes without subscribing, or open any RSS feed directly.")
-                .font(.system(size: 14))
-                .foregroundStyle(BrandTheme.textSecondary)
+            Text("Search across millions of shows via PodcastIndex, preview episodes without subscribing, or paste any RSS feed URL.")
+                .font(.subheadline)
+                .foregroundStyle(HelvetTheme.inkSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
+                .padding(.horizontal, 36)
 
             Button {
                 showRSSSheet = true
             } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "link")
-                    Text("Open or Subscribe by RSS URL")
-                }
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(HelvetTheme.inkPrimary)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
-                .background(HelvetTheme.surface)
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth))
+                Label("Open or Subscribe by RSS URL", systemImage: "link")
             }
-            .padding(.top, 8)
+            .buttonStyle(.polarSecondary)
+            .padding(.top, 4)
             Spacer()
         }
+        .frame(maxWidth: .infinity)
     }
 
     private var directRSSSheet: some View {
         NavigationStack {
-            ZStack {
-                BrandTheme.bgPrimary.ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 20) {
+                Text("Enter the RSS feed URL of any podcast to browse its episodes or subscribe directly.")
+                    .font(.subheadline)
+                    .foregroundStyle(HelvetTheme.inkSecondary)
 
-                VStack(alignment: .leading, spacing: 20) {
-                    Text("Enter the RSS Feed URL of any podcast to browse its episodes or subscribe directly.")
-                        .font(.system(size: 14))
-                        .foregroundStyle(BrandTheme.textSecondary)
+                TextField("https://example.com/podcast.xml", text: $directRSSUrl)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.URL)
+                    .font(.system(.body, design: .rounded))
+                    .foregroundStyle(HelvetTheme.inkPrimary)
+                    .padding(14)
+                    .background(HelvetTheme.surface, in: RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
 
-                    TextField("https://example.com/podcast.xml", text: $directRSSUrl)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.URL)
-                        .padding(14)
-                        .background(BrandTheme.bgCard)
-                        .foregroundStyle(BrandTheme.textPrimary)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12)
-                                .stroke(BrandTheme.border, lineWidth: 1)
-                        )
+                Spacer()
 
-                    Spacer()
-
-                    VStack(spacing: 10) {
-                        Button {
-                            let url = directRSSUrl.trimmingCharacters(in: .whitespacesAndNewlines)
-                            guard !url.isEmpty else { return }
-                            showRSSSheet = false
-                            directRSSUrl = ""
-                            browseTarget = PodcastTarget(feedUrl: url, title: "Podcast")
-                        } label: {
-                            Text("Browse Without Subscribing")
-                                .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(HelvetTheme.inkPrimary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 13)
-                                .background(HelvetTheme.surface)
-                                .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous)
-                                        .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
-                                )
-                        }
-                        .disabled(directRSSUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubscribing)
-
-                        Button {
-                            subscribeDirectRSS()
-                        } label: {
-                            HStack {
-                                if isSubscribing {
-                                    ProgressView().tint(HelvetTheme.accentOnFill)
-                                } else {
-                                    Text("Subscribe")
-                                }
-                            }
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(HelvetTheme.accentOnFill)
+                VStack(spacing: 10) {
+                    Button {
+                        let url = directRSSUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !url.isEmpty else { return }
+                        showRSSSheet = false
+                        directRSSUrl = ""
+                        browseTarget = PodcastTarget(feedUrl: url, title: "Podcast")
+                    } label: {
+                        Text("Browse Without Subscribing")
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
-                            .background(HelvetTheme.accentFill)
-                            .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
-                        }
-                        .disabled(directRSSUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubscribing)
                     }
+                    .buttonStyle(.polarSecondary)
+                    .disabled(directRSSUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubscribing)
+
+                    Button {
+                        subscribeDirectRSS()
+                    } label: {
+                        HStack {
+                            if isSubscribing {
+                                ProgressView().tint(HelvetTheme.accentOnFill)
+                            } else {
+                                Text("Subscribe")
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.polarPrimary)
+                    .disabled(directRSSUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubscribing)
                 }
-                .padding(20)
             }
+            .padding(20)
+            .background(HelvetTheme.canvas.ignoresSafeArea())
             .navigationTitle("Add RSS Feed")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { showRSSSheet = false }
-                        .foregroundStyle(BrandTheme.textSecondary)
+                        .foregroundStyle(HelvetTheme.inkSecondary)
                 }
             }
         }

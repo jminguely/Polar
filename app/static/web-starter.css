@@ -1,4 +1,4 @@
-/* Helvet Web Starter — import after helvet-tokens.css */
+/* Helvet 2.0 Web Starter — import after helvet-tokens.css */
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -14,41 +14,49 @@ html, body {
   text-rendering: optimizeLegibility;
 }
 
+h1, h2, h3, .helvet-display {
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+}
+
 /* Mandatory tabular numerals for all numbers, dates, durations, and IDs */
 .tabular, time, data, td[data-numeric], .num {
   font-variant-numeric: tabular-nums;
 }
 
-/* Helvet Card */
+/* Helvet 2.0 Borderless Warm Stone Tonal Tile (20px radius, zero outline clutter) */
 .helvet-card {
   background: var(--helvet-surface);
-  border: var(--helvet-hairline-width) solid var(--helvet-hairline);
+  border: none;
   border-radius: var(--helvet-radius-card);
   box-shadow: var(--helvet-card-shadow);
 }
 
-/* 4-Tier Button Grammar */
+/* 4-Tier Full-Pill Capsule Button Grammar */
 .helvet-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  font: inherit;
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
   font-size: 0.875rem;
-  font-weight: 500;
-  padding: 7px 13px;
-  border-radius: var(--helvet-radius-control);
-  border: 1px solid transparent;
+  font-weight: 600;
+  padding: 9px 18px;
+  border-radius: var(--helvet-radius-pill);
+  border: none;
   cursor: pointer;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out, transform 120ms ease-out;
+  transition: background-color 120ms ease-out, opacity 120ms ease-out, transform 120ms ease-out;
 }
 .helvet-btn:active {
   transform: scale(0.985);
 }
+.helvet-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
 
 .helvet-btn-primary {
   background: var(--helvet-accent-fill);
-  color: #ffffff;
+  color: var(--helvet-accent-on-fill, #161614);
   font-weight: 600;
 }
 .helvet-btn-primary:hover {
@@ -58,7 +66,6 @@ html, body {
 .helvet-btn-secondary {
   background: var(--helvet-surface);
   color: var(--helvet-ink-primary);
-  border-color: var(--helvet-hairline);
 }
 .helvet-btn-secondary:hover {
   background: var(--helvet-surface-subtle);
@@ -69,28 +76,29 @@ html, body {
   color: var(--helvet-ink-secondary);
 }
 .helvet-btn-ghost:hover {
-  background: var(--helvet-surface-subtle);
+  background: var(--helvet-surface);
   color: var(--helvet-ink-primary);
 }
 
-/* Micro-Dot Status Pill */
+/* Helvet 2.0 Micro-Indicator Pill (borderless capsule + 6px rounded-square dot) */
 .helvet-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 8px;
+  padding: 4px 11px;
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
   font-size: 0.75rem;
-  font-weight: 500;
-  background: var(--helvet-surface-subtle);
-  border: 1px solid var(--helvet-hairline);
-  border-radius: 999px;
+  font-weight: 600;
+  background: var(--helvet-surface);
+  border: none;
+  border-radius: var(--helvet-radius-pill);
   color: var(--helvet-ink-primary);
 }
 .helvet-pill::before {
   content: "";
   width: var(--helvet-status-dot);
   height: var(--helvet-status-dot);
-  border-radius: 50%;
+  border-radius: 2px;
   background: var(--pill-dot, var(--helvet-info));
 }
 .helvet-pill[data-state="positive"] { --pill-dot: var(--helvet-positive); }

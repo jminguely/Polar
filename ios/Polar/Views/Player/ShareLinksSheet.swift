@@ -55,33 +55,28 @@ public struct ShareLinksSheet: View {
                 BrandTheme.bgPrimary.ignoresSafeArea()
 
                 VStack(alignment: .leading, spacing: 16) {
-                    // Header Card
+                    // Header Tile (No uppercase eyebrow)
                     HStack(spacing: 12) {
-                        AsyncArtworkView(urlString: target.artworkUrl, size: 54, cornerRadius: 12)
+                        AsyncArtworkView(urlString: target.artworkUrl, size: 52, isCircular: true)
 
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(target.isEpisode ? "SHARE EPISODE" : "SHARE PODCAST")
-                                .font(.system(size: 10, weight: .heavy))
-                                .tracking(1.1)
-                                .foregroundStyle(BrandTheme.cyan)
-
                             Text(target.episodeTitle ?? target.podcastTitle)
-                                .font(.system(size: 15, weight: .bold))
-                                .foregroundStyle(BrandTheme.textPrimary)
+                                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                                 .lineLimit(2)
 
                             if target.isEpisode {
                                 Text(target.podcastTitle)
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(BrandTheme.textSecondary)
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(HelvetTheme.inkSecondary)
                                     .lineLimit(1)
                             }
                         }
 
                         Spacer()
                     }
-                    .padding(12)
-                    .polarCard(cornerRadius: 16)
+                    .padding(14)
+                    .polarCard(cornerRadius: HelvetTheme.radiusCard)
 
                     if isLoading {
                         VStack(spacing: 12) {
@@ -149,23 +144,23 @@ public struct ShareLinksSheet: View {
 
         return HStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(style.color.opacity(0.16))
+                Circle()
+                    .fill(HelvetTheme.canvas)
                     .frame(width: 40, height: 40)
 
                 Image(systemName: style.icon)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(style.color)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(HelvetTheme.inkPrimary)
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.label)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(BrandTheme.textPrimary)
+                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .foregroundStyle(HelvetTheme.inkPrimary)
 
                 Text(shortDisplayURL(item.url))
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(BrandTheme.textMuted)
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(HelvetTheme.inkTertiary)
                     .lineLimit(1)
             }
 
@@ -188,50 +183,48 @@ public struct ShareLinksSheet: View {
                 }
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 12, weight: .bold))
+                    Image(systemName: isCopied ? "checkmark" : "doc.on.doc.fill")
+                        .font(.caption.weight(.bold))
                     if isCopied {
                         Text("Copied")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(.caption2, design: .rounded, weight: .bold))
                     }
                 }
-                .foregroundStyle(isCopied ? BrandTheme.emerald : BrandTheme.textSecondary)
-                .padding(.horizontal, 10)
+                .foregroundStyle(isCopied ? HelvetTheme.positive : HelvetTheme.inkPrimary)
+                .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(BrandTheme.bgSecondary)
-                .clipShape(Capsule())
+                .background(HelvetTheme.canvas, in: Capsule())
             }
             .buttonStyle(.plain)
 
-            // Native iOS Share Sheet (shares clean URL only)
+            // Native iOS Share Sheet
             if let shareURL = URL(string: item.url) {
                 ShareLink(item: shareURL) {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(HelvetTheme.accentOnFill)
-                        .frame(width: 34, height: 34)
-                        .background(HelvetTheme.accentFill)
-                        .clipShape(Circle())
+                        .frame(width: 36, height: 36)
+                        .background(HelvetTheme.accentFill, in: Circle())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(12)
-        .polarCard(cornerRadius: 14)
+        .padding(14)
+        .polarCard(cornerRadius: HelvetTheme.radiusCard)
     }
 
     private func serviceStyle(for service: String) -> (icon: String, color: Color) {
         switch service {
         case "apple_podcasts":
-            return ("antenna.radiowaves.left.and.right", Color.purple)
+            return ("antenna.radiowaves.left.and.right", HelvetTheme.inkPrimary)
         case "acast":
-            return ("waveform.circle.fill", Color.orange)
+            return ("waveform.circle.fill", HelvetTheme.inkPrimary)
         case "webpage":
-            return ("safari.fill", BrandTheme.cyan)
+            return ("safari.fill", HelvetTheme.inkPrimary)
         case "rss":
-            return ("dot.radiowaves.up.forward", BrandTheme.amber)
+            return ("dot.radiowaves.up.forward", HelvetTheme.inkPrimary)
         default:
-            return ("link", BrandTheme.cyan)
+            return ("link", HelvetTheme.inkPrimary)
         }
     }
 

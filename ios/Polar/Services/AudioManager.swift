@@ -586,6 +586,7 @@ public final class AudioManager {
             Task { @MainActor in
                 withAnimation(.easeInOut(duration: 0.35)) {
                     self.currentPalette = .default
+                    PolarAccentStore.shared.setPodcastAccent(nil)
                 }
             }
             return
@@ -595,6 +596,7 @@ public final class AudioManager {
             let palette = await ArtworkColorExtractor.shared.extractPalette(from: ep.podcastArtworkUrl)
             withAnimation(.easeInOut(duration: 0.35)) {
                 self.currentPalette = palette
+                PolarAccentStore.shared.setPodcastAccent(palette.resolvedAccent)
             }
         }
     }
@@ -653,6 +655,10 @@ public final class AudioManager {
         currentChapters = []
         currentEpisode = nil
         playbackSource = .standalone
+        currentPalette = .default
+        Task { @MainActor in
+            PolarAccentStore.shared.setPodcastAccent(nil)
+        }
 
         clearSavedProgress(for: active.episodeGuid)
         UserDefaults.standard.removeObject(forKey: kLastEpisodeKey)

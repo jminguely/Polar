@@ -169,44 +169,53 @@ public struct PodcastDetailView: View {
                     // Header Card
                     headerSection
 
-                    // Horizontal Filter Capsules & Persisted Asc/Desc Toggle
+                    // Horizontal Typographic Filter Strip & Persisted Asc/Desc Toggle
                     HStack(spacing: 10) {
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
+                            HStack(spacing: 16) {
                                 ForEach(FilterMode.allCases, id: \.self) { mode in
+                                    let isSelected = filterMode == mode
                                     Button {
                                         withAnimation(.easeInOut(duration: 0.18)) {
                                             filterMode = mode
                                         }
                                     } label: {
-                                        HStack(spacing: 4) {
-                                            if mode == .flow {
-                                                Image(systemName: "sparkles")
-                                                    .font(.system(size: 11, weight: .bold))
-                                            }
-                                            Text(mode.rawValue)
-                                            if mode == .downloaded {
-                                                let count = episodes.filter { downloadManager.isDownloaded(guid: $0.guid) }.count
-                                                if count > 0 {
-                                                    Text("(\(count))")
-                                                        .font(.system(size: 10, weight: .bold))
+                                        VStack(spacing: 5) {
+                                            HStack(spacing: 4) {
+                                                Text(mode.rawValue)
+                                                if mode == .downloaded {
+                                                    let count = episodes.filter { downloadManager.isDownloaded(guid: $0.guid) }.count
+                                                    if count > 0 {
+                                                        Text("\(count)")
+                                                            .monospacedDigit()
+                                                            .foregroundStyle(HelvetTheme.inkTertiary)
+                                                    }
                                                 }
                                             }
+                                            .font(.system(.subheadline, design: .rounded, weight: isSelected ? .bold : .medium))
+                                            .foregroundStyle(isSelected ? HelvetTheme.inkPrimary : HelvetTheme.inkSecondary)
+
+                                            MicroDot(isSelected ? HelvetTheme.accent : .clear, size: 5)
                                         }
-                                        .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(filterMode == mode ? HelvetTheme.inkPrimary : HelvetTheme.inkSecondary)
-                                        .padding(.horizontal, 13)
-                                        .padding(.vertical, 6)
-                                        .background(filterMode == mode ? HelvetTheme.selection : HelvetTheme.surfaceSubtle)
-                                        .clipShape(Capsule())
-                                        .overlay(
-                                            Capsule()
-                                                .stroke(filterMode == mode ? HelvetTheme.inkPrimary.opacity(0.35) : HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
-                                        )
+                                        .padding(.vertical, 2)
                                     }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("helvet.podcast.filter.\(mode.rawValue.lowercased())")
                                 }
                             }
+                            .padding(.trailing, 14)
                         }
+                        .mask(
+                            HStack(spacing: 0) {
+                                Color.black
+                                LinearGradient(
+                                    colors: [Color.black, Color.clear],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                                .frame(width: 22)
+                            }
+                        )
 
                         // Unified Asc/Desc Order Toggle (persisted to podcast.sync_order)
                         Button {
@@ -214,18 +223,19 @@ public struct PodcastDetailView: View {
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: isAscendingOrder ? "arrow.up" : "arrow.down")
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(.caption2.weight(.bold))
                                 Text(isAscendingOrder ? "Oldest" : "Newest")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(.system(.caption, design: .rounded, weight: .semibold))
                             }
-                            .foregroundStyle(BrandTheme.cyan)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(BrandTheme.bgSecondary)
-                            .clipShape(Capsule())
+                            .foregroundStyle(HelvetTheme.inkPrimary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(HelvetTheme.surface, in: Capsule())
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("helvet.podcast.sortOrder")
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 20)
 
                     // Episode Content (Flow View vs Filtered List)
                     if isLoading && episodes.isEmpty {
@@ -257,19 +267,25 @@ public struct PodcastDetailView: View {
                             .foregroundStyle(BrandTheme.textMuted)
                             .padding(.top, 40)
                     } else {
-                        LazyVStack(spacing: 10) {
-                            ForEach(sortedAndFilteredEpisodes) { ep in
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(sortedAndFilteredEpisodes.enumerated()), id: \.element.id) { index, ep in
                                 episodeCardItem(ep, fromFlow: false)
+                                if index < sortedAndFilteredEpisodes.count - 1 {
+                                    Rectangle()
+                                        .fill(HelvetTheme.hairline)
+                                        .frame(height: HelvetTheme.hairlineWidth)
+                                        .padding(.horizontal, 20)
+                                }
                             }
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 90)
+                        .padding(.bottom, 108)
                     }
                 }
             }
         }
         .navigationTitle(resolvedTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 10) {
@@ -284,7 +300,7 @@ public struct PodcastDetailView: View {
                     } label: {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(BrandTheme.cyan)
+                            .foregroundStyle(HelvetTheme.inkPrimary)
                     }
 
                     Menu {
@@ -319,18 +335,18 @@ public struct PodcastDetailView: View {
                             Button(role: .destructive) {
                                 showUnsubscribeConfirm = true
                             } label: {
-                                Label("Unsubscribe from Podcast", systemImage: "trash")
+                                Label("Unsubscribe from Podcast", systemImage: "trash.fill")
                             }
                         }
                     } label: {
                         if isUnsubscribing {
                             ProgressView()
-                                .tint(BrandTheme.cyan)
+                                .tint(HelvetTheme.inkPrimary)
                                 .scaleEffect(0.8)
                         } else {
-                            Image(systemName: "ellipsis.circle")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(BrandTheme.cyan)
+                            Image(systemName: "ellipsis.circle.fill")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                         }
                     }
                 }
@@ -380,44 +396,37 @@ public struct PodcastDetailView: View {
 
     private var headerSection: some View {
         VStack(spacing: 14) {
-            AsyncArtworkView(urlString: resolvedArtworkUrl, size: 140, cornerRadius: 20)
-                .shadow(color: BrandTheme.cyan.opacity(0.3), radius: 20, x: 0, y: 6)
+            AsyncArtworkView(urlString: resolvedArtworkUrl, size: 140, cornerRadius: 24)
 
             VStack(spacing: 6) {
                 Text(resolvedTitle)
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(BrandTheme.textPrimary)
+                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .foregroundStyle(HelvetTheme.inkPrimary)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 20)
 
                 if let author = resolvedAuthor, !author.isEmpty {
                     Text(author)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(BrandTheme.cyan)
+                        .font(.system(.subheadline, design: .rounded, weight: .medium))
+                        .foregroundStyle(HelvetTheme.inkSecondary)
                         .lineLimit(1)
                 }
 
-                HStack(spacing: 12) {
-                    Label("\(episodes.count) episodes", systemImage: "music.note.list")
+                HStack(spacing: 10) {
+                    Text("\(episodes.count) episodes")
+                        .monospacedDigit()
                     if listenedCount > 0 || isSubscribed {
-                        Label("\(listenedCount) listened", systemImage: "checkmark.circle")
+                        Text("·")
+                        Text("\(listenedCount) listened")
+                            .monospacedDigit()
                     }
                 }
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(BrandTheme.textSecondary)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(HelvetTheme.inkTertiary)
 
                 if isOffline {
-                    HStack(spacing: 4) {
-                        Image(systemName: "wifi.slash")
-                        Text("Offline Mode (Cached Data)")
-                    }
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(BrandTheme.amber)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(BrandTheme.amber.opacity(0.12))
-                    .clipShape(Capsule())
-                    .padding(.top, 2)
+                    HelvetStatusPill("Offline · Cached", kind: .warning)
+                        .padding(.top, 2)
                 }
             }
 
@@ -433,30 +442,25 @@ public struct PodcastDetailView: View {
                                 .scaleEffect(0.85)
                         } else {
                             Image(systemName: "plus.circle.fill")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.callout.weight(.semibold))
                         }
-                        Text(isSubscribing ? "Subscribing..." : "Subscribe to Podcast")
-                            .font(.system(size: 14, weight: .semibold))
+                        Text(isSubscribing ? "Subscribing…" : "Subscribe")
                     }
-                    .foregroundStyle(HelvetTheme.accentOnFill)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
-                    .background(HelvetTheme.accentFill)
-                    .clipShape(Capsule())
                 }
+                .buttonStyle(.polarPrimary)
                 .disabled(isSubscribing || resolvedFeedUrl.isEmpty)
-                .buttonStyle(.plain)
                 .padding(.horizontal, 24)
             }
 
-            // Optional expandable description when available (e.g. browsing from Search)
+            // Optional expandable description when available
             if let desc = resolvedDescription, !desc.isEmpty {
                 let cleaned = cleanHTML(desc)
                 if !cleaned.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(cleaned)
-                            .font(.system(size: 13))
-                            .foregroundStyle(BrandTheme.textSecondary)
+                            .font(.subheadline)
+                            .foregroundStyle(HelvetTheme.inkSecondary)
                             .lineLimit(isDescriptionExpanded ? nil : 3)
                             .multilineTextAlignment(.leading)
 
@@ -467,15 +471,15 @@ public struct PodcastDetailView: View {
                                 }
                             } label: {
                                 Text(isDescriptionExpanded ? "Show Less" : "Read More")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(BrandTheme.cyan)
+                                    .font(.system(.caption, design: .rounded, weight: .semibold))
+                                    .foregroundStyle(HelvetTheme.accent)
                             }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .polarCard(cornerRadius: 14)
-                    .padding(.horizontal, 16)
+                    .padding(16)
+                    .polarCard(cornerRadius: HelvetTheme.radiusCard)
+                    .padding(.horizontal, 20)
                 }
             }
         }
@@ -486,18 +490,23 @@ public struct PodcastDetailView: View {
 
     private var flowViewSection: some View {
         let flow = flowResult
-        return VStack(alignment: .leading, spacing: 18) {
+        return VStack(alignment: .leading, spacing: 22) {
             if flow.isEmpty {
                 VStack(spacing: 12) {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 40))
-                        .foregroundStyle(BrandTheme.emerald)
-                    Text("All Caught Up!")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(BrandTheme.textPrimary)
+                    ZStack {
+                        Circle()
+                            .fill(HelvetTheme.surface)
+                            .frame(width: 72, height: 72)
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.system(size: 30))
+                            .foregroundStyle(HelvetTheme.positive)
+                    }
+                    Text("All Caught Up")
+                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .foregroundStyle(HelvetTheme.inkPrimary)
                     Text("You've listened to or skipped every episode of this podcast.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(BrandTheme.textSecondary)
+                        .font(.subheadline)
+                        .foregroundStyle(HelvetTheme.inkSecondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 36)
                 }
@@ -506,64 +515,58 @@ public struct PodcastDetailView: View {
             } else {
                 // 1. Continue Listening (In-progress episodes, most recently played first)
                 if !flow.continueListening.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "clock.arrow.circlepath")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(BrandTheme.cyan)
-                            Text("CONTINUE LISTENING")
-                                .font(.system(size: 12, weight: .heavy))
-                                .tracking(1.2)
-                                .foregroundStyle(BrandTheme.textPrimary)
-                            Spacer()
-                        }
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Continue Listening")
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .foregroundStyle(HelvetTheme.inkPrimary)
+                            .padding(.horizontal, 20)
 
-                        VStack(spacing: 10) {
+                        VStack(spacing: 12) {
                             ForEach(flow.continueListening) { ep in
                                 flowResumeCard(ep)
                             }
                         }
+                        .padding(.horizontal, 20)
                     }
                 }
 
                 // 2. Up Next (episodes following the resumable episode in asc/desc order)
                 if !flow.upNext.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(BrandTheme.cyan)
-                            Text("UP NEXT")
-                                .font(.system(size: 12, weight: .heavy))
-                                .tracking(1.2)
-                                .foregroundStyle(BrandTheme.textPrimary)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("Up Next")
+                                .font(.system(.headline, design: .rounded, weight: .bold))
+                                .foregroundStyle(HelvetTheme.inkPrimary)
 
                             Text(isAscendingOrder ? "Oldest first" : "Newest first")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(isAscendingOrder ? BrandTheme.amber : BrandTheme.cyan)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background((isAscendingOrder ? BrandTheme.amber : BrandTheme.cyan).opacity(0.14))
-                                .clipShape(Capsule())
+                                .font(.caption)
+                                .foregroundStyle(HelvetTheme.inkTertiary)
 
                             Spacer()
 
                             Text("\(flow.upNext.count) left")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(BrandTheme.textMuted)
+                                .font(.caption.weight(.medium))
+                                .monospacedDigit()
+                                .foregroundStyle(HelvetTheme.inkTertiary)
                         }
+                        .padding(.horizontal, 20)
 
-                        LazyVStack(spacing: 10) {
-                            ForEach(flow.upNext) { ep in
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(flow.upNext.enumerated()), id: \.element.id) { index, ep in
                                 episodeCardItem(ep, fromFlow: true)
+                                if index < flow.upNext.count - 1 {
+                                    Rectangle()
+                                        .fill(HelvetTheme.hairline)
+                                        .frame(height: HelvetTheme.hairlineWidth)
+                                        .padding(.horizontal, 20)
+                                }
                             }
                         }
                     }
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 90)
+        .padding(.bottom, 108)
     }
 
     private func flowResumeCard(_ ep: APIEpisode) -> some View {
@@ -575,34 +578,29 @@ public struct PodcastDetailView: View {
         return Button {
             selectedEpisode = ep
         } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 5) {
-                        HStack(spacing: 6) {
-                            Image(systemName: isCurrent && audioManager.isPlaying ? "waveform" : "play.circle.fill")
-                                .font(.system(size: 11, weight: .bold))
-                            Text(isCurrent && audioManager.isPlaying ? "NOW PLAYING" : "RESUME AT \(formatTime(seconds: Int(savedProgress)))")
-                                .font(.system(size: 10, weight: .heavy))
-                                .tracking(0.8)
-                        }
-                        .foregroundStyle(BrandTheme.cyan)
-
                         Text(ep.title)
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(BrandTheme.textPrimary)
+                            .font(.system(.body, design: .rounded, weight: .bold))
+                            .foregroundStyle(HelvetTheme.inkPrimary)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: 6) {
+                            MicroDot(HelvetTheme.accent, size: 6)
+                            Text(isCurrent && audioManager.isPlaying ? "Playing" : "Resume \(formatTime(seconds: Int(savedProgress)))")
+                                .font(.system(.caption, design: .rounded, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(HelvetTheme.accent)
+
                             if let rem = remainingSecs {
+                                Text("·")
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
                                 Text("\(formatTime(seconds: rem)) left")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                    .foregroundStyle(BrandTheme.textSecondary)
-                            }
-                            if let pub = ep.pub_date, let date = SyncManager.parseServerDate(pub) {
-                                Text("• \(date.formatted(date: .abbreviated, time: .omitted))")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(BrandTheme.textMuted)
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(HelvetTheme.inkSecondary)
                             }
                         }
                     }
@@ -621,7 +619,7 @@ public struct PodcastDetailView: View {
                                 .fill(HelvetTheme.accentFill)
                                 .frame(width: 44, height: 44)
                             Image(systemName: isCurrent && audioManager.isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 17, weight: .semibold))
+                                .font(.system(size: 16, weight: .bold))
                                 .foregroundStyle(HelvetTheme.accentOnFill)
                                 .offset(x: isCurrent && audioManager.isPlaying ? 0 : 1)
                         }
@@ -633,7 +631,7 @@ public struct PodcastDetailView: View {
                     let pct = min(1.0, max(0.0, savedProgress / totalDur))
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(HelvetTheme.hairline)
+                            Capsule().fill(HelvetTheme.surfaceSubtle)
                             Capsule().fill(HelvetTheme.accent).frame(width: geo.size.width * CGFloat(pct))
                         }
                     }
@@ -641,11 +639,7 @@ public struct PodcastDetailView: View {
                 }
             }
             .padding(16)
-            .polarCard(cornerRadius: 16)
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(BrandTheme.cyan.opacity(0.55), lineWidth: 1.5)
-            )
+            .polarCard(cornerRadius: HelvetTheme.radiusCard)
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -798,19 +792,19 @@ public struct PodcastDetailView: View {
                     if hasResumeProgress {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
-                                Image(systemName: isCurrent && audioManager.isPlaying ? "waveform" : "clock.arrow.circlepath")
-                                    .font(.system(size: 10, weight: .bold))
+                                MicroDot(HelvetTheme.accent, size: 5)
                                 Text("Resume at \(formatTime(seconds: Int(savedProgress)))")
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(.caption.weight(.semibold))
+                                    .monospacedDigit()
                             }
-                            .foregroundStyle(BrandTheme.cyan)
+                            .foregroundStyle(HelvetTheme.accent)
 
                             if let totalDur = ep.durationSecs, totalDur > 0 {
                                 let pct = min(1.0, max(0.0, savedProgress / Double(totalDur)))
                                 GeometryReader { geo in
                                     ZStack(alignment: .leading) {
-                                        Capsule().fill(Color.white.opacity(0.12))
-                                        Capsule().fill(BrandTheme.cyan).frame(width: geo.size.width * CGFloat(pct))
+                                        Capsule().fill(HelvetTheme.surface)
+                                        Capsule().fill(HelvetTheme.accent).frame(width: geo.size.width * CGFloat(pct))
                                     }
                                 }
                                 .frame(height: 3)
@@ -829,24 +823,25 @@ public struct PodcastDetailView: View {
                         if let state = downloadState, case .downloading(let pct) = state {
                             ZStack {
                                 ProgressView()
-                                    .tint(BrandTheme.cyan)
+                                    .tint(HelvetTheme.inkPrimary)
                                     .scaleEffect(0.6)
                                 Text("\(Int(pct * 100))%")
                                     .font(.system(size: 8, weight: .bold))
-                                    .foregroundStyle(BrandTheme.cyan)
+                                    .monospacedDigit()
+                                    .foregroundStyle(HelvetTheme.inkSecondary)
                                     .offset(y: 14)
                             }
-                            .frame(width: 32, height: 32)
+                            .frame(width: 34, height: 34)
                         } else if isDownloaded {
                             Image(systemName: "arrow.down.circle.fill")
-                                .font(.system(size: 20))
-                                .foregroundStyle(BrandTheme.emerald)
-                                .frame(width: 32, height: 32)
+                                .font(.system(size: 18))
+                                .foregroundStyle(HelvetTheme.positive)
+                                .frame(width: 34, height: 34)
                         } else {
-                            Image(systemName: "arrow.down.circle")
-                                .font(.system(size: 20))
-                                .foregroundStyle(BrandTheme.textMuted)
-                                .frame(width: 32, height: 32)
+                            Image(systemName: "arrow.down.circle.fill")
+                                .font(.system(size: 18))
+                                .foregroundStyle(HelvetTheme.inkTertiary)
+                                .frame(width: 34, height: 34)
                         }
                     }
                     .buttonStyle(.plain)
@@ -858,16 +853,20 @@ public struct PodcastDetailView: View {
                             playEpisode(ep, startAt: -1, fromFlow: fromFlow)
                         }
                     } label: {
-                        Image(systemName: isCurrent && audioManager.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                            .font(.system(size: 32))
-                            .foregroundStyle(BrandTheme.cyan)
+                        Image(systemName: isCurrent && audioManager.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(isCurrent ? HelvetTheme.accentOnFill : HelvetTheme.inkPrimary)
+                            .offset(x: isCurrent && audioManager.isPlaying ? 0 : 1)
+                            .frame(width: 38, height: 38)
+                            .background(isCurrent ? HelvetTheme.accentFill : HelvetTheme.surface, in: Circle())
                     }
                     .buttonStyle(.plain)
                 }
             }
         }
-        .padding(14)
-        .polarCard(cornerRadius: 14)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .contentShape(Rectangle())
     }
 
     // MARK: - Data Loading & Lazy Persistence
@@ -885,6 +884,13 @@ public struct PodcastDetailView: View {
     }
 
     private func loadEpisodes() async {
+        #if DEBUG
+        if HelvetQALaunchConfig.current.isActive, !episodes.isEmpty {
+            isLoading = false
+            isOffline = false
+            return
+        }
+        #endif
         if episodes.isEmpty { isLoading = true }
         errorMessage = nil
         defer { isLoading = false }

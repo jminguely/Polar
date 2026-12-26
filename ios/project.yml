@@ -29,10 +29,35 @@ targets:
       ENABLE_PREVIEWS: YES
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+  PolarUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - PolarUITests
+    dependencies:
+      - target: Polar
+    settings:
+      PRODUCT_NAME: PolarUITests
+      PRODUCT_BUNDLE_IDENTIFIER: ch.minguely.polar.uitests
+      DEVELOPMENT_TEAM: 7Q735N778K
+      TARGETED_DEVICE_FAMILY: "1,2"
+      CODE_SIGN_STYLE: Automatic
+      TEST_TARGET_NAME: Polar
+      GENERATE_INFOPLIST_FILE: true
+
 schemes:
   Polar:
     build:
       targets:
         Polar: all
+        PolarUITests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - PolarUITests
+    archive:
+      config: Release

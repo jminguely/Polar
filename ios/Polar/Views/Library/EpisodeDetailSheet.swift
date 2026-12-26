@@ -75,24 +75,23 @@ public struct EpisodeDetailSheet: View {
                     VStack(alignment: .leading, spacing: 20) {
                         // Header: Artwork + Titles (Tappable to View Parent Podcast — works even when unsubscribed!)
                         NavigationLink(destination: PodcastDetailView(target: target)) {
-                            HStack(alignment: .top, spacing: 16) {
-                                AsyncArtworkView(urlString: target.artworkUrl, size: 84, cornerRadius: 16)
-                                    .shadow(color: BrandTheme.cyan.opacity(0.2), radius: 10, x: 0, y: 4)
+                            HStack(alignment: .top, spacing: 14) {
+                                AsyncArtworkView(urlString: target.artworkUrl, size: 78, cornerRadius: 18)
 
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack(spacing: 4) {
                                         Text(target.title)
-                                            .font(.system(size: 13, weight: .bold))
-                                            .foregroundStyle(BrandTheme.cyan)
+                                            .font(.system(.caption, design: .rounded, weight: .semibold))
+                                            .foregroundStyle(HelvetTheme.accent)
                                             .lineLimit(1)
                                         Image(systemName: "chevron.right")
-                                            .font(.system(size: 10, weight: .bold))
-                                            .foregroundStyle(BrandTheme.cyan.opacity(0.8))
+                                            .font(.caption2.weight(.bold))
+                                            .foregroundStyle(HelvetTheme.inkTertiary)
                                     }
 
                                     Text(episode.title)
-                                        .font(.system(size: 17, weight: .bold))
-                                        .foregroundStyle(BrandTheme.textPrimary)
+                                        .font(.system(.title3, design: .rounded, weight: .bold))
+                                        .foregroundStyle(HelvetTheme.inkPrimary)
                                         .lineLimit(3)
                                         .multilineTextAlignment(.leading)
                                 }
@@ -100,60 +99,42 @@ public struct EpisodeDetailSheet: View {
                         }
                         .buttonStyle(.plain)
 
-                        // Metadata Badges
+                        // Metadata Pills (Borderless Warm Stone)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 if let dur = episode.durationSecs {
-                                    Label(formatTime(seconds: dur), systemImage: "clock")
-                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                        .foregroundStyle(BrandTheme.textSecondary)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(BrandTheme.bgSecondary)
-                                        .clipShape(Capsule())
+                                    Label(formatTime(seconds: dur), systemImage: "clock.fill")
+                                        .font(.system(.caption, design: .rounded, weight: .semibold))
+                                        .monospacedDigit()
+                                        .foregroundStyle(HelvetTheme.inkSecondary)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6)
+                                        .background(HelvetTheme.surface, in: Capsule())
                                 }
 
                                 if let pub = episode.pub_date, let date = SyncManager.parseServerDate(pub) {
                                     Label(date.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundStyle(BrandTheme.textSecondary)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(BrandTheme.bgSecondary)
-                                        .clipShape(Capsule())
+                                        .font(.system(.caption, design: .rounded, weight: .medium))
+                                        .monospacedDigit()
+                                        .foregroundStyle(HelvetTheme.inkSecondary)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6)
+                                        .background(HelvetTheme.surface, in: Capsule())
                                 }
 
                                 if isPlayed && !isSkipped {
-                                    Label("Listened", systemImage: "checkmark.circle.fill")
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundStyle(BrandTheme.emerald)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(BrandTheme.emerald.opacity(0.12))
-                                        .clipShape(Capsule())
+                                    HelvetStatusPill("Listened", kind: .positive)
                                 } else if isSkipped {
-                                    Label("Skipped", systemImage: "slash.circle.fill")
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundStyle(BrandTheme.amber)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(BrandTheme.amber.opacity(0.15))
-                                        .clipShape(Capsule())
+                                    HelvetStatusPill("Skipped", kind: .warning)
                                 }
 
                                 if downloadManager.isDownloaded(guid: episode.guid) {
-                                    Label("Downloaded", systemImage: "arrow.down.circle.fill")
-                                        .font(.system(size: 11, weight: .semibold))
-                                        .foregroundStyle(BrandTheme.cyan)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(BrandTheme.cyan.opacity(0.15))
-                                        .clipShape(Capsule())
+                                    HelvetStatusPill("Offline", kind: .positive)
                                 }
                             }
                         }
 
-                        // Playback Action Buttons (Resume vs Play from Start)
+                        // Primary Playback Action Buttons (Full-Pill Capsule)
                         let savedProgress = currentProgress
                         if savedProgress > 10 && !(isPlayed || isSkipped) {
                             HStack(spacing: 10) {
@@ -163,37 +144,21 @@ public struct EpisodeDetailSheet: View {
                                 } label: {
                                     HStack(spacing: 6) {
                                         Image(systemName: "play.fill")
-                                            .font(.system(size: 13, weight: .bold))
+                                            .font(.subheadline.weight(.bold))
                                         Text("Resume (\(formatTime(seconds: Int(savedProgress))))")
-                                            .font(.system(size: 14, weight: .semibold))
                                             .monospacedDigit()
                                     }
-                                    .foregroundStyle(HelvetTheme.accentOnFill)
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
-                                    .background(HelvetTheme.accentFill)
-                                    .clipShape(Capsule())
                                 }
+                                .buttonStyle(.polarPrimary)
 
                                 Button {
                                     playEpisode(startAt: 0)
                                     dismiss()
                                 } label: {
-                                    HStack(spacing: 5) {
-                                        Image(systemName: "backward.end.fill")
-                                            .font(.system(size: 12, weight: .bold))
-                                        Text("From Start")
-                                            .font(.system(size: 13, weight: .semibold))
-                                    }
-                                    .foregroundStyle(BrandTheme.textPrimary)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 12)
-                                    .background(BrandTheme.bgCard)
-                                    .clipShape(Capsule())
-                                    .overlay(
-                                        Capsule().stroke(BrandTheme.border, lineWidth: 1)
-                                    )
+                                    Label("Start", systemImage: "backward.end.fill")
                                 }
+                                .buttonStyle(.polarSecondary)
                             }
                         } else {
                             Button {
@@ -202,16 +167,12 @@ public struct EpisodeDetailSheet: View {
                             } label: {
                                 HStack(spacing: 6) {
                                     Image(systemName: "play.fill")
-                                        .font(.system(size: 13, weight: .bold))
-                                    Text("Play")
-                                        .font(.system(size: 14, weight: .semibold))
+                                        .font(.subheadline.weight(.bold))
+                                    Text("Play Episode")
                                 }
-                                .foregroundStyle(HelvetTheme.accentOnFill)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                                .background(HelvetTheme.accentFill)
-                                .clipShape(Capsule())
                             }
+                            .buttonStyle(.polarPrimary)
                         }
 
                         // Queue Controls: Play Next & Add/Remove Queue
@@ -219,108 +180,77 @@ public struct EpisodeDetailSheet: View {
                             Button {
                                 enqueueEpisode(playNext: true)
                             } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "text.insert")
-                                        .font(.system(size: 12, weight: .bold))
-                                    Text("Play Next")
-                                        .font(.system(size: 13, weight: .semibold))
-                                }
-                                .foregroundStyle(BrandTheme.cyan)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(BrandTheme.bgCard)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule().stroke(BrandTheme.cyan.opacity(0.4), lineWidth: 1)
-                                )
+                                Label("Play Next", systemImage: "text.insert")
+                                    .frame(maxWidth: .infinity)
                             }
+                            .buttonStyle(.polarSecondary)
 
                             Button {
                                 toggleQueue()
                             } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: isQueued ? "checkmark" : "plus")
-                                        .font(.system(size: 12, weight: .bold))
-                                    Text(isQueued ? "In Queue" : "Add to Queue")
-                                        .font(.system(size: 13, weight: .semibold))
-                                }
-                                .foregroundStyle(isQueued ? BrandTheme.emerald : BrandTheme.textPrimary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(BrandTheme.bgCard)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule().stroke(isQueued ? BrandTheme.emerald.opacity(0.5) : BrandTheme.border, lineWidth: 1)
-                                )
+                                Label(isQueued ? "In Queue" : "Add to Queue", systemImage: isQueued ? "checkmark.circle.fill" : "plus.circle.fill")
+                                    .frame(maxWidth: .infinity)
                             }
+                            .buttonStyle(.polarSecondary)
                         }
 
-                        // Secondary Actions: Listened, Download, Skip, Playlist
+                        // Secondary Actions: Listened, Download, Skip
                         HStack(spacing: 8) {
                             Button {
                                 toggleListened()
                             } label: {
-                                HStack(spacing: 4) {
+                                HStack(spacing: 5) {
                                     Image(systemName: isPlayed ? "checkmark.circle.fill" : "checkmark.circle")
-                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(isPlayed ? HelvetTheme.positive : HelvetTheme.inkPrimary)
                                     Text(isPlayed ? "Listened" : "Listen")
-                                        .font(.system(size: 12, weight: .semibold))
                                 }
-                                .foregroundStyle(isPlayed ? BrandTheme.emerald : BrandTheme.textPrimary)
+                                .font(.system(.caption, design: .rounded, weight: .semibold))
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(BrandTheme.bgCard)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule().stroke(isPlayed ? BrandTheme.emerald.opacity(0.5) : BrandTheme.border, lineWidth: 1)
-                                )
+                                .padding(.vertical, 11)
+                                .background(HelvetTheme.surface, in: Capsule())
                             }
+                            .buttonStyle(.plain)
 
                             Button {
                                 toggleDownload()
                             } label: {
-                                HStack(spacing: 4) {
+                                HStack(spacing: 5) {
                                     if let state = downloadManager.downloadStates[episode.guid], case .downloading(let pct) = state {
                                         ProgressView()
-                                            .tint(BrandTheme.cyan)
+                                            .tint(HelvetTheme.inkPrimary)
                                             .scaleEffect(0.6)
                                         Text("\(Int(pct * 100))%")
-                                            .font(.system(size: 11, weight: .bold))
+                                            .monospacedDigit()
                                     } else {
                                         Image(systemName: downloadManager.isDownloaded(guid: episode.guid) ? "arrow.down.circle.fill" : "arrow.down.circle")
-                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundStyle(downloadManager.isDownloaded(guid: episode.guid) ? HelvetTheme.positive : HelvetTheme.inkPrimary)
                                         Text(downloadManager.isDownloaded(guid: episode.guid) ? "Offline" : "Download")
-                                            .font(.system(size: 12, weight: .semibold))
                                     }
                                 }
-                                .foregroundStyle(downloadManager.isDownloaded(guid: episode.guid) ? BrandTheme.emerald : BrandTheme.textPrimary)
+                                .font(.system(.caption, design: .rounded, weight: .semibold))
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(BrandTheme.bgCard)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule().stroke(BrandTheme.border, lineWidth: 1)
-                                )
+                                .padding(.vertical, 11)
+                                .background(HelvetTheme.surface, in: Capsule())
                             }
+                            .buttonStyle(.plain)
 
                             Button {
                                 toggleSkip()
                             } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: isSkipped ? "arrow.uturn.backward" : "slash.circle")
-                                        .font(.system(size: 11, weight: .bold))
+                                HStack(spacing: 5) {
+                                    Image(systemName: isSkipped ? "arrow.uturn.backward" : "slash.circle.fill")
+                                        .foregroundStyle(isSkipped ? HelvetTheme.accent : HelvetTheme.warning)
                                     Text(isSkipped ? "Unskip" : "Skip")
-                                        .font(.system(size: 12, weight: .semibold))
                                 }
-                                .foregroundStyle(isSkipped ? BrandTheme.cyan : BrandTheme.amber)
+                                .font(.system(.caption, design: .rounded, weight: .semibold))
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(BrandTheme.bgCard)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule().stroke(BrandTheme.border, lineWidth: 1)
-                                )
+                                .padding(.vertical, 11)
+                                .background(HelvetTheme.surface, in: Capsule())
                             }
+                            .buttonStyle(.plain)
                         }
 
                         // Playlist & Share Row
@@ -328,87 +258,61 @@ public struct EpisodeDetailSheet: View {
                             Button {
                                 showAddToPlaylistSheet = true
                             } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "music.note.list")
-                                        .font(.system(size: 13, weight: .bold))
-                                    Text("Add to Playlist")
-                                        .font(.system(size: 13, weight: .semibold))
-                                }
-                                .foregroundStyle(HelvetTheme.inkPrimary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(HelvetTheme.surface)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule().stroke(BrandTheme.border, lineWidth: 1)
-                                )
+                                Label("Add to Playlist", systemImage: "music.note.list")
+                                    .frame(maxWidth: .infinity)
                             }
+                            .buttonStyle(.polarSecondary)
 
                             Button {
                                 showShareSheet = true
                             } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "square.and.arrow.up")
-                                        .font(.system(size: 13, weight: .bold))
-                                    Text("Share")
-                                        .font(.system(size: 13, weight: .semibold))
-                                }
-                                .foregroundStyle(BrandTheme.cyan)
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 10)
-                                .background(BrandTheme.bgCard)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule().stroke(BrandTheme.border, lineWidth: 1)
-                                )
+                                Label("Share", systemImage: "square.and.arrow.up")
                             }
+                            .buttonStyle(.polarSecondary)
                         }
 
                         // Go to Podcast
                         NavigationLink(destination: PodcastDetailView(target: target)) {
                             HStack(spacing: 10) {
-                                Image(systemName: "radio")
-                                    .font(.system(size: 14, weight: .bold))
-                                    .foregroundStyle(BrandTheme.cyan)
+                                Image(systemName: "radio.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(HelvetTheme.inkPrimary)
 
-                                Text("View All Episodes of \(target.title)")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(BrandTheme.textPrimary)
+                                Text("All Episodes of \(target.title)")
+                                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                    .foregroundStyle(HelvetTheme.inkPrimary)
                                     .lineLimit(1)
 
                                 Spacer()
 
                                 Image(systemName: "chevron.right")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(BrandTheme.cyan.opacity(0.8))
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 12)
-                            .background(BrandTheme.bgSecondary)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 14)
+                            .polarCard(cornerRadius: HelvetTheme.radiusCard)
                         }
                         .buttonStyle(.plain)
 
-                        Divider().background(BrandTheme.border)
-
-                        // Episode Description
+                        // Episode Description (No uppercase kicker)
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("EPISODE DESCRIPTION")
-                                .font(.system(size: 11, weight: .bold))
-                                .tracking(1.2)
-                                .foregroundStyle(BrandTheme.textMuted)
+                            Text("Episode Notes")
+                                .font(.system(.headline, design: .rounded, weight: .bold))
+                                .foregroundStyle(HelvetTheme.inkPrimary)
 
                             if !cleanedDescription.isEmpty {
                                 Text(cleanedDescription)
-                                    .font(.system(size: 14, weight: .regular))
+                                    .font(.subheadline)
                                     .lineSpacing(4)
-                                    .foregroundStyle(BrandTheme.textPrimary)
+                                    .foregroundStyle(HelvetTheme.inkSecondary)
                             } else {
                                 Text("No description available for this episode.")
-                                    .font(.system(size: 14))
-                                    .foregroundStyle(BrandTheme.textMuted)
+                                    .font(.subheadline)
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
                             }
                         }
+                        .padding(.top, 4)
                     }
                     .padding(20)
                     .padding(.bottom, 40)
@@ -421,7 +325,7 @@ public struct EpisodeDetailSheet: View {
                     Button("Done") {
                         dismiss()
                     }
-                    .foregroundStyle(BrandTheme.cyan)
+                    .foregroundStyle(HelvetTheme.inkPrimary)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -429,7 +333,7 @@ public struct EpisodeDetailSheet: View {
                     } label: {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(BrandTheme.cyan)
+                            .foregroundStyle(HelvetTheme.inkPrimary)
                     }
                 }
             }

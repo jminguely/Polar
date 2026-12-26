@@ -7,49 +7,65 @@ public struct StatsDashboardView: View {
     @State private var overview: APIStatsOverview?
     @State private var topPodcasts: [APITopPodcast] = []
     @State private var completionRates: [APICompletionRate] = []
-    @State private var selectedPeriod: String = "all"
+    @State private var selectedPeriod: StatsPeriod = .all
     @State private var isLoading: Bool = true
     @State private var errorMessage: String?
+
+    public enum StatsPeriod: String, CaseIterable, Hashable {
+        case all = "all"
+        case year = "year"
+        case month = "month"
+
+        var label: String {
+            switch self {
+            case .all: return "All Time"
+            case .year: return "Year"
+            case .month: return "Month"
+            }
+        }
+    }
 
     public init() {}
 
     public var body: some View {
         NavigationStack {
             ZStack {
-                BrandTheme.bgPrimary.ignoresSafeArea()
+                HelvetTheme.canvas.ignoresSafeArea()
 
                 if isLoading {
-                    ProgressView("Analyzing your listening journal...")
-                        .tint(BrandTheme.cyan)
-                        .foregroundStyle(BrandTheme.textSecondary)
+                    ProgressView("Analyzing listening journal…")
+                        .tint(HelvetTheme.inkPrimary)
+                        .foregroundStyle(HelvetTheme.inkSecondary)
                 } else if let error = errorMessage {
-                    VStack(spacing: 12) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.system(size: 36))
-                            .foregroundStyle(BrandTheme.amber)
+                    VStack(spacing: 14) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 32))
+                            .foregroundStyle(HelvetTheme.warning)
                         Text(error)
-                            .font(.system(size: 14))
-                            .foregroundStyle(BrandTheme.textSecondary)
+                            .font(.subheadline)
+                            .foregroundStyle(HelvetTheme.inkSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 28)
                         Button("Retry") { Task { await loadStats() } }
-                            .foregroundStyle(BrandTheme.cyan)
+                            .buttonStyle(.polarSecondary)
                     }
                 } else {
                     ScrollView {
-                        VStack(spacing: 20) {
-                            // 1. KPI Cards Grid
+                        VStack(spacing: 24) {
+                            // 1. Compact Centered Helvet 2.0 Stat Tiles
                             if let ov = overview {
-                                kpiGrid(ov)
+                                kpiRow(ov)
                             }
 
-                            // 2. Top Podcasts Bar Chart
-                            topPodcastsCard
+                            // 2. Top Podcasts Bar Chart + Custom Pill Switcher
+                            topPodcastsSection
 
                             // 3. Listening Completion Rates
-                            completionRatesCard
+                            completionRatesSection
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 20)
                         .padding(.top, 16)
-                        .padding(.bottom, 40)
+                        .padding(.bottom, 44)
                     }
                     .refreshable {
                         await loadStats()
@@ -63,7 +79,9 @@ public struct StatsDashboardView: View {
                     Button("Done") {
                         dismiss()
                     }
+                    .font(.system(.callout, design: .rounded, weight: .semibold))
                     .foregroundStyle(HelvetTheme.inkPrimary)
+                    .accessibilityIdentifier("helvet.stats.done")
                 }
             }
             .task {
@@ -72,187 +90,136 @@ public struct StatsDashboardView: View {
         }
     }
 
-    // MARK: - KPI Grid
-    private func kpiGrid(_ ov: APIStatsOverview) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            statCard(
-                title: "TOTAL LISTENED",
-                value: String(format: "%.1f", ov.total_hours_listened),
-                unit: "hours",
+    // MARK: - Compact Centered KPI Stat Tiles (maxWidth 112pt)
+
+    private func kpiRow(_ ov: APIStatsOverview) -> some View {
+        let total = ov.total_episodes_listened + ov.total_episodes_skipped + ov.total_episodes_abandoned
+        let completionPct = total > 0 ? Int((Double(ov.total_episodes_listened) / Double(total)) * 100) : 100
+
+        return HStack(spacing: 10) {
+            HelvetStatTile(
                 icon: "headphones",
-                color: BrandTheme.cyan
+                value: String(format: "%.1fh", ov.total_hours_listened),
+                label: "Listened",
+                accentDot: HelvetTheme.accent
             )
-
-            statCard(
-                title: "EPISODES",
+            HelvetStatTile(
+                icon: "checkmark.circle",
                 value: "\(ov.total_episodes_listened)",
-                unit: "completed",
-                icon: "checkmark.circle.fill",
-                color: BrandTheme.emerald
+                label: "Completed"
             )
-
-            statCard(
-                title: "SHOWS TRACKED",
-                value: "\(ov.total_podcasts_tracked)",
-                unit: "podcasts",
-                icon: "waveform",
-                color: BrandTheme.indigo
-            )
-
-            let completionPct: Int = {
-                let total = ov.total_episodes_listened + ov.total_episodes_skipped + ov.total_episodes_abandoned
-                return total > 0 ? Int((Double(ov.total_episodes_listened) / Double(total)) * 100) : 100
-            }()
-            statCard(
-                title: "COMPLETION",
+            HelvetStatTile(
+                icon: "chart.pie",
                 value: "\(completionPct)%",
-                unit: "\(ov.total_episodes_skipped) skipped",
-                icon: "chart.pie.fill",
-                color: BrandTheme.amber
+                label: "\(ov.total_episodes_skipped) skipped"
             )
         }
+        .frame(maxWidth: .infinity)
     }
 
-    private func statCard(title: String, value: String, unit: String, icon: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title)
-                    .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.8)
-                    .foregroundStyle(HelvetTheme.inkTertiary)
-                Spacer()
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(HelvetTheme.inkTertiary)
-            }
+    // MARK: - Top Podcasts Section
 
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value)
-                    .font(.system(size: 24, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(HelvetTheme.inkPrimary)
-                Text(unit)
-                    .font(.system(size: 11, weight: .medium))
-                    .monospacedDigit()
-                    .foregroundStyle(HelvetTheme.inkSecondary)
-            }
-        }
-        .padding(14)
-        .polarCard(cornerRadius: HelvetTheme.radiusCard)
-    }
-
-    // MARK: - Top Podcasts Card
-    private var topPodcastsCard: some View {
+    private var topPodcastsSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("TOP PODCASTS")
-                        .font(.system(size: 11, weight: .semibold))
-                        .tracking(0.8)
-                        .foregroundStyle(HelvetTheme.inkTertiary)
-                    Text("By hours listened")
-                        .font(.system(size: 13))
-                        .foregroundStyle(BrandTheme.textSecondary)
-                }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Top Podcasts")
+                    .font(.system(.headline, design: .rounded, weight: .bold))
+                    .foregroundStyle(HelvetTheme.inkPrimary)
 
-                Spacer()
-
-                // Period Picker
-                Picker("Period", selection: $selectedPeriod) {
-                    Text("All Time").tag("all")
-                    Text("Year").tag("year")
-                    Text("Month").tag("month")
-                }
-                .pickerStyle(.menu)
-                .tint(HelvetTheme.inkPrimary)
+                HelvetPillSwitcher(
+                    selection: $selectedPeriod,
+                    items: StatsPeriod.allCases.map {
+                        .init(value: $0, label: $0.label, accessibilityID: "helvet.stats.period.\($0.rawValue)")
+                    },
+                    onSurfaceBackground: true
+                )
                 .onChange(of: selectedPeriod) { _, newPeriod in
-                    Task { await loadTopPodcasts(period: newPeriod) }
+                    Task { await loadTopPodcasts(period: newPeriod.rawValue) }
                 }
             }
 
             if topPodcasts.isEmpty {
                 Text("No listening activity recorded for this period.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(BrandTheme.textMuted)
+                    .font(.subheadline)
+                    .foregroundStyle(HelvetTheme.inkTertiary)
                     .padding(.vertical, 16)
             } else {
-                Chart(topPodcasts.prefix(6)) { item in
-                    BarMark(
-                        x: .value("Hours", item.hours_listened),
-                        y: .value("Podcast", item.title.count > 22 ? String(item.title.prefix(20)) + "…" : item.title)
-                    )
-                    .foregroundStyle(HelvetTheme.inkPrimary)
-                    .cornerRadius(4)
-                    .annotation(position: .trailing) {
-                        Text(String(format: "%.1fh", item.hours_listened))
-                            .font(.system(size: 10, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(HelvetTheme.inkSecondary)
-                    }
-                }
-                .chartYAxis {
-                    AxisMarks { value in
-                        AxisValueLabel {
-                            if let str = value.as(String.self) {
-                                Text(str)
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(BrandTheme.textPrimary)
+                let maxHours = max(0.1, topPodcasts.prefix(6).map(\.hours_listened).max() ?? 1.0)
+                VStack(spacing: 14) {
+                    ForEach(Array(topPodcasts.prefix(6).enumerated()), id: \.element.id) { index, item in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(item.title)
+                                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                    .foregroundStyle(HelvetTheme.inkPrimary)
+                                    .lineLimit(1)
+
+                                Spacer(minLength: 8)
+
+                                Text(String(format: "%.1fh", item.hours_listened))
+                                    .font(.caption.weight(.semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(HelvetTheme.inkSecondary)
                             }
+
+                            GeometryReader { geo in
+                                let fraction = min(1.0, max(0.04, item.hours_listened / maxHours))
+                                ZStack(alignment: .leading) {
+                                    Capsule()
+                                        .fill(HelvetTheme.surfaceSubtle)
+                                    Capsule()
+                                        .fill(index == 0 ? HelvetTheme.accent : HelvetTheme.inkPrimary)
+                                        .frame(width: max(8, geo.size.width * CGFloat(fraction)))
+                                }
+                            }
+                            .frame(height: 7)
                         }
                     }
                 }
-                .chartXAxis {
-                    AxisMarks(position: .bottom)
-                }
-                .frame(height: CGFloat(max(180, min(6, topPodcasts.count) * 36)))
             }
         }
-        .padding(16)
-        .polarCard(cornerRadius: 18)
+        .padding(18)
+        .polarCard(cornerRadius: HelvetTheme.radiusCard)
     }
 
-    // MARK: - Completion Rates Card
-    private var completionRatesCard: some View {
+    // MARK: - Completion Rates Section
+
+    private var completionRatesSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("SUBSCRIPTION COMPLETION")
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(0.8)
-                    .foregroundStyle(HelvetTheme.inkTertiary)
-                Text("How caught up you are on subscribed shows")
-                    .font(.system(size: 13))
-                    .foregroundStyle(BrandTheme.textSecondary)
-            }
+            Text("Subscription Completion")
+                .font(.system(.headline, design: .rounded, weight: .bold))
+                .foregroundStyle(HelvetTheme.inkPrimary)
 
             if completionRates.isEmpty {
                 Text("No active subscriptions.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(BrandTheme.textMuted)
+                    .font(.subheadline)
+                    .foregroundStyle(HelvetTheme.inkTertiary)
             } else {
-                VStack(spacing: 12) {
+                VStack(spacing: 14) {
                     ForEach(completionRates.prefix(8)) { sub in
                         VStack(spacing: 6) {
                             HStack {
                                 Text(sub.title)
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(BrandTheme.textPrimary)
+                                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                    .foregroundStyle(HelvetTheme.inkPrimary)
                                     .lineLimit(1)
 
                                 Spacer()
 
-                                Text("\(sub.listened_episodes)/\(sub.total_feed_episodes) (\(Int(sub.completion_rate_pct))%)")
-                                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                                    .foregroundStyle(BrandTheme.textSecondary)
+                                Text("\(sub.listened_episodes)/\(sub.total_feed_episodes) · \(Int(sub.completion_rate_pct))%")
+                                    .font(.caption.weight(.medium))
+                                    .monospacedDigit()
+                                    .foregroundStyle(HelvetTheme.inkSecondary)
                             }
 
                             GeometryReader { geo in
                                 ZStack(alignment: .leading) {
                                     Capsule()
-                                        .fill(BrandTheme.bgSecondary)
+                                        .fill(HelvetTheme.surfaceSubtle)
                                         .frame(height: 6)
 
                                     Capsule()
-                                        .fill(sub.completion_rate_pct >= 80 ? HelvetTheme.positive : HelvetTheme.inkPrimary)
+                                        .fill(sub.completion_rate_pct >= 80 ? HelvetTheme.positive : HelvetTheme.accent)
                                         .frame(width: max(6, geo.size.width * CGFloat(sub.completion_rate_pct / 100.0)), height: 6)
                                 }
                             }
@@ -262,17 +229,28 @@ public struct StatsDashboardView: View {
                 }
             }
         }
-        .padding(16)
-        .polarCard(cornerRadius: 18)
+        .padding(18)
+        .polarCard(cornerRadius: HelvetTheme.radiusCard)
     }
 
     // MARK: - Networking
+
     private func loadStats() async {
+        #if DEBUG
+        if HelvetQALaunchConfig.current.isActive {
+            overview = HelvetQAFixtures.sampleStatsOverview
+            topPodcasts = HelvetQAFixtures.sampleTopPodcasts
+            completionRates = HelvetQAFixtures.sampleCompletionRates
+            isLoading = false
+            return
+        }
+        #endif
+
         isLoading = true
         defer { isLoading = false }
         do {
             async let fetchOv = APIClient.shared.fetchStatsOverview()
-            async let fetchTop = APIClient.shared.fetchTopPodcasts(period: selectedPeriod, limit: 10)
+            async let fetchTop = APIClient.shared.fetchTopPodcasts(period: selectedPeriod.rawValue, limit: 10)
             async let fetchComp = APIClient.shared.fetchCompletionRates()
 
             let (ov, top, comp) = try await (fetchOv, fetchTop, fetchComp)
@@ -285,6 +263,11 @@ public struct StatsDashboardView: View {
     }
 
     private func loadTopPodcasts(period: String) async {
+        #if DEBUG
+        if HelvetQALaunchConfig.current.isActive {
+            return
+        }
+        #endif
         do {
             topPodcasts = try await APIClient.shared.fetchTopPodcasts(period: period, limit: 10)
         } catch {

@@ -36,8 +36,14 @@ public actor ArtworkColorExtractor {
         }
 
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
-            guard let image = UIImage(data: data) else {
+            let image: UIImage?
+            if url.isFileURL {
+                image = UIImage(contentsOfFile: url.path)
+            } else {
+                let (data, _) = try await URLSession.shared.data(from: url)
+                image = UIImage(data: data)
+            }
+            guard let image else {
                 return .default
             }
 
@@ -153,12 +159,19 @@ public actor ArtworkColorExtractor {
         }
 
         let accentRGB: (r: Double, g: Double, b: Double)
+        let resolvedAccent: PolarAccent?
         if let bestAccent = bestAccentSample, bestAccent.s >= 0.25 {
-            accentRGB = (bestAccent.r, bestAccent.g, bestAccent.b)
+            let calibrated = calibrateHelvetAccent(h: bestAccent.h, s: bestAccent.s, v: bestAccent.v)
+            resolvedAccent = calibrated
+            accentRGB = (calibrated.darkRGB.0, calibrated.darkRGB.1, calibrated.darkRGB.2)
+        } else if domS >= 0.25 {
+            let calibrated = calibrateHelvetAccent(h: domH, s: domS, v: domV)
+            resolvedAccent = calibrated
+            accentRGB = (calibrated.darkRGB.0, calibrated.darkRGB.1, calibrated.darkRGB.2)
         } else {
-            // Algorithmic fallback: split-complementary or saturated boost
-            let tunedAccentH = (domH + 0.33).truncatingRemainder(dividingBy: 1.0)
-            accentRGB = hsbToRgb(h: tunedAccentH, s: max(0.65, domS), b: max(0.75, domV))
+            // Monochrome or near-neutral artwork -> fall back cleanly to Polar Electric Cyan
+            resolvedAccent = nil
+            accentRGB = (34.0 / 255.0, 211.0 / 255.0, 238.0 / 255.0)
         }
 
         // Find 30% secondary / complementary color
@@ -213,21 +226,77 @@ public actor ArtworkColorExtractor {
         let isBackgroundLight = false
 
         // Compute high-contrast control color on top of Accent
-        let accentLuminance = relativeLuminance(r: accentRGB.r, g: accentRGB.g, b: accentRGB.b)
-        let accentBlackContrast = contrastRatio(l1: accentLuminance, l2: 0.0)
-        let accentWhiteContrast = contrastRatio(l1: accentLuminance, l2: 1.0)
-        let controlOnAccent: Color = accentBlackContrast >= accentWhiteContrast ? Color.black : Color.white
+        let controlOnAccent: Color
+        if let resolvedAccent {
+            controlOnAccent = resolvedAccent.onFill
+        } else {
+            let accentLuminance = relativeLuminance(r: accentRGB.r, g: accentRGB.g, b: accentRGB.b)
+            let accentBlackContrast = contrastRatio(l1: accentLuminance, l2: 0.0)
+            let accentWhiteContrast = contrastRatio(l1: accentLuminance, l2: 1.0)
+            controlOnAccent = accentBlackContrast >= accentWhiteContrast ? Color(red: 22/255, green: 22/255, blue: 20/255) : Color.white
+        }
 
         return ArtworkPalette(
             dominant: Color(red: domAnchorRGB.r, green: domAnchorRGB.g, blue: domAnchorRGB.b),
             dominantDark: Color(red: darkAnchorRGB.r, green: darkAnchorRGB.g, blue: darkAnchorRGB.b),
             secondary: Color(red: secondaryRGB.r, green: secondaryRGB.g, blue: secondaryRGB.b),
             accent: Color(red: accentRGB.r, green: accentRGB.g, blue: accentRGB.b),
+            resolvedAccent: resolvedAccent,
             textPrimary: textPrimary,
             textSecondary: textSecondary,
             textMuted: textMuted,
             controlOnAccent: controlOnAccent,
             isBackgroundLight: isBackgroundLight
+        )
+    }
+
+    /// Calibrate a podcast artwork hue into a Helvet 2.0 adaptive `PolarAccent`
+    /// with WCAG AA >= 4.5:1 text contrast on both Light (`#F5F4F1`) and Dark (`#19191B`) surfaces.
+    public static func calibrateHelvetAccent(h: Double, s: Double, v: Double) -> PolarAccent {
+        let clampedS = min(0.86, max(0.45, s))
+        let lightSurfaceLum = relativeLuminance(r: 0.961, g: 0.957, b: 0.945) // #F5F4F1
+        let darkSurfaceLum = relativeLuminance(r: 0.098, g: 0.098, b: 0.106)  // #19191B
+
+        // Light mode ink/icon accent: darken brightness until >= 4.8:1 against #F5F4F1
+        var lightB = min(0.68, max(0.32, v))
+        var lightRGB = hsbToRgb(h: h, s: min(0.92, clampedS + 0.08), b: lightB)
+        while contrastRatio(l1: relativeLuminance(r: lightRGB.r, g: lightRGB.g, b: lightRGB.b), l2: lightSurfaceLum) < 4.8 && lightB > 0.18 {
+            lightB -= 0.04
+            lightRGB = hsbToRgb(h: h, s: min(0.92, clampedS + 0.08), b: lightB)
+        }
+
+        // Dark mode ink/icon accent: lift brightness until >= 5.2:1 against #19191B
+        var darkB = max(0.76, min(0.96, v))
+        var darkS = min(0.76, max(0.45, clampedS))
+        var darkRGB = hsbToRgb(h: h, s: darkS, b: darkB)
+        while contrastRatio(l1: relativeLuminance(r: darkRGB.r, g: darkRGB.g, b: darkRGB.b), l2: darkSurfaceLum) < 5.2 && (darkB < 0.98 || darkS > 0.30) {
+            if darkB < 0.98 {
+                darkB = min(0.98, darkB + 0.05)
+            } else {
+                darkS = max(0.30, darkS - 0.06)
+            }
+            darkRGB = hsbToRgb(h: h, s: darkS, b: darkB)
+        }
+
+        // Solid pill CTA fill: crisp saturated tone matching Swiss precision accents
+        let fillRGB = lightRGB
+        let fillLum = relativeLuminance(r: fillRGB.r, g: fillRGB.g, b: fillRGB.b)
+        let whiteContrast = contrastRatio(l1: fillLum, l2: 1.0)
+        let darkInkLum = relativeLuminance(r: 0.086, g: 0.086, b: 0.078)
+        let darkContrast = contrastRatio(l1: fillLum, l2: darkInkLum)
+        let onFillIsDark = darkContrast > whiteContrast
+
+        let hoverLightRGB = hsbToRgb(h: h, s: min(0.95, clampedS + 0.10), b: max(0.14, lightB - 0.07))
+        let hoverDarkRGB = hsbToRgb(h: h, s: min(0.88, clampedS), b: min(0.92, lightB + 0.09))
+
+        return PolarAccent(
+            light: (lightRGB.r, lightRGB.g, lightRGB.b),
+            dark: (darkRGB.r, darkRGB.g, darkRGB.b),
+            fillLight: (fillRGB.r, fillRGB.g, fillRGB.b),
+            fillDark: (fillRGB.r, fillRGB.g, fillRGB.b),
+            hoverLight: (hoverLightRGB.r, hoverLightRGB.g, hoverLightRGB.b),
+            hoverDark: (hoverDarkRGB.r, hoverDarkRGB.g, hoverDarkRGB.b),
+            onFillIsDark: onFillIsDark
         )
     }
 

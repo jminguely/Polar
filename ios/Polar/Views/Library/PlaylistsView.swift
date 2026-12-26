@@ -16,7 +16,7 @@ public struct PlaylistsView: View {
 
     public var body: some View {
         ZStack {
-            BrandTheme.bgPrimary.ignoresSafeArea()
+            HelvetTheme.canvas.ignoresSafeArea()
 
             PlaylistsContentView(
                 playlists: playlists,
@@ -30,6 +30,7 @@ public struct PlaylistsView: View {
         }
         .navigationTitle("Playlists")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -37,7 +38,7 @@ public struct PlaylistsView: View {
                     showNewPlaylistAlert = true
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.callout.weight(.semibold))
                         .foregroundStyle(HelvetTheme.inkPrimary)
                 }
             }
@@ -94,121 +95,133 @@ public struct PlaylistsContentView: View {
         VStack(spacing: 0) {
             if playlists.isEmpty {
                 Spacer()
-                VStack(spacing: 14) {
-                    Image(systemName: "music.note.list")
-                        .font(.system(size: 44))
-                        .foregroundStyle(BrandTheme.textMuted)
+                VStack(spacing: 16) {
+                    ZStack {
+                        Circle()
+                            .fill(HelvetTheme.surface)
+                            .frame(width: 76, height: 76)
+                        Image(systemName: "music.note.list")
+                            .font(.system(size: 30, weight: .semibold))
+                            .foregroundStyle(HelvetTheme.inkTertiary)
+                    }
 
-                    Text("No Custom Playlists Yet")
-                        .font(.system(size: 17, weight: .semibold))
+                    Text("No Playlists Yet")
+                        .font(.system(.title3, design: .rounded, weight: .bold))
                         .foregroundStyle(HelvetTheme.inkPrimary)
 
-                    Text("Create playlists to organize episodes across any of your podcasts.")
-                        .font(.system(size: 13))
+                    Text("Create custom playlists to group episodes across any of your podcasts.")
+                        .font(.subheadline)
                         .foregroundStyle(HelvetTheme.inkSecondary)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
+                        .padding(.horizontal, 36)
 
                     Button {
                         newPlaylistTitle = ""
                         showNewPlaylistAlert = true
                     } label: {
                         Label("Create Playlist", systemImage: "plus.circle.fill")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(HelvetTheme.accentOnFill)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 10)
-                            .background(HelvetTheme.accentFill)
-                            .clipShape(Capsule())
                     }
-                    .padding(.top, 8)
+                    .buttonStyle(.polarPrimary)
+                    .padding(.top, 4)
                 }
                 Spacer()
             } else {
-                List {
-                    ForEach(playlists) { playlist in
-                        let playlistEps = allEpisodes.filter { $0.playlistId == playlist.id }
-                        let isPlayingThis = playlistManager.activePlaylistId == playlist.id && audioManager.isPlaying
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(playlists.enumerated()), id: \.element.id) { index, playlist in
+                            let playlistEps = allEpisodes.filter { $0.playlistId == playlist.id }
+                            let isPlayingThis = playlistManager.activePlaylistId == playlist.id && audioManager.isPlaying
 
-                        HStack(spacing: 14) {
-                            NavigationLink(destination: PlaylistDetailView(playlist: playlist)) {
-                                HStack(spacing: 14) {
-                                    ZStack {
-                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                            .fill(BrandTheme.bgCard)
-                                            .frame(width: 50, height: 50)
-
+                            HStack(spacing: 14) {
+                                NavigationLink(destination: PlaylistDetailView(playlist: playlist)) {
+                                    HStack(spacing: 14) {
                                         if let firstArt = playlistEps.first?.podcastArtworkUrl {
-                                            AsyncArtworkView(urlString: firstArt, size: 50, cornerRadius: 12)
+                                            AsyncArtworkView(urlString: firstArt, size: 52, isCircular: true)
                                         } else {
-                                            Image(systemName: "music.note.list")
-                                                .font(.system(size: 20, weight: .semibold))
-                                                .foregroundStyle(HelvetTheme.inkTertiary)
-                                        }
-                                    }
-
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        HStack(spacing: 6) {
-                                            Text(playlist.title)
-                                                .font(.system(size: 15, weight: .semibold))
-                                                .foregroundStyle(HelvetTheme.inkPrimary)
-
-                                            if playlist.isSmart {
-                                                HelvetStatusPill("Smart", kind: .info)
-                                            }
-
-                                            if playlistManager.activePlaylistId == playlist.id {
-                                                HelvetStatusPill("Active", kind: .positive)
+                                            ZStack {
+                                                Circle()
+                                                    .fill(HelvetTheme.surface)
+                                                    .frame(width: 52, height: 52)
+                                                Image(systemName: "music.note.list")
+                                                    .font(.system(size: 20, weight: .semibold))
+                                                    .foregroundStyle(HelvetTheme.inkTertiary)
                                             }
                                         }
 
-                                        Text("\(playlistEps.count) episodes")
-                                            .font(.system(size: 12))
-                                            .monospacedDigit()
-                                            .foregroundStyle(HelvetTheme.inkSecondary)
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            HStack(spacing: 6) {
+                                                Text(playlist.title)
+                                                    .font(.system(.body, design: .rounded, weight: .semibold))
+                                                    .foregroundStyle(HelvetTheme.inkPrimary)
+                                                    .lineLimit(1)
 
-                                        if let lastGuid = playlist.lastPlayedEpisodeGuid,
-                                           let lastEp = playlistEps.first(where: { $0.episodeGuid == lastGuid }) {
-                                            let pos = Int(playlist.lastPlayedPositionSecs ?? 0)
-                                            Text("Resume: \(lastEp.episodeTitle) (\(pos / 60):\(String(format: "%02d", pos % 60)))")
-                                                .font(.system(size: 11, weight: .semibold))
-                                                .foregroundStyle(audioManager.currentPalette.accent)
-                                                .lineLimit(1)
+                                                if playlist.isSmart {
+                                                    HelvetStatusPill("Smart", kind: .info)
+                                                }
+
+                                                if playlistManager.activePlaylistId == playlist.id {
+                                                    HelvetStatusPill("Active", kind: .positive)
+                                                }
+                                            }
+
+                                            Text("\(playlistEps.count) \(playlistEps.count == 1 ? "episode" : "episodes")")
+                                                .font(.caption)
+                                                .monospacedDigit()
+                                                .foregroundStyle(HelvetTheme.inkSecondary)
+
+                                            if let lastGuid = playlist.lastPlayedEpisodeGuid,
+                                               let lastEp = playlistEps.first(where: { $0.episodeGuid == lastGuid }) {
+                                                let pos = Int(playlist.lastPlayedPositionSecs ?? 0)
+                                                Text("Resume: \(lastEp.episodeTitle) (\(pos / 60):\(String(format: "%02d", pos % 60)))")
+                                                    .font(.caption2.weight(.semibold))
+                                                    .monospacedDigit()
+                                                    .foregroundStyle(HelvetTheme.accent)
+                                                    .lineLimit(1)
+                                            }
                                         }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("helvet.playlists.row.\(index)")
+
+                                Button {
+                                    togglePlayPlaylist(playlist, episodes: playlistEps)
+                                } label: {
+                                    ZStack {
+                                        Circle()
+                                            .fill(isPlayingThis ? HelvetTheme.accentFill : HelvetTheme.surface)
+                                            .frame(width: 40, height: 40)
+                                        Image(systemName: isPlayingThis ? "pause.fill" : "play.fill")
+                                            .font(.system(size: 13, weight: .bold))
+                                            .foregroundStyle(isPlayingThis ? HelvetTheme.accentOnFill : HelvetTheme.inkPrimary)
+                                            .offset(x: isPlayingThis ? 0 : 1)
                                     }
                                 }
+                                .buttonStyle(.plain)
                             }
-
-                            Spacer()
-
-                            // Direct 1-Tap Play/Pause Button
-                            Button {
-                                togglePlayPlaylist(playlist, episodes: playlistEps)
-                            } label: {
-                                ZStack {
-                                    Circle()
-                                        .fill(isPlayingThis ? HelvetTheme.accentFill : HelvetTheme.surfaceSubtle)
-                                        .frame(width: 38, height: 38)
-                                        .overlay(
-                                            Circle()
-                                                .stroke(isPlayingThis ? Color.clear : HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
-                                        )
-                                    Image(systemName: isPlayingThis ? "pause.fill" : "play.fill")
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(isPlayingThis ? HelvetTheme.accentOnFill : HelvetTheme.inkPrimary)
-                                        .offset(x: isPlayingThis ? 0 : 1)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 12)
+                            .contextMenu {
+                                Button(role: .destructive) {
+                                    deletePlaylist(playlist)
+                                } label: {
+                                    Label("Delete Playlist", systemImage: "trash.fill")
                                 }
                             }
-                            .buttonStyle(.plain)
+
+                            if index < playlists.count - 1 {
+                                Rectangle()
+                                    .fill(HelvetTheme.hairline)
+                                    .frame(height: HelvetTheme.hairlineWidth)
+                                    .padding(.leading, 86)
+                                    .padding(.trailing, 20)
+                            }
                         }
-                        .padding(.vertical, 6)
-                        .listRowBackground(BrandTheme.bgSecondary)
                     }
-                    .onDelete(perform: deletePlaylists)
+                    .padding(.bottom, 108)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .padding(.bottom, 90)
             }
         }
     }
@@ -242,17 +255,14 @@ public struct PlaylistsContentView: View {
         audioManager.play(episode: playable, startAt: startAt)
     }
 
-    private func deletePlaylists(at offsets: IndexSet) {
-        for idx in offsets {
-            let item = playlists[idx]
-            if playlistManager.activePlaylistId == item.id {
-                playlistManager.setActivePlaylist(nil)
-            }
-            let uId = item.id
-            modelContext.delete(item)
-            Task {
-                try? await APIClient.shared.deletePlaylist(uuid: uId)
-            }
+    private func deletePlaylist(_ item: PlaylistItem) {
+        if playlistManager.activePlaylistId == item.id {
+            playlistManager.setActivePlaylist(nil)
+        }
+        let uId = item.id
+        modelContext.delete(item)
+        Task {
+            try? await APIClient.shared.deletePlaylist(uuid: uId)
         }
         try? modelContext.save()
     }

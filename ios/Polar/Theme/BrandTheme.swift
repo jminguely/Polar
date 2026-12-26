@@ -1,19 +1,18 @@
 import SwiftUI
 
-/// Adaptive Helvet Studio design bridge for Polar (iOS & macOS Catalyst).
-/// All surfaces, hairlines, inks, and the Glacier Emerald precision accent
-/// delegate directly to `HelvetTheme` (`tokens/tokens.json`).
+/// Adaptive Helvet 2.0 design bridge for Polar (iOS, iPadOS & macOS Catalyst).
+/// All surfaces, hairlines, inks, and the unified precision accent delegate to `HelvetTheme`.
 public enum BrandTheme {
-    // MARK: - Adaptive Monochrome Chassis
+    // MARK: - Adaptive Monochrome Chassis (Helvet 2.0)
     public static let bgPrimary = HelvetTheme.canvas
     public static let bgSecondary = HelvetTheme.surfaceSubtle
     public static let bgCard = HelvetTheme.surface
     public static let bgCardHover = HelvetTheme.listSelection
 
-    // Brand Identity Tokens (Glacier Emerald precision accent)
+    // Unified Precision Accent (Podcast artwork accent when playing, Polar Electric Cyan by default)
     public static let alabaster = HelvetTheme.inkPrimary
-    public static let cyan = HelvetTheme.accent
-    public static let accentFill = HelvetTheme.accentFill
+    public static var cyan: Color { HelvetTheme.accent }
+    public static var accentFill: Color { HelvetTheme.accentFill }
     public static let blue = HelvetTheme.info
     public static let purple = HelvetTheme.info
     public static let indigo = HelvetTheme.info
@@ -23,7 +22,7 @@ public enum BrandTheme {
     public static let amber = HelvetTheme.warning
     public static let rose = HelvetTheme.critical
 
-    // Flat precision fills (replaces legacy decorative gradients)
+    // Flat precision fills
     public static var brandGradient: Color { HelvetTheme.accentFill }
     public static var cardGradient: Color { HelvetTheme.surface }
 
@@ -35,30 +34,18 @@ public enum BrandTheme {
     public static let borderActive = HelvetTheme.inkPrimary
 }
 
-// MARK: - Helvet Card Modifier (Adaptive Light/Dark)
+// MARK: - Helvet 2.0 Borderless Warm Stone Tonal Tile Modifier
 public struct PolarCardModifier: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
-    var isInteractive: Bool = false
     var cornerRadius: CGFloat = HelvetTheme.radiusCard
 
     public func body(content: Content) -> some View {
         content
             .background(HelvetTheme.surface)
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
-            )
-            .shadow(
-                color: colorScheme == .light ? Color.black.opacity(0.035) : .clear,
-                radius: 8,
-                x: 0,
-                y: 2
-            )
     }
 }
 
-// MARK: - Helvet Micro-Dot Status Pill
+// MARK: - Helvet 2.0 Micro-Dot Status Pill (Borderless Warm Stone)
 public enum HelvetStatusKind {
     case positive, warning, critical, info
 
@@ -75,67 +62,38 @@ public enum HelvetStatusKind {
 public struct HelvetStatusPill: View {
     public let label: String
     public let kind: HelvetStatusKind
+    public let onSurfaceBackground: Bool
 
-    public init(_ label: String, kind: HelvetStatusKind = .info) {
+    public init(_ label: String, kind: HelvetStatusKind = .info, onSurfaceBackground: Bool = false) {
         self.label = label
         self.kind = kind
+        self.onSurfaceBackground = onSurfaceBackground
     }
 
     public var body: some View {
         HStack(spacing: 6) {
-            Circle()
-                .fill(kind.dotColor)
-                .frame(width: HelvetTheme.statusDotSize, height: HelvetTheme.statusDotSize)
+            MicroDot(kind.dotColor)
             Text(label)
-                .font(.caption.weight(.medium))
+                .font(.system(.caption, design: .rounded, weight: .semibold))
                 .monospacedDigit()
+                .lineLimit(1)
                 .foregroundStyle(kind == .critical ? HelvetTheme.critical : HelvetTheme.inkPrimary)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(kind == .critical ? HelvetTheme.critical.opacity(0.10) : HelvetTheme.surfaceSubtle)
-        .clipShape(Capsule())
-        .overlay(
-            Capsule()
-                .stroke(kind == .critical ? HelvetTheme.critical.opacity(0.28) : HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
+        .fixedSize(horizontal: true, vertical: false)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(
+            kind == .critical
+                ? HelvetTheme.critical.opacity(0.10)
+                : (onSurfaceBackground ? HelvetTheme.canvas : HelvetTheme.surface),
+            in: Capsule()
         )
     }
 }
 
-// MARK: - 4-Tier Helvet Button Styles
-public struct HelvetPrimaryButtonStyle: ButtonStyle {
-    public init() {}
-    public func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(HelvetTheme.accentOnFill)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 9)
-            .background(configuration.isPressed ? HelvetTheme.accentHover : HelvetTheme.accentFill)
-            .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
-            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
-public struct HelvetSecondaryButtonStyle: ButtonStyle {
-    public init() {}
-    public func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(HelvetTheme.inkPrimary)
-            .padding(.horizontal, 13)
-            .padding(.vertical, 8)
-            .background(configuration.isPressed ? HelvetTheme.surfaceSubtle : HelvetTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous)
-                    .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
-            )
-            .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
+// MARK: - Legacy Button Style Aliases (Upgraded to Helvet 2.0 Capsule + Disabled Dimming)
+public typealias HelvetPrimaryButtonStyle = PolarPrimaryButtonStyle
+public typealias HelvetSecondaryButtonStyle = PolarSecondaryButtonStyle
 
 public extension View {
     func polarCard(cornerRadius: CGFloat = HelvetTheme.radiusCard) -> some View {

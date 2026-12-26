@@ -29,14 +29,14 @@ public struct TranscriptSheet: View {
                 BrandTheme.bgPrimary.ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    // Search Bar
-                    HStack(spacing: 8) {
+                    // Search Bar (Borderless Warm-Stone Capsule)
+                    HStack(spacing: 10) {
                         Image(systemName: "magnifyingglass")
-                            .font(.system(size: 14))
-                            .foregroundStyle(BrandTheme.textMuted)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(HelvetTheme.inkTertiary)
 
-                        TextField("Search transcript...", text: $searchText)
-                            .font(.system(size: 14))
+                        TextField("Search transcript…", text: $searchText)
+                            .font(.system(.body, design: .rounded))
                             .foregroundStyle(HelvetTheme.inkPrimary)
 
                         if !searchText.isEmpty {
@@ -44,24 +44,21 @@ public struct TranscriptSheet: View {
                                 searchText = ""
                             } label: {
                                 Image(systemName: "xmark.circle.fill")
-                                    .font(.system(size: 14))
-                                    .foregroundStyle(BrandTheme.textMuted)
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(BrandTheme.bgSecondary)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .padding(.horizontal, 16)
+                    .background(HelvetTheme.surface, in: Capsule())
+                    .padding(.horizontal, 20)
                     .padding(.vertical, 10)
-
-                    Divider().background(BrandTheme.border)
 
                     // Transcript List
                     if transcriptService.isLoading {
                         Spacer()
-                        ProgressView().tint(audioManager.currentPalette.accent)
+                        ProgressView().tint(HelvetTheme.inkPrimary)
                         Spacer()
                     } else if filteredLines.isEmpty {
                         Spacer()
@@ -93,20 +90,20 @@ public struct TranscriptSheet: View {
                                         } label: {
                                             HStack(alignment: .top, spacing: 12) {
                                                 Text(formatTimestamp(line.startSeconds))
-                                                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                                    .foregroundStyle(isCurrent ? audioManager.currentPalette.accent : BrandTheme.textMuted)
+                                                    .font(.caption.weight(.bold))
+                                                    .monospacedDigit()
+                                                    .foregroundStyle(isCurrent ? HelvetTheme.accent : HelvetTheme.inkTertiary)
                                                     .frame(width: 48, alignment: .leading)
 
                                                 Text(line.text)
-                                                    .font(.system(size: 15, weight: isCurrent ? .semibold : .regular))
+                                                    .font(.system(.subheadline, weight: isCurrent ? .semibold : .regular))
                                                     .foregroundStyle(isCurrent ? HelvetTheme.inkPrimary : HelvetTheme.inkSecondary)
                                                     .multilineTextAlignment(.leading)
                                                     .frame(maxWidth: .infinity, alignment: .leading)
                                             }
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
-                                            .background(isCurrent ? audioManager.currentPalette.accent.opacity(0.12) : Color.clear)
-                                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                            .padding(.horizontal, 14)
+                                            .padding(.vertical, 10)
+                                            .background(isCurrent ? HelvetTheme.surface : Color.clear, in: RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
                                         }
                                         .buttonStyle(.plain)
                                         .id(line.id)

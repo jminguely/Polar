@@ -38,11 +38,12 @@ public struct JournalView: View {
             list = list.filter { $0.personalNote != nil && !($0.personalNote!.isEmpty) }
         }
 
-        if !searchText.isEmpty {
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !q.isEmpty {
             list = list.filter {
-                $0.episodeTitle.localizedCaseInsensitiveContains(searchText) ||
-                $0.podcastTitle.localizedCaseInsensitiveContains(searchText) ||
-                ($0.personalNote?.localizedCaseInsensitiveContains(searchText) ?? false)
+                $0.episodeTitle.localizedCaseInsensitiveContains(q) ||
+                $0.podcastTitle.localizedCaseInsensitiveContains(q) ||
+                ($0.personalNote?.localizedCaseInsensitiveContains(q) ?? false)
             }
         }
         return list
@@ -55,145 +56,184 @@ public struct JournalView: View {
         return Double(secs) / 3600.0
     }
 
+    private var finishedCount: Int {
+        allEntries.filter { !$0.isSkipped && $0.completionType == "finished" }.count
+    }
+
+    private var skippedCount: Int {
+        allEntries.filter { $0.isSkipped || $0.completionType == "skipped" }.count
+    }
+
     public var body: some View {
         NavigationStack {
-            ZStack {
-                BrandTheme.bgPrimary.ignoresSafeArea()
+            VStack(spacing: 0) {
+                HelvetRootHeader("Journal") {
+                    Button {
+                        showStatsDashboard = true
+                    } label: {
+                        Image(systemName: "chart.bar.fill")
+                            .font(.callout.weight(.semibold))
+                    }
+                    .buttonStyle(.polarIcon)
+                    .accessibilityLabel("Listening Insights")
+                    .accessibilityIdentifier("helvet.journal.statsButton")
+
+                    Button {
+                        Task { await syncManager.sync(modelContext: modelContext) }
+                    } label: {
+                        if syncManager.isSyncing {
+                            ProgressView().tint(HelvetTheme.inkPrimary).scaleEffect(0.8)
+                        } else {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.callout.weight(.semibold))
+                        }
+                    }
+                    .buttonStyle(.polarIcon)
+                    .accessibilityLabel("Sync Journal")
+
+                    #if !targetEnvironment(macCatalyst)
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape.fill")
+                            .font(.callout.weight(.semibold))
+                    }
+                    .buttonStyle(.polarIcon)
+                    .accessibilityLabel("Settings")
+                    #endif
+                }
 
                 if allEntries.isEmpty {
                     emptyJournalView
                 } else {
                     ScrollView {
-                        VStack(spacing: 16) {
-                            // Listening Summary Banner (Tappable for Insights)
-                            Button {
-                                showStatsDashboard = true
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        HStack(spacing: 6) {
-                                            Text("LIFETIME JOURNAL")
-                                                .font(.system(size: 11, weight: .semibold))
-                                                .tracking(0.8)
-                                                .foregroundStyle(HelvetTheme.inkTertiary)
-                                            Image(systemName: "chart.bar.fill")
-                                                .font(.system(size: 10))
-                                                .foregroundStyle(HelvetTheme.inkTertiary)
-                                        }
-
-                                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                            Text(String(format: "%.1f", totalListenedHours))
-                                                .font(.system(size: 24, weight: .bold))
-                                                .monospacedDigit()
-                                                .foregroundStyle(HelvetTheme.inkPrimary)
-                                            Text("hours listened")
-                                                .font(.system(size: 13, weight: .medium))
-                                                .foregroundStyle(HelvetTheme.inkSecondary)
-                                        }
-                                    }
-
-                                    Spacer()
-
-                                    VStack(alignment: .trailing, spacing: 2) {
-                                        Text("\(allEntries.count)")
-                                            .font(.system(size: 20, weight: .bold))
-                                            .monospacedDigit()
-                                            .foregroundStyle(HelvetTheme.inkPrimary)
-                                        HStack(spacing: 4) {
-                                            Text("journal entries")
-                                                .font(.system(size: 11, weight: .medium))
-                                                .foregroundStyle(HelvetTheme.inkSecondary)
-                                            Image(systemName: "chevron.right")
-                                                .font(.system(size: 10, weight: .semibold))
-                                                .foregroundStyle(HelvetTheme.inkTertiary)
-                                        }
-                                    }
+                        VStack(spacing: 18) {
+                            // Compact Centered Interactive Helvet 2.0 Stat Tiles (maxWidth 112pt each)
+                            HStack(spacing: 12) {
+                                Button {
+                                    showStatsDashboard = true
+                                } label: {
+                                    HelvetStatTile(
+                                        icon: "headphones",
+                                        value: String(format: "%.1fh", totalListenedHours),
+                                        label: "Listened",
+                                        accentDot: HelvetTheme.accent
+                                    )
                                 }
-                                .padding(16)
-                                .polarCard(cornerRadius: HelvetTheme.radiusCard)
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.horizontal, 16)
-                            .padding(.top, 12)
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("helvet.journal.statsTile")
 
-                            // Filter Chips
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
-                                    ForEach(JournalFilter.allCases, id: \.self) { filter in
-                                        Button {
-                                            filterMode = filter
-                                        } label: {
-                                            Text(filter.rawValue)
-                                                .font(.system(size: 13, weight: .medium))
-                                                .foregroundStyle(filterMode == filter ? HelvetTheme.inkPrimary : HelvetTheme.inkSecondary)
-                                                .padding(.horizontal, 13)
-                                                .padding(.vertical, 6)
-                                                .background(filterMode == filter ? HelvetTheme.selection : HelvetTheme.surfaceSubtle)
-                                                .clipShape(Capsule())
-                                                .overlay(
-                                                    Capsule()
-                                                        .stroke(filterMode == filter ? HelvetTheme.inkPrimary.opacity(0.35) : HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
-                                                )
-                                        }
+                                Button {
+                                    withAnimation(.easeInOut(duration: 0.18)) {
+                                        filterMode = filterMode == .finished ? .all : .finished
                                     }
+                                } label: {
+                                    HelvetStatTile(
+                                        icon: "checkmark.circle",
+                                        value: "\(finishedCount)",
+                                        label: "Finished",
+                                        accentDot: filterMode == .finished ? HelvetTheme.positive : nil
+                                    )
                                 }
-                                .padding(.horizontal, 16)
-                            }
+                                .buttonStyle(.plain)
 
-                            // Entries List
-                            LazyVStack(spacing: 12) {
-                                ForEach(filteredEntries) { entry in
-                                    NavigationLink(destination: JournalEntryDetailView(entry: entry)) {
-                                        journalCard(for: entry)
+                                Button {
+                                    withAnimation(.easeInOut(duration: 0.18)) {
+                                        filterMode = filterMode == .skipped ? .all : .skipped
+                                    }
+                                } label: {
+                                    HelvetStatTile(
+                                        icon: "slash.circle",
+                                        value: "\(skippedCount)",
+                                        label: "Skipped",
+                                        accentDot: filterMode == .skipped ? HelvetTheme.warning : nil
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 4)
+
+                            // Quiet Warm-Stone Search Pill
+                            HStack(spacing: 10) {
+                                Image(systemName: "magnifyingglass")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
+
+                                TextField("Search journal & notes…", text: $searchText)
+                                    .font(.system(.body, design: .rounded))
+                                    .foregroundStyle(HelvetTheme.inkPrimary)
+                                    .accessibilityIdentifier("helvet.journal.search")
+
+                                if !searchText.isEmpty {
+                                    Button {
+                                        searchText = ""
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .foregroundStyle(HelvetTheme.inkTertiary)
                                     }
                                     .buttonStyle(.plain)
                                 }
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 90)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .background(HelvetTheme.surface, in: Capsule())
+                            .padding(.horizontal, 20)
+
+                            // Quiet Typographic Filter Strip (Bold rounded text + 6pt accent dot)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 18) {
+                                    ForEach(JournalFilter.allCases, id: \.self) { filter in
+                                        let isSelected = filterMode == filter
+                                        Button {
+                                            withAnimation(.easeInOut(duration: 0.18)) {
+                                                filterMode = filter
+                                            }
+                                        } label: {
+                                            VStack(spacing: 5) {
+                                                Text(filter.rawValue)
+                                                    .font(.system(.subheadline, design: .rounded, weight: isSelected ? .bold : .medium))
+                                                    .foregroundStyle(isSelected ? HelvetTheme.inkPrimary : HelvetTheme.inkSecondary)
+                                                MicroDot(isSelected ? HelvetTheme.accent : .clear, size: 5)
+                                            }
+                                            .padding(.vertical, 2)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityIdentifier("helvet.journal.filter.\(filter.rawValue.lowercased())")
+                                    }
+                                }
+                                .padding(.horizontal, 20)
+                            }
+
+                            // Airy Borderless Entries List on Canvas
+                            LazyVStack(spacing: 0) {
+                                ForEach(Array(filteredEntries.enumerated()), id: \.element.id) { index, entry in
+                                    NavigationLink(destination: JournalEntryDetailView(entry: entry)) {
+                                        journalRow(for: entry)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("helvet.journal.entry.\(index)")
+
+                                    if index < filteredEntries.count - 1 {
+                                        Rectangle()
+                                            .fill(HelvetTheme.hairline)
+                                            .frame(height: HelvetTheme.hairlineWidth)
+                                            .padding(.leading, 76)
+                                            .padding(.trailing, 20)
+                                    }
+                                }
+                            }
+                            .padding(.bottom, 108)
                         }
                     }
-                    .searchable(text: $searchText, prompt: "Search journal, reflections, notes")
                     .refreshable {
                         await syncManager.sync(modelContext: modelContext)
                     }
                 }
             }
-            .navigationTitle("Listening Journal")
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(BrandTheme.textSecondary)
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 12) {
-                        Button {
-                            showStatsDashboard = true
-                        } label: {
-                            Image(systemName: "chart.bar.xaxis")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(BrandTheme.cyan)
-                        }
-
-                        Button {
-                            Task { await syncManager.sync(modelContext: modelContext) }
-                        } label: {
-                            if syncManager.isSyncing {
-                                ProgressView().tint(BrandTheme.cyan).scaleEffect(0.8)
-                            } else {
-                                Image(systemName: "arrow.clockwise")
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(BrandTheme.cyan)
-                            }
-                        }
-                    }
-                }
-            }
+            .background(HelvetTheme.canvas.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) {
                 SettingsView()
             }
@@ -203,112 +243,121 @@ public struct JournalView: View {
         }
     }
 
-    private func journalCard(for entry: JournalEntryItem) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Header Row: Artwork + Podcast Title + Date
-            HStack(spacing: 10) {
-                AsyncArtworkView(urlString: entry.podcastArtworkUrl, size: 42, cornerRadius: 10)
+    private func journalRow(for entry: JournalEntryItem) -> some View {
+        let isSkip = entry.isSkipped || entry.completionType.lowercased() == "skipped"
+        let listened = entry.timeListenedSecs ?? entry.episodeDurationSecs ?? 0
 
-                VStack(alignment: .leading, spacing: 2) {
+        return HStack(alignment: .top, spacing: 12) {
+            AsyncArtworkView(urlString: entry.podcastArtworkUrl, size: 46, isCircular: true)
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
                     Text(entry.podcastTitle)
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(BrandTheme.cyan)
+                        .font(.system(.caption, design: .rounded, weight: .semibold))
+                        .foregroundStyle(HelvetTheme.inkSecondary)
                         .lineLimit(1)
 
+                    Text("·")
+                        .font(.caption.bold())
+                        .foregroundStyle(HelvetTheme.inkTertiary)
+
                     Text(entry.playedAt.formatted(date: .abbreviated, time: .omitted))
-                        .font(.system(size: 11))
-                        .foregroundStyle(BrandTheme.textMuted)
-                }
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(HelvetTheme.inkTertiary)
 
-                Spacer()
+                    Spacer(minLength: 4)
 
-                // Star Rating
-                if let r = entry.rating {
-                    HStack(spacing: 2) {
-                        ForEach(1...r, id: \.self) { _ in
+                    if let r = entry.rating {
+                        HStack(spacing: 2) {
                             Image(systemName: "star.fill")
-                                .font(.system(size: 10))
-                                .foregroundStyle(BrandTheme.amber)
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(HelvetTheme.warning)
+                            Text("\(r)")
+                                .font(.caption2.weight(.bold))
+                                .monospacedDigit()
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                         }
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(HelvetTheme.surface, in: Capsule())
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(BrandTheme.bgSecondary)
-                    .clipShape(Capsule())
                 }
-            }
 
-            // Episode Title
-            Text(entry.episodeTitle)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(BrandTheme.textPrimary)
-                .lineLimit(2)
+                Text(entry.episodeTitle)
+                    .font(.system(.body, design: .rounded, weight: .semibold))
+                    .foregroundStyle(HelvetTheme.inkPrimary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
 
-            // Personal Reflection Note snippet
-            if let note = entry.personalNote, !note.isEmpty {
-                HStack(alignment: .top, spacing: 8) {
-                    Rectangle()
-                        .fill(BrandTheme.cyan)
-                        .frame(width: 2)
-
-                    Text("\"\(note)\"")
-                        .font(.system(size: 13, weight: .regular))
-                        .foregroundStyle(BrandTheme.textSecondary)
-                        .italic()
+                if let note = entry.personalNote, !note.isEmpty {
+                    Text(note)
+                        .font(.subheadline)
+                        .foregroundStyle(HelvetTheme.inkSecondary)
                         .lineLimit(2)
-                }
-                .padding(.vertical, 2)
-            }
-
-            Divider().background(BrandTheme.border)
-
-            // Footer info
-            HStack {
-                // Time listened
-                let listened = entry.timeListenedSecs ?? entry.episodeDurationSecs ?? 0
-                Label(formatTime(seconds: listened), systemImage: "headphones")
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(BrandTheme.textSecondary)
-
-                // Chapter Bookmarks badge
-                if !entry.bookmarks.isEmpty {
-                    Label("\(entry.bookmarks.count) bookmarks", systemImage: "bookmark.fill")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(BrandTheme.cyan)
+                        .multilineTextAlignment(.leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(HelvetTheme.surface, in: RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
+                        .padding(.top, 2)
                 }
 
-                Spacer()
+                HStack(spacing: 10) {
+                    if listened > 0 {
+                        Label(formatTime(seconds: listened), systemImage: "headphones")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(HelvetTheme.inkTertiary)
+                    }
 
-                // Status Badge
-                let isSkip = entry.isSkipped || entry.completionType.lowercased() == "skipped"
-                Text(isSkip ? "SKIPPED" : entry.completionType.uppercased())
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(isSkip ? BrandTheme.amber : BrandTheme.emerald)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(isSkip ? BrandTheme.amber.opacity(0.15) : BrandTheme.emerald.opacity(0.15))
-                    .clipShape(Capsule())
+                    if !entry.bookmarks.isEmpty {
+                        Label("\(entry.bookmarks.count)", systemImage: "bookmark.fill")
+                            .font(.caption.weight(.medium))
+                            .monospacedDigit()
+                            .foregroundStyle(HelvetTheme.inkSecondary)
+                    }
+
+                    Spacer()
+
+                    HelvetStatusPill(
+                        isSkip ? "Skipped" : entry.completionType.capitalized,
+                        kind: isSkip ? .warning : .positive
+                    )
+                }
+                .padding(.top, 2)
             }
         }
-        .padding(14)
-        .polarCard(cornerRadius: 16)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .contentShape(Rectangle())
     }
 
     private var emptyJournalView: some View {
         VStack(spacing: 16) {
-            Image(systemName: "book.pages")
-                .font(.system(size: 48, weight: .light))
-                .foregroundStyle(BrandTheme.textMuted)
+            Spacer()
+            ZStack {
+                Circle()
+                    .fill(HelvetTheme.surface)
+                    .frame(width: 76, height: 76)
+                Image(systemName: "book.pages.fill")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(HelvetTheme.inkTertiary)
+            }
 
             Text("Your Journal is Waiting")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(BrandTheme.textPrimary)
+                .font(.system(.title3, design: .rounded, weight: .bold))
+                .foregroundStyle(HelvetTheme.inkPrimary)
 
-            Text("As you listen to episodes, Polar automatically builds your rich listening chronology with ratings, notes, and time listened.")
-                .font(.system(size: 14))
-                .foregroundStyle(BrandTheme.textSecondary)
+            Text("As you listen to episodes, Polar builds your chronology with ratings, reflections, and time listened.")
+                .font(.subheadline)
+                .foregroundStyle(HelvetTheme.inkSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
+                .padding(.horizontal, 36)
+            Spacer()
         }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("helvet.journal.emptyState")
     }
 }

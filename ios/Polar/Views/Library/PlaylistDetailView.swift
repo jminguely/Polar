@@ -27,41 +27,43 @@ public struct PlaylistDetailView: View {
             BrandTheme.bgPrimary.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Header with Playlist Play/Resume Action
+                // Borderless Warm-Stone Playlist Header Tile (20pt radius)
                 VStack(spacing: 14) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 5) {
                             HStack(spacing: 6) {
                                 Text(playlist.title)
-                                    .font(.system(size: 22, weight: .bold))
+                                    .font(.system(.title2, design: .rounded, weight: .bold))
                                     .foregroundStyle(HelvetTheme.inkPrimary)
 
                                 if playlist.isSmart {
-                                    HelvetStatusPill("Smart", kind: .info)
+                                    HelvetStatusPill("Smart", kind: .info, onSurfaceBackground: true)
                                 }
 
                                 if playlistManager.activePlaylistId == playlist.id {
-                                    HelvetStatusPill("Active", kind: .positive)
+                                    HelvetStatusPill("Active", kind: .positive, onSurfaceBackground: true)
                                 }
                             }
 
                             if let desc = playlist.playlistDescription, !desc.isEmpty {
                                 Text(desc)
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(BrandTheme.textSecondary)
+                                    .font(.subheadline)
+                                    .foregroundStyle(HelvetTheme.inkSecondary)
                                     .lineLimit(2)
                             }
 
-                            Text("\(episodesInPlaylist.count) episodes in playlist")
-                                .font(.system(size: 12))
-                                .foregroundStyle(BrandTheme.textMuted)
+                            Text("\(episodesInPlaylist.count) \(episodesInPlaylist.count == 1 ? "episode" : "episodes")")
+                                .font(.caption.weight(.medium))
+                                .monospacedDigit()
+                                .foregroundStyle(HelvetTheme.inkTertiary)
 
                             if let lastGuid = playlist.lastPlayedEpisodeGuid,
                                let lastEp = episodesInPlaylist.first(where: { $0.episodeGuid == lastGuid }) {
                                 let pos = Int(playlist.lastPlayedPositionSecs ?? 0)
                                 Text("Resume: \(lastEp.episodeTitle) (\(formatSeconds(pos)))")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(audioManager.currentPalette.accent)
+                                    .font(.caption.weight(.semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(HelvetTheme.accent)
                                     .lineLimit(1)
                                     .padding(.top, 2)
                             }
@@ -74,44 +76,37 @@ public struct PlaylistDetailView: View {
                         } label: {
                             ZStack {
                                 Circle()
-                                    .fill(audioManager.currentPalette.accent)
-                                    .frame(width: 56, height: 56)
-                                    .shadow(color: audioManager.currentPalette.accent.opacity(0.3), radius: 10, x: 0, y: 4)
+                                    .fill(HelvetTheme.accentFill)
+                                    .frame(width: 52, height: 52)
                                 Image(systemName: isPlaylistPlaying ? "pause.fill" : "play.fill")
-                                    .font(.system(size: 24, weight: .bold))
-                                    .foregroundStyle(audioManager.currentPalette.controlOnAccent)
+                                    .font(.system(size: 20, weight: .bold))
+                                    .foregroundStyle(HelvetTheme.accentOnFill)
+                                    .offset(x: isPlaylistPlaying ? 0 : 1.5)
                             }
                         }
+                        .buttonStyle(.plain)
                     }
 
                     // Playlist Settings Toggle
-                    HStack {
-                        Toggle(isOn: $playlist.autoRemoveFinished) {
-                            Text("Auto-remove completed episodes")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(BrandTheme.textSecondary)
-                        }
-                        .tint(audioManager.currentPalette.accent)
-                        .onChange(of: playlist.autoRemoveFinished) { _, newValue in
-                            Task {
-                                _ = try? await APIClient.shared.createPlaylist(
-                                    title: playlist.title,
-                                    autoRemoveFinished: newValue,
-                                    uuid: playlist.id
-                                )
-                            }
+                    Toggle(isOn: $playlist.autoRemoveFinished) {
+                        Text("Auto-remove completed episodes")
+                            .font(.system(.subheadline, design: .rounded, weight: .medium))
+                            .foregroundStyle(HelvetTheme.inkSecondary)
+                    }
+                    .tint(HelvetTheme.accent)
+                    .onChange(of: playlist.autoRemoveFinished) { _, newValue in
+                        Task {
+                            _ = try? await APIClient.shared.createPlaylist(
+                                title: playlist.title,
+                                autoRemoveFinished: newValue,
+                                uuid: playlist.id
+                            )
                         }
                     }
-                    .padding(.top, 4)
                 }
                 .padding(20)
-                .background(BrandTheme.bgSecondary)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(BrandTheme.border, lineWidth: 1)
-                )
-                .padding(.horizontal, 16)
+                .polarCard(cornerRadius: HelvetTheme.radiusCard)
+                .padding(.horizontal, 20)
                 .padding(.vertical, 12)
 
                 // Episode List
@@ -135,34 +130,35 @@ public struct PlaylistDetailView: View {
                     List {
                         ForEach(episodesInPlaylist) { ep in
                             HStack(spacing: 12) {
-                                AsyncArtworkView(urlString: ep.podcastArtworkUrl, size: 48, cornerRadius: 10)
+                                AsyncArtworkView(urlString: ep.podcastArtworkUrl, size: 46, isCircular: true)
 
                                 VStack(alignment: .leading, spacing: 3) {
                                     HStack(spacing: 6) {
                                         Text(ep.episodeTitle)
-                                            .font(.system(size: 14, weight: .semibold))
+                                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
                                             .foregroundStyle(HelvetTheme.inkPrimary)
                                             .lineLimit(1)
 
                                         if ep.isCompleted {
                                             Image(systemName: "checkmark.circle.fill")
-                                                .font(.system(size: 12))
-                                                .foregroundStyle(BrandTheme.emerald)
+                                                .font(.caption)
+                                                .foregroundStyle(HelvetTheme.positive)
                                         }
                                     }
 
                                     HStack(spacing: 6) {
                                         Text(ep.podcastTitle)
-                                            .font(.system(size: 12))
-                                            .foregroundStyle(BrandTheme.textSecondary)
+                                            .font(.caption)
+                                            .foregroundStyle(HelvetTheme.inkSecondary)
                                             .lineLimit(1)
 
                                         if let dur = ep.durationSecs, dur > 0 {
-                                            Text("•")
-                                                .foregroundStyle(BrandTheme.textMuted)
+                                            Text("·")
+                                                .foregroundStyle(HelvetTheme.inkTertiary)
                                             Text(formatSeconds(dur))
-                                                .font(.system(size: 11, design: .monospaced))
-                                                .foregroundStyle(BrandTheme.textMuted)
+                                                .font(.caption)
+                                                .monospacedDigit()
+                                                .foregroundStyle(HelvetTheme.inkTertiary)
                                         }
                                     }
                                 }
@@ -172,14 +168,18 @@ public struct PlaylistDetailView: View {
                                 Button {
                                     playSingleEpisode(ep)
                                 } label: {
-                                    Image(systemName: isCurrentEpisode(ep) ? "waveform" : "play.circle.fill")
-                                        .font(.system(size: 24))
-                                        .foregroundStyle(isCurrentEpisode(ep) ? audioManager.currentPalette.accent : BrandTheme.textMuted)
+                                    Image(systemName: isCurrentEpisode(ep) ? "waveform" : "play.fill")
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundStyle(isCurrentEpisode(ep) ? HelvetTheme.accentOnFill : HelvetTheme.inkPrimary)
+                                        .frame(width: 36, height: 36)
+                                        .background(isCurrentEpisode(ep) ? HelvetTheme.accentFill : HelvetTheme.surface, in: Circle())
                                 }
                                 .buttonStyle(.plain)
                             }
-                            .padding(.vertical, 4)
-                            .listRowBackground(BrandTheme.bgSecondary)
+                            .padding(.vertical, 6)
+                            .listRowBackground(HelvetTheme.canvas)
+                            .listRowSeparatorTint(HelvetTheme.hairline)
+                            .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
                             .contextMenu {
                                 if let podId = ep.podcastId, podId > 0 {
                                     let matchedPod = allPodcasts.first(where: { $0.id == podId })
@@ -238,6 +238,7 @@ public struct PlaylistDetailView: View {
         }
         .navigationTitle(playlist.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         .toolbar {
             if !episodesInPlaylist.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {

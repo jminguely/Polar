@@ -43,7 +43,7 @@ struct InboxUndoAction: Identifiable, Equatable {
         case .queued:
             return "text.badge.checkmark"
         case .skipped:
-            return "slash.circle"
+            return "slash.circle.fill"
         }
     }
 }
@@ -112,8 +112,6 @@ public struct InboxView: View {
                 }
             }
 
-            // Ensure a currently playing episode from this podcast immediately surfaces in My Flow
-            // even if it was just dismissed from New Releases and isn't in the podcast cache yet.
             if let current = audioManager.currentEpisode,
                current.podcastId == pod.id,
                !sourceEpisodes.contains(where: { $0.guid == current.episodeGuid }) {
@@ -137,7 +135,6 @@ public struct InboxView: View {
 
             guard !sourceEpisodes.isEmpty else { continue }
 
-            // Intentionally avoid reading audioManager.currentTime here so InboxView never re-renders at 2Hz during playback
             let flow = FlowHelper.computeFlow(
                 episodes: sourceEpisodes,
                 syncOrder: pod.syncOrder,
@@ -174,7 +171,6 @@ public struct InboxView: View {
             }
         }
 
-        // Surface in-progress/resumable shows first (most recently played first), then remaining shows alphabetically
         return items.sorted { lhs, rhs in
             if lhs.isResuming != rhs.isResuming {
                 return lhs.isResuming
@@ -189,64 +185,127 @@ public struct InboxView: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                BrandTheme.bgPrimary.ignoresSafeArea()
+                HelvetTheme.canvas.ignoresSafeArea()
 
-                if episodes.isEmpty && flowItems.isEmpty {
-                    emptyInboxView
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 18) {
-                            if !flowItems.isEmpty {
-                                myFlowSection
+                VStack(spacing: 0) {
+                    HelvetRootHeader("What's New") {
+                        #if !targetEnvironment(macCatalyst)
+                        if let onOpenQueue, !queueItems.isEmpty {
+                            Button {
+                                onOpenQueue()
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "list.bullet")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(HelvetTheme.accent)
+                                    Text("\(queueItems.count)")
+                                        .font(.system(.caption, design: .rounded, weight: .bold))
+                                        .monospacedDigit()
+                                        .foregroundStyle(HelvetTheme.inkPrimary)
+                                }
+                                .padding(.horizontal, 12)
+                                .frame(height: 40)
+                                .background(HelvetTheme.surface, in: Capsule())
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Open Queue, \(queueItems.count) episodes")
+                            .accessibilityIdentifier("helvet.inbox.queueShortcut")
+                        }
+                        #endif
 
-                            if !episodes.isEmpty {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    HStack {
-                                        Text("NEW RELEASES")
-                                            .font(.system(size: 12, weight: .heavy))
-                                            .tracking(1.2)
-                                            .foregroundStyle(BrandTheme.textPrimary)
-
-                                        Spacer()
-
-                                        Text("\(episodes.count) \(episodes.count == 1 ? "episode" : "episodes")")
-                                            .font(.system(size: 12).monospacedDigit())
-                                            .foregroundStyle(HelvetTheme.inkTertiary)
-                                    }
-                                    .padding(.horizontal, 16)
-                                    .padding(.top, flowItems.isEmpty ? 8 : 4)
-
-                                    LazyVStack(spacing: 12) {
-                                        ForEach(episodes) { ep in
-                                            inboxCard(for: ep)
-                                                .transition(
-                                                    .asymmetric(
-                                                        insertion: .opacity,
-                                                        removal: .opacity.combined(with: .scale(scale: 0.96))
-                                                    )
-                                                )
-                                        }
-                                    }
-                                    .padding(.horizontal, 16)
-                                }
+                        Button {
+                            Task { await refreshInbox() }
+                        } label: {
+                            if syncManager.isSyncing || isRefreshing {
+                                ProgressView()
+                                    .tint(HelvetTheme.inkPrimary)
+                                    .scaleEffect(0.8)
                             } else {
-                                VStack(spacing: 10) {
-                                    Image(systemName: "checkmark.seal")
-                                        .font(.system(size: 32))
-                                        .foregroundStyle(BrandTheme.emerald)
-                                    Text("Caught up on new releases")
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(BrandTheme.textSecondary)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 30)
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.callout.weight(.semibold))
                             }
                         }
-                        .padding(.bottom, 90)
+                        .buttonStyle(.polarIcon)
+                        .accessibilityLabel("Refresh episodes")
+                        .accessibilityIdentifier("helvet.inbox.refresh")
+
+                        #if !targetEnvironment(macCatalyst)
+                        Button {
+                            showSettings = true
+                        } label: {
+                            Image(systemName: "gearshape.fill")
+                                .font(.callout.weight(.semibold))
+                        }
+                        .buttonStyle(.polarIcon)
+                        .accessibilityLabel("Settings")
+                        .accessibilityIdentifier("helvet.inbox.settings")
+                        #endif
                     }
-                    .refreshable {
-                        await refreshInbox()
+
+                    if episodes.isEmpty && flowItems.isEmpty {
+                        emptyInboxView
+                    } else {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 24) {
+                                if !flowItems.isEmpty {
+                                    myFlowSection
+                                }
+
+                                if !episodes.isEmpty {
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        HStack(alignment: .firstTextBaseline) {
+                                            Text("New Releases")
+                                                .font(.system(.title3, design: .rounded, weight: .bold))
+                                                .foregroundStyle(HelvetTheme.inkPrimary)
+
+                                            Spacer()
+
+                                            Text("\(episodes.count)")
+                                                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                                .monospacedDigit()
+                                                .foregroundStyle(HelvetTheme.inkTertiary)
+                                        }
+                                        .padding(.horizontal, 20)
+
+                                        LazyVStack(spacing: 0) {
+                                            ForEach(Array(episodes.enumerated()), id: \.element.id) { index, ep in
+                                                inboxRow(for: ep, index: index)
+                                                    .transition(
+                                                        .asymmetric(
+                                                            insertion: .opacity,
+                                                            removal: .opacity.combined(with: .scale(scale: 0.97))
+                                                        )
+                                                    )
+
+                                                if index < episodes.count - 1 {
+                                                    Rectangle()
+                                                        .fill(HelvetTheme.hairline)
+                                                        .frame(height: HelvetTheme.hairlineWidth)
+                                                        .padding(.leading, 78)
+                                                        .padding(.trailing, 20)
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    VStack(spacing: 10) {
+                                        Image(systemName: "checkmark.seal.fill")
+                                            .font(.system(size: 30))
+                                            .foregroundStyle(HelvetTheme.positive)
+                                        Text("Caught up on new releases")
+                                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                            .foregroundStyle(HelvetTheme.inkSecondary)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 36)
+                                }
+                            }
+                            .padding(.top, 8)
+                            .padding(.bottom, 108)
+                        }
+                        .refreshable {
+                            await refreshInbox()
+                        }
                     }
                 }
 
@@ -254,40 +313,14 @@ public struct InboxView: View {
                     VStack {
                         Spacer()
                         undoToastView(for: activeUndo)
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, audioManager.currentEpisode != nil ? 76 : 16)
+                            .padding(.horizontal, 18)
+                            .padding(.bottom, audioManager.currentEpisode != nil ? 82 : 18)
                     }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(10)
                 }
             }
-            .navigationTitle("What's New")
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(BrandTheme.textSecondary)
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        Task { await refreshInbox() }
-                    } label: {
-                        if syncManager.isSyncing || isRefreshing {
-                            ProgressView()
-                                .tint(BrandTheme.cyan)
-                                .scaleEffect(0.8)
-                        } else {
-                            Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(BrandTheme.cyan)
-                        }
-                    }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) {
                 SettingsView()
             }
@@ -314,7 +347,9 @@ public struct InboxView: View {
         }
     }
 
-    private func inboxCard(for ep: NewEpisodeItem) -> some View {
+    // MARK: - Airy Borderless New Releases Row
+
+    private func inboxRow(for ep: NewEpisodeItem, index: Int) -> some View {
         let matchingPod = allPodcasts.first(where: { $0.id == ep.podcastId })
         let podTarget = matchingPod.map(PodcastTarget.init(podcast:)) ?? PodcastTarget(
             podcastId: ep.podcastId,
@@ -324,15 +359,82 @@ public struct InboxView: View {
         let isQueued = queuedGuids.contains(ep.episodeGuid)
 
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
                 NavigationLink(destination: PodcastDetailView(target: podTarget)) {
-                    inboxHeaderRow(for: ep, showChevron: true)
+                    AsyncArtworkView(urlString: ep.podcastArtworkUrl, size: 48, isCircular: true)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    let apiEp = APIEpisode(
+                        guid: ep.episodeGuid,
+                        title: ep.title,
+                        description: ep.episodeDescription,
+                        pub_date: ep.pubDate != nil ? SyncManager.formatISO8601(ep.pubDate!) : nil,
+                        link: nil,
+                        enclosure_url: ep.enclosureUrl,
+                        duration_secs: ep.durationSecs,
+                        played: false,
+                        skipped: false,
+                        completion_type: nil,
+                        played_at: nil,
+                        rating: nil,
+                        is_queued: isQueued
+                    )
+                    detailTarget = InboxDetailTarget(podcastTarget: podTarget, episode: apiEp)
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 5) {
+                            Text(ep.podcastTitle)
+                                .font(.system(.caption, design: .rounded, weight: .semibold))
+                                .foregroundStyle(HelvetTheme.inkSecondary)
+                                .lineLimit(1)
+
+                            if let pub = ep.pubDate {
+                                Text("·")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
+                                Text(relativeDateString(for: pub))
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
+                                    .lineLimit(1)
+                            }
+
+                            if let dur = ep.durationSecs {
+                                Text("·")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
+                                Text(formatTime(seconds: dur))
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
+                                    .lineLimit(1)
+                            }
+                        }
+
+                        Text(ep.title)
+                            .font(.system(.body, design: .rounded, weight: .semibold))
+                            .foregroundStyle(HelvetTheme.inkPrimary)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+
+                        if let desc = ep.episodeDescription, !desc.isEmpty {
+                            Text(cleanHTML(desc))
+                                .font(.subheadline)
+                                .foregroundStyle(HelvetTheme.inkSecondary)
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(2)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
 
                 Menu {
                     NavigationLink(destination: PodcastDetailView(target: podTarget)) {
-                        Label("View Podcast", systemImage: "radio")
+                        Label("View Podcast", systemImage: "radio.fill")
                     }
 
                     Button {
@@ -365,81 +467,35 @@ public struct InboxView: View {
                     Button {
                         dismissEpisodeOnly(ep)
                     } label: {
-                        Label("Dismiss Only (Keep Unplayed)", systemImage: "eye.slash")
+                        Label("Dismiss Only (Keep Unplayed)", systemImage: "eye.slash.fill")
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(HelvetTheme.inkTertiary)
-                        .frame(width: 28, height: 28)
-                        .contentShape(Rectangle())
+                        .frame(width: 32, height: 32)
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("More actions")
             }
 
-            Button {
-                let apiEp = APIEpisode(
-                    guid: ep.episodeGuid,
-                    title: ep.title,
-                    description: ep.episodeDescription,
-                    pub_date: ep.pubDate != nil ? SyncManager.formatISO8601(ep.pubDate!) : nil,
-                    link: nil,
-                    enclosure_url: ep.enclosureUrl,
-                    duration_secs: ep.durationSecs,
-                    played: false,
-                    skipped: false,
-                    completion_type: nil,
-                    played_at: nil,
-                    rating: nil,
-                    is_queued: isQueued
-                )
-                detailTarget = InboxDetailTarget(podcastTarget: podTarget, episode: apiEp)
-            } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(ep.title)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(HelvetTheme.inkPrimary)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2)
-
-                    if let desc = ep.episodeDescription, !desc.isEmpty {
-                        Text(cleanHTML(desc))
-                            .font(.system(size: 13))
-                            .foregroundStyle(HelvetTheme.inkSecondary)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(2)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            Rectangle()
-                .fill(HelvetTheme.hairline)
-                .frame(height: HelvetTheme.hairlineWidth)
-
+            // Borderless Warm-Stone Capsule Action Strip
             HStack(spacing: 8) {
                 Button {
                     playEpisode(ep)
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "play.fill")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.caption.weight(.bold))
                             .foregroundStyle(HelvetTheme.accent)
                         Text("Play")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
                             .foregroundStyle(HelvetTheme.inkPrimary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
-                    .background(HelvetTheme.surfaceSubtle)
-                    .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous)
-                            .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
-                    )
+                    .background(HelvetTheme.surface, in: Capsule())
                 }
                 .buttonStyle(.plain)
 
@@ -448,20 +504,15 @@ public struct InboxView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "text.badge.plus")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.caption.weight(.bold))
                             .foregroundStyle(HelvetTheme.inkPrimary)
                         Text("Queue")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
                             .foregroundStyle(HelvetTheme.inkPrimary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
-                    .background(HelvetTheme.surfaceSubtle)
-                    .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous)
-                            .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
-                    )
+                    .background(HelvetTheme.surface, in: Capsule())
                 }
                 .buttonStyle(.plain)
 
@@ -469,30 +520,31 @@ public struct InboxView: View {
                     skipEpisode(ep)
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "slash.circle")
-                            .font(.system(size: 12, weight: .semibold))
+                        Image(systemName: "slash.circle.fill")
+                            .font(.caption.weight(.semibold))
                             .foregroundStyle(HelvetTheme.inkSecondary)
                         Text("Skip")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(.subheadline, design: .rounded, weight: .medium))
                             .foregroundStyle(HelvetTheme.inkSecondary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 9)
-                    .background(HelvetTheme.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous)
-                            .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
-                    )
+                    .background(HelvetTheme.surface, in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("helvet.inbox.skip.\(index)")
             }
+            #if targetEnvironment(macCatalyst)
+            .frame(maxWidth: 420)
+            #endif
+            .padding(.leading, 60)
         }
-        .padding(14)
-        .polarCard(cornerRadius: 14)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .accessibilityIdentifier("helvet.inbox.release.\(index)")
         .contextMenu {
             NavigationLink(destination: PodcastDetailView(target: podTarget)) {
-                Label("View Podcast (\(ep.podcastTitle))", systemImage: "radio")
+                Label("View Podcast (\(ep.podcastTitle))", systemImage: "radio.fill")
             }
 
             Button {
@@ -537,24 +589,22 @@ public struct InboxView: View {
             Button(role: .destructive) {
                 skipEpisode(ep)
             } label: {
-                Label("Skip Episode", systemImage: "slash.circle")
+                Label("Skip Episode", systemImage: "slash.circle.fill")
             }
         }
     }
 
     private func undoToastView(for action: InboxUndoAction) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: action.iconName)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(action.kind == .skipped ? HelvetTheme.warning : HelvetTheme.accent)
+            MicroDot(action.kind == .skipped ? HelvetTheme.warning : HelvetTheme.accent, size: 7)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(action.label)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
                     .foregroundStyle(HelvetTheme.inkPrimary)
 
                 Text(action.episodeTitle)
-                    .font(.system(size: 11))
+                    .font(.caption)
                     .foregroundStyle(HelvetTheme.inkSecondary)
                     .lineLimit(1)
             }
@@ -565,73 +615,60 @@ public struct InboxView: View {
                 performUndo(action)
             } label: {
                 Text("Undo")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
                     .foregroundStyle(HelvetTheme.accent)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(HelvetTheme.surfaceSubtle)
-                    .clipShape(Capsule())
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(HelvetTheme.canvas, in: Capsule())
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("helvet.inbox.undo")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(HelvetTheme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
-        )
-        .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 4)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+        .background(HelvetTheme.surface, in: RoundedRectangle(cornerRadius: HelvetTheme.radiusCard, style: .continuous))
+        .shadow(color: Color.black.opacity(0.14), radius: 14, x: 0, y: 4)
     }
 
     private var emptyInboxView: some View {
         VStack(spacing: 16) {
-            Image(systemName: "tray")
-                .font(.system(size: 48, weight: .light))
-                .foregroundStyle(BrandTheme.textMuted)
+            Spacer()
 
-            Text("All Caught Up!")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(BrandTheme.textPrimary)
+            ZStack {
+                Circle()
+                    .fill(HelvetTheme.surface)
+                    .frame(width: 76, height: 76)
+                Image(systemName: "tray.fill")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(HelvetTheme.inkTertiary)
+            }
+
+            Text("All Caught Up")
+                .font(.system(.title3, design: .rounded, weight: .bold))
+                .foregroundStyle(HelvetTheme.inkPrimary)
 
             Text("New episodes from your subscribed podcasts will automatically appear here as they are released.")
-                .font(.system(size: 14))
-                .foregroundStyle(BrandTheme.textSecondary)
+                .font(.subheadline)
+                .foregroundStyle(HelvetTheme.inkSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
+                .padding(.horizontal, 36)
 
-            HStack(spacing: 12) {
-                Button {
-                    Task { await refreshInbox() }
-                } label: {
-                    Text("Check for New Episodes")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(BrandTheme.cyan)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                        .background(BrandTheme.bgSecondary)
-                        .clipShape(Capsule())
-                }
-
-                Button {
-                    showSettings = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "gearshape.fill")
-                        Text("Settings")
-                    }
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(BrandTheme.textPrimary)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(BrandTheme.bgCard)
-                    .clipShape(Capsule())
-                }
+            Button {
+                Task { await refreshInbox() }
+            } label: {
+                Text("Check for New Episodes")
             }
-            .padding(.top, 8)
+            .buttonStyle(.polarPrimary)
+            .padding(.top, 4)
+
+            Spacer()
         }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("helvet.inbox.emptyState")
     }
+
+    // MARK: - Actions
 
     private func makePlayable(from ep: NewEpisodeItem) -> PlayableEpisode? {
         guard let enc = ep.enclosureUrl, !enc.isEmpty else { return nil }
@@ -835,130 +872,42 @@ public struct InboxView: View {
         await syncManager.sync(modelContext: modelContext, force: true)
     }
 
-    private func inboxHeaderRow(for ep: NewEpisodeItem, showChevron: Bool) -> some View {
-        HStack(spacing: 10) {
-            AsyncArtworkView(urlString: ep.podcastArtworkUrl, size: 40, cornerRadius: 8)
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(ep.podcastTitle)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(HelvetTheme.inkPrimary)
-                        .lineLimit(1)
-
-                    if showChevron {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(HelvetTheme.inkTertiary)
-                    }
-                }
-
-                HStack(spacing: 5) {
-                    if let pub = ep.pubDate {
-                        Text(relativeDateString(for: pub))
-                            .font(.system(size: 11, weight: .medium).monospacedDigit())
-                            .foregroundStyle(HelvetTheme.inkTertiary)
-                    }
-
-                    if ep.pubDate != nil && ep.durationSecs != nil {
-                        Text("·")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(HelvetTheme.inkTertiary)
-                    }
-
-                    if let dur = ep.durationSecs {
-                        Text(formatTime(seconds: dur))
-                            .font(.system(size: 11, weight: .medium).monospacedDigit())
-                            .foregroundStyle(HelvetTheme.inkSecondary)
-                    }
-                }
-            }
-
-            Spacer(minLength: 4)
-        }
-    }
-
     private func relativeDateString(for date: Date) -> String {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .abbreviated
         return formatter.localizedString(for: date, relativeTo: Date())
     }
 
-    private func cleanHTML(_ raw: String) -> String {
-        raw.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression, range: nil)
-            .replacingOccurrences(of: "&nbsp;", with: " ")
-            .replacingOccurrences(of: "&#39;", with: "'")
-            .replacingOccurrences(of: "&quot;", with: "\"")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    // MARK: - My Flow Section (Warm Stone Borderless 20pt Tiles)
 
-    // MARK: - My Flow Components
     private var myFlowSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(BrandTheme.cyan)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("My Flow")
+                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .foregroundStyle(HelvetTheme.inkPrimary)
 
-                Text("MY FLOW")
-                    .font(.system(size: 12, weight: .heavy))
-                    .tracking(1.2)
-                    .foregroundStyle(BrandTheme.textPrimary)
-
-                Text("• Resume & Next up")
-                    .font(.system(size: 12))
-                    .foregroundStyle(BrandTheme.textMuted)
+                Text("Resume & next up")
+                    .font(.caption)
+                    .foregroundStyle(HelvetTheme.inkTertiary)
                     .lineLimit(1)
 
-                Spacer(minLength: 8)
-
-                if let onOpenQueue {
-                    Button {
-                        onOpenQueue()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "list.bullet")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(HelvetTheme.accent)
-
-                            Text(queueItems.isEmpty ? "Queue" : "Queue · \(queueItems.count)")
-                                .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                                .foregroundStyle(HelvetTheme.inkPrimary)
-
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(HelvetTheme.inkTertiary)
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(HelvetTheme.surfaceSubtle)
-                        .clipShape(Capsule())
-                        .overlay(
-                            Capsule()
-                                .stroke(HelvetTheme.hairline, lineWidth: HelvetTheme.hairlineWidth)
-                        )
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(queueItems.isEmpty ? "Open Queue" : "Open Queue, \(queueItems.count) episodes")
-                }
+                Spacer()
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 12) {
-                    ForEach(flowItems) { item in
-                        myFlowCard(item)
+                    ForEach(Array(flowItems.enumerated()), id: \.element.id) { index, item in
+                        myFlowCard(item, index: index)
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
             }
         }
-        .padding(.top, 8)
-        .padding(.bottom, 6)
     }
 
-    private func myFlowCard(_ item: MyFlowItem) -> some View {
+    private func myFlowCard(_ item: MyFlowItem, index: Int) -> some View {
         let isCurrent = audioManager.currentEpisode?.episodeGuid == item.episode.guid
         let isPlaying = isCurrent && audioManager.isPlaying
         let isQueued = queuedGuids.contains(item.episode.guid)
@@ -969,21 +918,22 @@ public struct InboxView: View {
                 episode: item.episode
             )
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     ZStack {
-                        AsyncArtworkView(urlString: item.podcast.artworkUrl, size: 68, cornerRadius: 14)
+                        AsyncArtworkView(urlString: item.podcast.artworkUrl, size: 62, isCircular: true)
 
                         Button {
                             togglePlayFlow(item)
                         } label: {
                             Circle()
-                                .fill(Color.black.opacity(0.65))
-                                .frame(width: 32, height: 32)
+                                .fill(isPlaying ? HelvetTheme.accentFill : Color.black.opacity(0.62))
+                                .frame(width: 30, height: 30)
                                 .overlay(
                                     Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                        .font(.system(size: 13, weight: .bold))
-                                        .foregroundStyle(BrandTheme.cyan)
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundStyle(isPlaying ? HelvetTheme.accentOnFill : Color.white)
+                                        .offset(x: isPlaying ? 0 : 1)
                                 )
                         }
                         .buttonStyle(.plain)
@@ -991,75 +941,63 @@ public struct InboxView: View {
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.podcast.title)
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(BrandTheme.cyan)
+                            .font(.system(.caption, design: .rounded, weight: .semibold))
+                            .foregroundStyle(isCurrent || item.isResuming ? HelvetTheme.accent : HelvetTheme.inkSecondary)
                             .lineLimit(1)
 
                         Text(item.episode.title)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(BrandTheme.textPrimary)
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                            .foregroundStyle(HelvetTheme.inkPrimary)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
 
                         HStack(spacing: 6) {
                             if isCurrent && item.progressSecs < 1 {
-                                Text(isPlaying ? "Playing" : "Paused")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundStyle(BrandTheme.cyan)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(BrandTheme.cyan.opacity(0.16))
-                                    .clipShape(Capsule())
+                                MicroDotPill(HelvetTheme.accent, label: isPlaying ? "Playing" : "Paused", onSurfaceBackground: true)
                             } else if item.isResuming {
                                 Text("Resume \(formatTime(seconds: Int(item.progressSecs)))")
-                                    .font(.system(size: 9, weight: .bold).monospacedDigit())
-                                    .foregroundStyle(BrandTheme.cyan)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(BrandTheme.cyan.opacity(0.16))
-                                    .clipShape(Capsule())
+                                    .font(.system(.caption2, design: .rounded, weight: .semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(HelvetTheme.accent)
                             } else if let dur = item.episode.duration_secs {
                                 Text(formatDuration(seconds: dur))
-                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                    .foregroundStyle(BrandTheme.textMuted)
+                                    .font(.caption2.weight(.medium))
+                                    .monospacedDigit()
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
                             }
 
                             if item.podcast.syncOrder == "oldest_first" {
-                                Text("Oldest")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundStyle(BrandTheme.amber)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 2)
-                                    .background(BrandTheme.amber.opacity(0.15))
-                                    .clipShape(Capsule())
+                                Text("· Oldest")
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
                             }
                         }
                     }
-                    .frame(width: 175, alignment: .leading)
+                    .frame(width: 176, alignment: .leading)
                 }
 
                 if item.isResuming, let dur = item.episode.duration_secs, dur > 0 {
                     let ratio = min(1.0, max(0.0, item.progressSecs / Double(dur)))
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.12))
-                            Capsule().fill(BrandTheme.cyan).frame(width: geo.size.width * CGFloat(ratio))
+                            Capsule().fill(HelvetTheme.surfaceSubtle)
+                            Capsule().fill(HelvetTheme.accent).frame(width: geo.size.width * CGFloat(ratio))
                         }
                     }
                     .frame(height: 3)
+                } else {
+                    Color.clear.frame(height: 3)
                 }
             }
-            .padding(10)
-            .polarCard(cornerRadius: 16)
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke((isCurrent || item.isResuming) ? BrandTheme.cyan.opacity(isCurrent ? 0.7 : 0.35) : Color.clear, lineWidth: 1.5)
-            )
+            .padding(14)
+            .frame(minHeight: 112, alignment: .top)
+            .polarCard(cornerRadius: HelvetTheme.radiusCard)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("helvet.inbox.flow.\(index)")
         .contextMenu {
             NavigationLink(destination: PodcastDetailView(podcast: item.podcast)) {
-                Label("View Podcast (\(item.podcast.title))", systemImage: "radio")
+                Label("View Podcast (\(item.podcast.title))", systemImage: "radio.fill")
             }
 
             Button {
@@ -1081,7 +1019,7 @@ public struct InboxView: View {
                     enqueueFlowEpisode(item, playNext: false)
                 }
             } label: {
-                Label(isQueued ? "Remove from Queue" : "Add to Queue", systemImage: isQueued ? "minus.circle" : "plus")
+                Label(isQueued ? "Remove from Queue" : "Add to Queue", systemImage: isQueued ? "minus.circle.fill" : "plus.circle.fill")
             }
 
             Button {
@@ -1103,7 +1041,7 @@ public struct InboxView: View {
             Button(role: .destructive) {
                 skipFlowEpisode(item)
             } label: {
-                Label("Skip Episode", systemImage: "slash.circle")
+                Label("Skip Episode", systemImage: "slash.circle.fill")
             }
         }
     }
@@ -1148,7 +1086,6 @@ public struct InboxView: View {
         let subscribedIds = allPodcasts.filter { $0.isSubscribed }.map(\.id)
         guard !subscribedIds.isEmpty else { return }
 
-        // 1. Preload any existing disk caches into memory off the main thread
         let loadedFromDisk = await EpisodeCacheManager.shared.preloadFromDisk(for: subscribedIds)
         if loadedFromDisk {
             await MainActor.run {
@@ -1156,7 +1093,12 @@ public struct InboxView: View {
             }
         }
 
-        // 2. Fetch missing podcast episode lists from backend in background (throttled, non-blocking)
+        #if DEBUG
+        if HelvetQALaunchConfig.current.isActive {
+            return
+        }
+        #endif
+
         var fetchedAny = false
         for podId in subscribedIds {
             if Task.isCancelled { break }

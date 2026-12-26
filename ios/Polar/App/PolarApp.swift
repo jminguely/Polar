@@ -7,6 +7,15 @@ public struct PolarApp: App {
 
     public init() {
         HelvetTheme.appAccent = .cyan
+
+        #if DEBUG
+        let qaConfig = HelvetQALaunchConfig.current
+        if qaConfig.isActive {
+            sharedModelContainer = HelvetQAFixtures.makeContainer(seedMode: qaConfig.seedMode)
+            return
+        }
+        #endif
+
         let schema = Schema([
             PodcastItem.self,
             NewEpisodeItem.self,
@@ -28,10 +37,18 @@ public struct PolarApp: App {
     public var body: some Scene {
         WindowGroup {
             ContentView()
+                #if DEBUG && targetEnvironment(macCatalyst)
+                .task {
+                    if let captureDir = HelvetQALaunchConfig.current.macCaptureDirectory {
+                        await HelvetMacQACaptureRunner.run(outputDirectory: captureDir)
+                        exit(0)
+                    }
+                }
+                #endif
         }
         .modelContainer(sharedModelContainer)
         #if targetEnvironment(macCatalyst)
-        .defaultSize(width: 1120, height: 760)
+        .defaultSize(width: 1180, height: 780)
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") {

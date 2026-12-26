@@ -44,30 +44,25 @@ public struct AddToPlaylistSheet: View {
                 BrandTheme.bgPrimary.ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    // Episode preview banner
+                    // Episode preview banner (Borderless Warm Stone)
                     HStack(spacing: 12) {
-                        AsyncArtworkView(urlString: podcastArtworkUrl, size: 48, cornerRadius: 10)
+                        AsyncArtworkView(urlString: podcastArtworkUrl, size: 48, isCircular: true)
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text(episodeTitle)
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.system(.subheadline, design: .rounded, weight: .semibold))
                                 .foregroundStyle(HelvetTheme.inkPrimary)
                                 .lineLimit(1)
                             Text(podcastTitle)
-                                .font(.system(size: 12))
-                                .foregroundStyle(BrandTheme.textSecondary)
+                                .font(.caption)
+                                .foregroundStyle(HelvetTheme.inkSecondary)
                                 .lineLimit(1)
                         }
                         Spacer()
                     }
-                    .padding(16)
-                    .background(BrandTheme.bgSecondary)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(BrandTheme.border, lineWidth: 1)
-                    )
-                    .padding(.horizontal, 16)
+                    .padding(14)
+                    .polarCard(cornerRadius: HelvetTheme.radiusCard)
+                    .padding(.horizontal, 20)
                     .padding(.top, 12)
 
                     if playlists.isEmpty {

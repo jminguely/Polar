@@ -1,4 +1,4 @@
-.PHONY: help dev dev-ios test install clean release-check release release-dry release-ios-check release-ios release-ios-dry
+.PHONY: help dev dev-ios test test-e2e qa qa-full sim-seed install clean release-check release release-dry release-ios-check release-ios release-ios-dry
 
 .DEFAULT_GOAL := help
 
@@ -19,6 +19,21 @@ dev-ios:
 ## Run the backend pytest suite
 test:
 	.venv/bin/python -m pytest -v tests/
+
+## Run fast Visual QA & UI tour (iPhone Light + Dark) into dist/qa/latest/
+qa:
+	./scripts/qa.sh --fast $(if $(OPEN),--open)
+
+## Run full Visual QA matrix (iPhone Light/Dark/XXL + iPad + macOS)
+qa-full:
+	./scripts/qa.sh --full $(if $(OPEN),--open)
+
+## Helvet standard E2E alias (runs full Visual QA matrix)
+test-e2e: qa-full
+
+## Boot iPhone Simulator with isolated stress-test seed data for manual inspection
+sim-seed:
+	./scripts/qa.sh --sim-seed
 
 ## Build Release Mac Catalyst app, install to /Applications/Polar.app, and launch
 install:

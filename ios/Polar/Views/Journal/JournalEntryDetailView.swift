@@ -64,80 +64,82 @@ public struct JournalEntryDetailView: View {
                     }
                     .buttonStyle(.plain)
 
-                    // Listen Stats
+                    // Listen Stats (Compact Helvet 2.0 Warm Stone Tiles)
                     HStack(spacing: 12) {
-                        statPill(
-                            title: "Listened",
+                        HelvetStatTile(
+                            icon: "headphones",
                             value: formatTime(seconds: entry.timeListenedSecs ?? 0),
-                            icon: "headphones"
+                            label: "Listened"
                         )
-                        statPill(
-                            title: "Duration",
+                        HelvetStatTile(
+                            icon: "clock",
                             value: formatTime(seconds: entry.episodeDurationSecs ?? 0),
-                            icon: "clock"
+                            label: "Duration"
                         )
-                        statPill(
-                            title: "Status",
-                            value: (entry.isSkipped || entry.completionType.lowercased() == "skipped") ? "Skipped" : entry.completionType.capitalized,
-                            icon: (entry.isSkipped || entry.completionType.lowercased() == "skipped") ? "slash.circle.fill" : "checkmark.circle.fill"
+                        let isSkip = entry.isSkipped || entry.completionType.lowercased() == "skipped"
+                        HelvetStatTile(
+                            icon: isSkip ? "slash.circle" : "checkmark.circle",
+                            value: isSkip ? "Skipped" : entry.completionType.capitalized,
+                            label: "Status",
+                            accentDot: isSkip ? HelvetTheme.warning : HelvetTheme.positive
                         )
                     }
+                    .frame(maxWidth: .infinity)
 
                     // Rating Section
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Rating")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(BrandTheme.textSecondary)
-                            .textCase(.uppercase)
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .foregroundStyle(HelvetTheme.inkPrimary)
 
                         HStack {
                             RatingView(rating: $rating, maxRating: 5, starSize: 26)
                             Spacer()
                             if let r = rating {
-                                Text("\(r) out of 5")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(BrandTheme.amber)
+                                Text("\(r) / 5")
+                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(HelvetTheme.inkSecondary)
                             }
                         }
-                        .padding(14)
-                        .polarCard(cornerRadius: 14)
+                        .padding(16)
+                        .polarCard(cornerRadius: HelvetTheme.radiusCard)
                     }
 
                     // Personal Notes Section
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Personal Journal Notes")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(BrandTheme.textSecondary)
-                            .textCase(.uppercase)
+                        Text("Personal Notes")
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .foregroundStyle(HelvetTheme.inkPrimary)
 
                         ZStack(alignment: .topLeading) {
                             TextEditor(text: $personalNote)
                                 .scrollContentBackground(.hidden)
                                 .background(Color.clear)
-                                .foregroundStyle(BrandTheme.textPrimary)
-                                .font(.system(size: 15))
+                                .foregroundStyle(HelvetTheme.inkPrimary)
+                                .font(.body)
                                 .frame(minHeight: 100)
 
                             if personalNote.isEmpty {
-                                Text("Add reflections or key takeaways...")
-                                    .font(.system(size: 15))
-                                    .foregroundStyle(BrandTheme.textMuted)
+                                Text("Add reflections or key takeaways…")
+                                    .font(.body)
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
                                     .padding(.top, 8)
                                     .padding(.leading, 5)
                                     .allowsHitTesting(false)
                             }
                         }
-                        .padding(12)
-                        .polarCard(cornerRadius: 14)
+                        .padding(14)
+                        .polarCard(cornerRadius: HelvetTheme.radiusCard)
                     }
 
                     // Chapter Bookmarks Section
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("Chapter Bookmarks (\(entry.bookmarks.count))")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(BrandTheme.textSecondary)
-                                .textCase(.uppercase)
+                            Text("Bookmarks (\(entry.bookmarks.count))")
+                                .font(.system(.headline, design: .rounded, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(HelvetTheme.inkPrimary)
 
                             Spacer()
 
@@ -147,54 +149,50 @@ public struct JournalEntryDetailView: View {
                                 showBookmarkAlert = true
                             } label: {
                                 Label("Add", systemImage: "plus")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(BrandTheme.cyan)
                             }
+                            .buttonStyle(.polarSecondary)
                         }
 
                         if entry.bookmarks.isEmpty {
                             Text("No bookmarks saved for this episode.")
-                                .font(.system(size: 13))
-                                .foregroundStyle(BrandTheme.textMuted)
-                                .padding(14)
-                                .polarCard(cornerRadius: 14)
+                                .font(.subheadline)
+                                .foregroundStyle(HelvetTheme.inkTertiary)
+                                .padding(16)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .polarCard(cornerRadius: HelvetTheme.radiusCard)
                         } else {
                             VStack(spacing: 8) {
                                 ForEach(entry.bookmarks.sorted(by: { $0.timestampSecs < $1.timestampSecs })) { bm in
                                     HStack(spacing: 12) {
                                         Text(formatTime(seconds: bm.timestampSecs))
-                                            .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                            .foregroundStyle(BrandTheme.cyan)
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 4)
-                                            .background(BrandTheme.bgSecondary)
-                                            .clipShape(Capsule())
+                                            .font(.system(.caption, design: .rounded, weight: .bold))
+                                            .monospacedDigit()
+                                            .foregroundStyle(HelvetTheme.accent)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 5)
+                                            .background(HelvetTheme.canvas, in: Capsule())
 
                                         Text(bm.label)
-                                            .font(.system(size: 13))
-                                            .foregroundStyle(BrandTheme.textPrimary)
+                                            .font(.subheadline)
+                                            .foregroundStyle(HelvetTheme.inkPrimary)
 
                                         Spacer()
                                     }
-                                    .padding(10)
-                                    .polarCard(cornerRadius: 10)
+                                    .padding(12)
+                                    .polarCard(cornerRadius: HelvetTheme.radiusControl)
                                 }
                             }
                         }
                     }
 
-                    // Save Changes Button
+                    // Save Changes Button (Full-Pill Primary CTA)
                     Button {
                         saveChanges()
                     } label: {
                         Text("Save Changes")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(HelvetTheme.accentOnFill)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
-                            .background(HelvetTheme.accentFill)
-                            .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
                     }
+                    .buttonStyle(.polarPrimary)
                     .padding(.top, 8)
 
                     // Delete Entry Button
@@ -202,8 +200,8 @@ public struct JournalEntryDetailView: View {
                         deleteEntry()
                     } label: {
                         Text("Delete from Journal")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(BrandTheme.rose)
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                            .foregroundStyle(HelvetTheme.critical)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                     }
@@ -214,6 +212,7 @@ public struct JournalEntryDetailView: View {
         }
         .navigationTitle("Journal Entry")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

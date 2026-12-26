@@ -31,16 +31,16 @@ public struct BookmarksDrawerSheet: View {
 
                 VStack(spacing: 0) {
                     if let ep = audioManager.currentEpisode {
-                        // Current timestamp quick add banner
+                        // Current timestamp quick add tile (No uppercase eyebrow)
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("CURRENT TIME")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .tracking(1.1)
-                                    .foregroundStyle(BrandTheme.cyan)
                                 Text(formatTime(seconds: Int(audioManager.currentTime)))
-                                    .font(.system(size: 18, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(BrandTheme.textPrimary)
+                                    .font(.system(.title3, design: .rounded, weight: .bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(HelvetTheme.inkPrimary)
+                                Text("Current timestamp")
+                                    .font(.caption)
+                                    .foregroundStyle(HelvetTheme.inkSecondary)
                             }
 
                             Spacer()
@@ -49,17 +49,12 @@ public struct BookmarksDrawerSheet: View {
                                 quickAddBookmark()
                             } label: {
                                 Label("Add Here", systemImage: "plus.circle.fill")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(HelvetTheme.accentOnFill)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 8)
-                                    .background(HelvetTheme.accentFill)
-                                    .clipShape(Capsule())
                             }
+                            .buttonStyle(.polarPrimary)
                         }
-                        .padding(14)
-                        .polarCard(cornerRadius: 14)
-                        .padding(.horizontal, 16)
+                        .padding(16)
+                        .polarCard(cornerRadius: HelvetTheme.radiusCard)
+                        .padding(.horizontal, 20)
                         .padding(.top, 16)
                         .padding(.bottom, 12)
                     }
@@ -89,27 +84,30 @@ public struct BookmarksDrawerSheet: View {
                                 } label: {
                                     HStack(spacing: 12) {
                                         Text(formatTime(seconds: bm.timestampSecs))
-                                            .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                            .foregroundStyle(BrandTheme.cyan)
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 4)
-                                            .background(BrandTheme.cyan.opacity(0.12))
-                                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                                            .font(.system(.caption, design: .rounded, weight: .bold))
+                                            .monospacedDigit()
+                                            .foregroundStyle(HelvetTheme.accent)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 5)
+                                            .background(HelvetTheme.surface, in: Capsule())
 
                                         Text(bm.label)
-                                            .font(.system(size: 14, weight: .medium))
-                                            .foregroundStyle(BrandTheme.textPrimary)
+                                            .font(.subheadline.weight(.medium))
+                                            .foregroundStyle(HelvetTheme.inkPrimary)
                                             .lineLimit(2)
 
                                         Spacer()
 
-                                        Image(systemName: "play.circle.fill")
-                                            .font(.system(size: 18))
-                                            .foregroundStyle(BrandTheme.cyan)
+                                        Image(systemName: "play.fill")
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(HelvetTheme.inkPrimary)
+                                            .frame(width: 32, height: 32)
+                                            .background(HelvetTheme.surface, in: Circle())
                                     }
-                                    .padding(.vertical, 4)
+                                    .padding(.vertical, 6)
                                 }
-                                .listRowBackground(BrandTheme.bgCard)
+                                .listRowBackground(HelvetTheme.canvas)
+                                .listRowSeparatorTint(HelvetTheme.hairline)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                     Button(role: .destructive) {
                                         deleteBookmark(bm)

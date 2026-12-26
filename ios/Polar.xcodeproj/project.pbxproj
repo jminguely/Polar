@@ -18,6 +18,7 @@
 		2CEE76DE130BB507FBCBDC6A /* JournalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E555C7FEB857982DDBC8A7ED /* JournalView.swift */; };
 		2F7D2DCCCF82D42491FC5E50 /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01941B9A1AA0B9EA65E4EC38 /* NowPlayingView.swift */; };
 		3382151C34C105D7B369130B /* QueueEpisodeItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFD6EF45729ABD2EE0B1A648 /* QueueEpisodeItem.swift */; };
+		33A0AFDF6A928F0F92C0B712 /* HelvetQA.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FD7DD5F56E2F25FDB952885 /* HelvetQA.swift */; };
 		3E20D18D7BD7D1EF0B269A12 /* TranscriptLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 101CADCFE5E93C1C86FF98EB /* TranscriptLine.swift */; };
 		3F884A0576ABF7387D3BF092 /* PodcastItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F7A00603FCF40058385689F /* PodcastItem.swift */; };
 		47DE1507E45A7D8E2DA95875 /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A84BF778C3E654285BA40AB7 /* DownloadManager.swift */; };
@@ -32,11 +33,13 @@
 		810072F8C2EA078DB245A468 /* AsyncArtworkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A02EB251347F53FB61F790D /* AsyncArtworkView.swift */; };
 		864604853D5BA7C58E27E318 /* AddToPlaylistSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B910E81CD7D3144D152BA98C /* AddToPlaylistSheet.swift */; };
 		8C1F53DEB565FDCFCEB56EA9 /* BookmarksDrawerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71E6520E4F939A3EB3032894 /* BookmarksDrawerSheet.swift */; };
+		8F67DFBA54B44C9899956BCD /* HelvetMacQACapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EA43D2DDB078B2F85DF7797 /* HelvetMacQACapture.swift */; };
 		902122216D769A08AC12358E /* NewEpisodeItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67C5C620C003FB677695E240 /* NewEpisodeItem.swift */; };
 		90ABCE1AD71E24107C244EE1 /* FlowHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78A79F9853E3FDE89E8D4490 /* FlowHelper.swift */; };
 		9863F10E15AC0A649A7818D7 /* PlaylistsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4C065058C22F81D19A60DED /* PlaylistsView.swift */; };
 		99B3233659681448092E718F /* PodcastDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70275867B819D46F97FC4366 /* PodcastDetailView.swift */; };
 		9A2C70AD4EDCDF2C2E9125AD /* PodcastTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE46D6615FD640E0A1DE5514 /* PodcastTarget.swift */; };
+		9B60D0381E26619EA0F00685 /* PolarQATourUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D5980D0ADF8C10A5AA55143 /* PolarQATourUITests.swift */; };
 		9C6AAB2DBD62C5F0264952F5 /* HelvetTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33764F3CDF7665F878AACFF3 /* HelvetTheme.swift */; };
 		AC98E69A87B67B155E508FDC /* UpNextDrawerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EA7242109964F34E2F46155 /* UpNextDrawerSheet.swift */; };
 		AEFB6282EB2E649B74D1D02D /* PodcastChapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7E4B5D520A9C518005F53B0 /* PodcastChapter.swift */; };
@@ -63,12 +66,23 @@
 		F975A37E005F3B0119168556 /* PolarAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FD5C0113DC05342C678FC33 /* PolarAppIntents.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		D6E19B46FB71F814F8CB4D72 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6B0C107DACCC73D55A390D69 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0D7652507C8B1D61DF65DF39;
+			remoteInfo = Polar;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		01941B9A1AA0B9EA65E4EC38 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
 		0F7A00603FCF40058385689F /* PodcastItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastItem.swift; sourceTree = "<group>"; };
 		101CADCFE5E93C1C86FF98EB /* TranscriptLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptLine.swift; sourceTree = "<group>"; };
 		169AEE4B301F9DA99360CFC6 /* BrandTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandTheme.swift; sourceTree = "<group>"; };
 		1D3600EFEB55DA44F6198980 /* PlaylistEpisodeItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistEpisodeItem.swift; sourceTree = "<group>"; };
+		1D5980D0ADF8C10A5AA55143 /* PolarQATourUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolarQATourUITests.swift; sourceTree = "<group>"; };
 		1E7331AD61CF6758E1EEA9CC /* TranscriptService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptService.swift; sourceTree = "<group>"; };
 		2356DB7D052C84CA7571D735 /* RatingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RatingView.swift; sourceTree = "<group>"; };
 		2472FA09DCF071359F57C5C8 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -77,6 +91,7 @@
 		33764F3CDF7665F878AACFF3 /* HelvetTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelvetTheme.swift; sourceTree = "<group>"; };
 		3A02EB251347F53FB61F790D /* AsyncArtworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AsyncArtworkView.swift; sourceTree = "<group>"; };
 		3F3268DA64A63FA5D1CAE20B /* SyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncManager.swift; sourceTree = "<group>"; };
+		48428271876D7407835897C7 /* PolarUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PolarUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4BBA01040418ADC2AD1B5BCE /* ShareLinksSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareLinksSheet.swift; sourceTree = "<group>"; };
 		4E32EDC944B886F7C79BDD5A /* InboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxView.swift; sourceTree = "<group>"; };
 		4FD5C0113DC05342C678FC33 /* PolarAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolarAppIntents.swift; sourceTree = "<group>"; };
@@ -88,12 +103,14 @@
 		62C23C506ADCABC9C6DCF6B7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		67C5C620C003FB677695E240 /* NewEpisodeItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewEpisodeItem.swift; sourceTree = "<group>"; };
 		695F4BAB3C8C92133DB9EF21 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		6EA43D2DDB078B2F85DF7797 /* HelvetMacQACapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelvetMacQACapture.swift; sourceTree = "<group>"; };
 		70275867B819D46F97FC4366 /* PodcastDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastDetailView.swift; sourceTree = "<group>"; };
 		71E6520E4F939A3EB3032894 /* BookmarksDrawerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarksDrawerSheet.swift; sourceTree = "<group>"; };
 		739117DAB6656CB0EB7381F8 /* StatsDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsDashboardView.swift; sourceTree = "<group>"; };
 		77FF810924E83ADB626F7744 /* ChapterBookmarkItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChapterBookmarkItem.swift; sourceTree = "<group>"; };
 		78A79F9853E3FDE89E8D4490 /* FlowHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowHelper.swift; sourceTree = "<group>"; };
 		7C212317D42B0014E716F53F /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		7FD7DD5F56E2F25FDB952885 /* HelvetQA.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelvetQA.swift; sourceTree = "<group>"; };
 		8EA7242109964F34E2F46155 /* UpNextDrawerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpNextDrawerSheet.swift; sourceTree = "<group>"; };
 		94603EC8C253ED34023202A8 /* ArtworkColorExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkColorExtractor.swift; sourceTree = "<group>"; };
 		9ABE46EB99B0165B0B57A3D7 /* AudioEffectsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEffectsSheet.swift; sourceTree = "<group>"; };
@@ -131,6 +148,7 @@
 				8BAD586C601C5B8F975D9C79 /* App */,
 				98224CDD9A3AA3A0982E238D /* AppIntents */,
 				9E1BA523745FADD08765DFF4 /* Models */,
+				83E3A7802DD0FADA9F070E25 /* QA */,
 				5EAA3F4E89453D8FC555D16B /* Services */,
 				1028B73596A1E3F933574044 /* Theme */,
 				FEA4150B274D60DF363FC578 /* Views */,
@@ -158,6 +176,7 @@
 			isa = PBXGroup;
 			children = (
 				B44A999E301F4D4362DCBFB7 /* Polar.app */,
+				48428271876D7407835897C7 /* PolarUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -177,6 +196,7 @@
 			isa = PBXGroup;
 			children = (
 				01AEDBE74B1CE8CE97C454BB /* Polar */,
+				6C7F05FFAC8856DF5B46F0F7 /* PolarUITests */,
 				0B4E105A27BD37AA41FE227B /* Products */,
 			);
 			sourceTree = "<group>";
@@ -216,6 +236,23 @@
 				1E7331AD61CF6758E1EEA9CC /* TranscriptService.swift */,
 			);
 			path = Services;
+			sourceTree = "<group>";
+		};
+		6C7F05FFAC8856DF5B46F0F7 /* PolarUITests */ = {
+			isa = PBXGroup;
+			children = (
+				1D5980D0ADF8C10A5AA55143 /* PolarQATourUITests.swift */,
+			);
+			path = PolarUITests;
+			sourceTree = "<group>";
+		};
+		83E3A7802DD0FADA9F070E25 /* QA */ = {
+			isa = PBXGroup;
+			children = (
+				6EA43D2DDB078B2F85DF7797 /* HelvetMacQACapture.swift */,
+				7FD7DD5F56E2F25FDB952885 /* HelvetQA.swift */,
+			);
+			path = QA;
 			sourceTree = "<group>";
 		};
 		8BAD586C601C5B8F975D9C79 /* App */ = {
@@ -334,6 +371,24 @@
 			productReference = B44A999E301F4D4362DCBFB7 /* Polar.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A846A6FA551F07EE049BB7DE /* PolarUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B5F9BF02B5A8E23422E8D99F /* Build configuration list for PBXNativeTarget "PolarUITests" */;
+			buildPhases = (
+				5627AF35DEFFE473F8639B8D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D76D9E62D58174C8F233B41D /* PBXTargetDependency */,
+			);
+			name = PolarUITests;
+			packageProductDependencies = (
+			);
+			productName = PolarUITests;
+			productReference = 48428271876D7407835897C7 /* PolarUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -346,6 +401,11 @@
 					0D7652507C8B1D61DF65DF39 = {
 						DevelopmentTeam = 7Q735N778K;
 						ProvisioningStyle = Automatic;
+					};
+					A846A6FA551F07EE049BB7DE = {
+						DevelopmentTeam = 7Q735N778K;
+						ProvisioningStyle = Automatic;
+						TestTargetID = 0D7652507C8B1D61DF65DF39;
 					};
 				};
 			};
@@ -364,6 +424,7 @@
 			projectRoot = "";
 			targets = (
 				0D7652507C8B1D61DF65DF39 /* Polar */,
+				A846A6FA551F07EE049BB7DE /* PolarUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -380,6 +441,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		5627AF35DEFFE473F8639B8D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9B60D0381E26619EA0F00685 /* PolarQATourUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		F561B4955BCAF32D89D463AB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -401,6 +470,8 @@
 				65D14A25C0D09A671EBDE9B9 /* EpisodeCacheManager.swift in Sources */,
 				E31DBB6E26ABE55DE01D96C9 /* EpisodeDetailSheet.swift in Sources */,
 				90ABCE1AD71E24107C244EE1 /* FlowHelper.swift in Sources */,
+				8F67DFBA54B44C9899956BCD /* HelvetMacQACapture.swift in Sources */,
+				33A0AFDF6A928F0F92C0B712 /* HelvetQA.swift in Sources */,
 				9C6AAB2DBD62C5F0264952F5 /* HelvetTheme.swift in Sources */,
 				4D866225B756130903899892 /* InboxView.swift in Sources */,
 				005A51C468AE610FC1E02ED8 /* JournalEntryDetailView.swift in Sources */,
@@ -442,6 +513,14 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		D76D9E62D58174C8F233B41D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0D7652507C8B1D61DF65DF39 /* Polar */;
+			targetProxy = D6E19B46FB71F814F8CB4D72 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
 		025BDF64E73B9FF0F77BEA2D /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -470,6 +549,48 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
+		};
+		337AC99DFFF87CD6E8BF43D1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 7Q735N778K;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ch.minguely.polar.uitests;
+				PRODUCT_NAME = PolarUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Polar;
+			};
+			name = Debug;
+		};
+		3F366FDE0D25151A903FC179 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 7Q735N778K;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ch.minguely.polar.uitests;
+				PRODUCT_NAME = PolarUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Polar;
+			};
+			name = Release;
 		};
 		770F140D9009B2E6A7C453E2 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -621,6 +742,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		B5F9BF02B5A8E23422E8D99F /* Build configuration list for PBXNativeTarget "PolarUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				337AC99DFFF87CD6E8BF43D1 /* Debug */,
+				3F366FDE0D25151A903FC179 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		B671D3F8E21DF517FE4349C0 /* Build configuration list for PBXNativeTarget "Polar" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

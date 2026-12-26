@@ -42,69 +42,61 @@ public struct JournalNoteSheet: View {
                     // Star Rating
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Rating")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(BrandTheme.textSecondary)
-                            .textCase(.uppercase)
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .foregroundStyle(HelvetTheme.inkPrimary)
 
                         HStack {
                             RatingView(rating: $rating, maxRating: 5, starSize: 28)
                             Spacer()
                             if let r = rating {
                                 Text("\(r) / 5")
-                                    .font(.system(size: 14, weight: .bold))
-                                    .foregroundStyle(BrandTheme.amber)
+                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(HelvetTheme.inkSecondary)
                             }
                         }
-                        .padding(14)
-                        .polarCard(cornerRadius: 14)
+                        .padding(16)
+                        .polarCard(cornerRadius: HelvetTheme.radiusCard)
                     }
 
                     // Personal Notes & Journal Entry
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Personal Journal Notes")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(BrandTheme.textSecondary)
-                            .textCase(.uppercase)
+                        Text("Personal Notes")
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .foregroundStyle(HelvetTheme.inkPrimary)
 
                         ZStack(alignment: .topLeading) {
                             TextEditor(text: $personalNote)
                                 .scrollContentBackground(.hidden)
                                 .background(Color.clear)
-                                .foregroundStyle(BrandTheme.textPrimary)
-                                .font(.system(size: 15))
+                                .foregroundStyle(HelvetTheme.inkPrimary)
+                                .font(.body)
                                 .frame(minHeight: 120)
 
                             if personalNote.isEmpty {
                                 Text("What were your key takeaways, favorite ideas, or quotes?")
-                                    .font(.system(size: 15))
-                                    .foregroundStyle(BrandTheme.textMuted)
+                                    .font(.body)
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
                                     .padding(.top, 8)
                                     .padding(.leading, 5)
                                     .allowsHitTesting(false)
                             }
                         }
-                        .padding(12)
-                        .polarCard(cornerRadius: 14)
+                        .padding(14)
+                        .polarCard(cornerRadius: HelvetTheme.radiusCard)
                     }
 
                     Spacer()
 
-                    // Save Button
+                    // Save Button (Full-Pill Primary CTA)
                     Button {
                         saveEntry()
                         dismiss()
                     } label: {
-                        HStack {
-                            Image(systemName: "checkmark.circle.fill")
-                            Text("Save to Listening Journal")
-                        }
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(HelvetTheme.accentOnFill)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
-                        .background(HelvetTheme.accentFill)
-                        .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusControl, style: .continuous))
+                        Label("Save to Journal", systemImage: "checkmark.circle.fill")
+                            .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.polarPrimary)
                 }
                 .padding(20)
             }
