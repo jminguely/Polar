@@ -1,23 +1,41 @@
 #!/bin/bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+IOS_DIR_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$IOS_DIR_PATH/.." && pwd)"
+
+if [[ -f "$REPO_ROOT/scripts/_common.sh" ]]; then
+    # shellcheck disable=SC1091
+    source "$REPO_ROOT/scripts/_common.sh"
+    load_asc_config
+fi
+
+cd "$IOS_DIR_PATH"
 
 if command -v xcodegen >/dev/null 2>&1; then
     echo "→ Generating Xcode project from project.yml..."
     xcodegen generate >/dev/null
 fi
 
-BUILD_DIR="$SCRIPT_DIR/.build-mac"
+PROVISIONING_ARGS=(-allowProvisioningUpdates)
+if [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" && -f "${ASC_KEY_PATH:-}" ]]; then
+    PROVISIONING_ARGS+=(
+        -authenticationKeyPath "$ASC_KEY_PATH"
+        -authenticationKeyID "$ASC_KEY_ID"
+        -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+    )
+fi
+
+BUILD_DIR="$IOS_DIR_PATH/.build-mac"
 echo "→ Building Polar for macOS (Mac Catalyst, Release)..."
 xcodebuild \
-    -project "$SCRIPT_DIR/Polar.xcodeproj" \
+    -project "$IOS_DIR_PATH/Polar.xcodeproj" \
     -scheme Polar \
     -destination "platform=macOS,arch=arm64,variant=Mac Catalyst" \
     -configuration Release \
     -derivedDataPath "$BUILD_DIR" \
-    build | tail -n 20
+    "${PROVISIONING_ARGS[@]}" \
+    build | tail -n 25
 
 APP_PATH="$BUILD_DIR/Build/Products/Release-maccatalyst/Polar.app"
 DEST_PATH="/Applications/Polar.app"
