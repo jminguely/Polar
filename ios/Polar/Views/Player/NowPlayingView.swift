@@ -5,6 +5,7 @@ public struct NowPlayingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Bindable var audioManager = AudioManager.shared
+    @Bindable var playbackSync = PlaybackSyncManager.shared
     @Bindable var sleepTimerManager = SleepTimerManager.shared
     @Bindable var effectsManager = AudioEffectsManager.shared
     @Bindable var playlistManager = PlaylistManager.shared
@@ -174,6 +175,37 @@ public struct NowPlayingView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 12)
+
+                    if let remote = playbackSync.remoteSession {
+                        HStack(spacing: 8) {
+                            Image(systemName: remote.deviceSymbol)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(palette.accent)
+                            Text(remote.statusText)
+                                .font(.system(.caption, design: .rounded, weight: .semibold))
+                                .foregroundStyle(Color.white.opacity(0.92))
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            Button {
+                                Task {
+                                    await playbackSync.transferPlaybackHere(modelContext: modelContext)
+                                }
+                            } label: {
+                                Text("Listen Here")
+                                    .font(.system(.caption2, design: .rounded, weight: .bold))
+                                    .foregroundStyle(palette.controlOnAccent)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(palette.accent, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(Color.white.opacity(0.12), in: Capsule())
+                        .padding(.horizontal, 24)
+                        .padding(.top, 10)
+                    }
 
                     Spacer(minLength: 12)
 
@@ -361,6 +393,12 @@ public struct NowPlayingView: View {
                     }
 
                     Spacer(minLength: 22)
+
+                    #if !targetEnvironment(macCatalyst)
+                    // Live iOS Audio Output Pill (Connected Headphones / Speaker / AirPlay)
+                    AudioOutputRoutePill(darkSurface: true)
+                        .padding(.bottom, 14)
+                    #endif
 
                     // Bottom Utility Row: Speed Stepper, Sleep Timer, Up Next, Bookmarks
                     HStack(spacing: 12) {

@@ -45,6 +45,43 @@ public enum HelvetMacQACaptureRunner {
             to: directory.appendingPathComponent("01_inbox.png")
         )
 
+        // 01b: Cross-Device Handoff Bar ("Playing on iPhone -> Listen Here")
+        let previousLocal = AudioManager.shared.currentEpisode
+        let previousPlaying = AudioManager.shared.isPlaying
+        AudioManager.shared.isPlaying = false
+        PlaybackSyncManager.shared.remoteSession = RemotePlaybackSession(
+            from: APIPlaybackSessionData(
+                device_id: "ios-qa-iphone",
+                device_name: "iPhone",
+                device_platform: "ios",
+                podcast_id: 1,
+                podcast_title: "Design Matters & Swiss Typography Conversations",
+                podcast_artwork_url: previousLocal?.podcastArtworkUrl,
+                feed_url: nil,
+                episode_guid: "qa-dm-ep44",
+                episode_title: "Ep. 44: Borderless Warm Stone Surfaces & Tactile Rounded Display Type",
+                enclosure_url: "https://example.com/dm44.mp3",
+                episode_link: nil,
+                position_secs: 865,
+                live_position_secs: 865,
+                duration_secs: 2890,
+                playback_rate: 1.2,
+                is_playing: true,
+                playback_source: "queue",
+                updated_at: SyncManager.formatISO8601(Date())
+            )
+        )
+        await render(
+            ContentView(initialTab: .inbox)
+                .modelContainer(richContainer),
+            size: windowSize,
+            scheme: scheme,
+            style: style,
+            to: directory.appendingPathComponent("01b_handoff.png")
+        )
+        PlaybackSyncManager.shared.remoteSession = nil
+        AudioManager.shared.isPlaying = previousPlaying
+
         // 02: Library Subscriptions Grid + Mac Rail
         await render(
             ContentView(initialTab: .library)

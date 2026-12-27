@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 // MARK: - API DTOs
 public struct APIPodcast: Codable, Identifiable {
@@ -78,6 +81,33 @@ public struct APIEpisodeProgress: Codable {
     public let progress_secs: Int
     public let duration_secs: Int?
     public let updated_at: String?
+}
+
+public struct APIPlaybackSessionData: Codable, Equatable {
+    public let device_id: String
+    public let device_name: String
+    public let device_platform: String
+    public let podcast_id: Int?
+    public let podcast_title: String
+    public let podcast_artwork_url: String?
+    public let feed_url: String?
+    public let episode_guid: String
+    public let episode_title: String
+    public let enclosure_url: String
+    public let episode_link: String?
+    public let position_secs: Double
+    public let live_position_secs: Double
+    public let duration_secs: Int?
+    public let playback_rate: Double
+    public let is_playing: Bool
+    public let playback_source: String
+    public let updated_at: String
+}
+
+public struct APIPlaybackSessionResponse: Codable {
+    public let session: APIPlaybackSessionData?
+    public let server_now: String
+    public let superseded: Bool
 }
 
 public struct APIPodcastBrowseResponse: Codable {
@@ -307,11 +337,37 @@ public final class APIClient {
         set { userDefaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: apiKeyKey) }
     }
 
+    public var devicePlatform: String {
+        #if targetEnvironment(macCatalyst)
+        return "macos"
+        #elseif canImport(UIKit)
+        return UIDevice.current.userInterfaceIdiom == .pad ? "ipados" : "ios"
+        #else
+        return "ios"
+        #endif
+    }
+
+    public var deviceName: String {
+        #if targetEnvironment(macCatalyst)
+        let host = ProcessInfo.processInfo.hostName
+            .replacingOccurrences(of: ".local", with: "")
+            .replacingOccurrences(of: ".lan", with: "")
+            .replacingOccurrences(of: "-", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return host.isEmpty ? "Mac" : host
+        #elseif canImport(UIKit)
+        let name = UIDevice.current.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? (devicePlatform == "ipados" ? "iPad" : "iPhone") : name
+        #else
+        return "Polar"
+        #endif
+    }
+
     public var deviceId: String {
         if let id = userDefaults.string(forKey: deviceIdKey) {
             return id
         }
-        let newId = "ios-" + UUID().uuidString.prefix(8).lowercased()
+        let newId = "\(devicePlatform)-" + UUID().uuidString.prefix(8).lowercased()
         userDefaults.set(newId, forKey: deviceIdKey)
         return newId
     }
@@ -636,6 +692,78 @@ public final class APIClient {
             return
         }
         try await performVoid(endpoint: "/progress/\(podcastId)/\(encoded)", method: "DELETE")
+    }
+
+    // MARK: - Cross-Device Active Playback Sync & Handoff API
+    public func fetchPlaybackSession() async throws -> APIPlaybackSessionResponse {
+        return try await perform(endpoint: "/playback/session")
+    }
+
+    public func updatePlaybackSession(
+        episode: PlayableEpisode,
+        positionSecs: Double,
+        durationSecs: Int?,
+        playbackRate: Float,
+        isPlaying: Bool,
+        playbackSource: String,
+        force: Bool = false
+    ) async throws -> APIPlaybackSessionResponse {
+        var payload: [String: Any] = [
+            "device_id": deviceId,
+            "device_name": deviceName,
+            "device_platform": devicePlatform,
+            "podcast_title": episode.podcastTitle,
+            "episode_guid": episode.episodeGuid,
+            "episode_title": episode.episodeTitle,
+            "enclosure_url": episode.enclosureUrl,
+            "position_secs": max(0, positionSecs),
+            "playback_rate": Double(playbackRate),
+            "is_playing": isPlaying,
+            "playback_source": playbackSource,
+            "force": force
+        ]
+        if episode.podcastId > 0 { payload["podcast_id"] = episode.podcastId }
+        if let art = episode.podcastArtworkUrl, !art.isEmpty { payload["podcast_artwork_url"] = art }
+        if let feed = episode.feedUrl, !feed.isEmpty { payload["feed_url"] = feed }
+        if let link = episode.episodeLink, !link.isEmpty { payload["episode_link"] = link }
+        if let dur = durationSecs, dur > 0 { payload["duration_secs"] = dur }
+
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        return try await perform(endpoint: "/playback/session", method: "PUT", body: body)
+    }
+
+    public func handoffPlaybackSession(positionSecs: Double? = nil) async throws -> APIPlaybackSessionResponse {
+        var payload: [String: Any] = [
+            "device_id": deviceId,
+            "device_name": deviceName,
+            "device_platform": devicePlatform
+        ]
+        if let pos = positionSecs {
+            payload["position_secs"] = max(0, pos)
+        }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        return try await perform(endpoint: "/playback/handoff", method: "POST", body: body)
+    }
+
+    public func clearPlaybackSession(force: Bool = false) async throws {
+        let encodedId = deviceId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? deviceId
+        try await performVoid(endpoint: "/playback/session?device_id=\(encodedId)&force=\(force ? "true" : "false")", method: "DELETE")
+    }
+
+    public func makePlaybackEventsRequest() throws -> URLRequest {
+        guard let url = URL(string: "\(serverURL)/api/v1/playback/events") else {
+            throw URLError(.badURL)
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "GET"
+        req.timeoutInterval = 3600
+        if !apiKey.isEmpty {
+            req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+            req.setValue(apiKey, forHTTPHeaderField: "X-Api-Key")
+        }
+        req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        return req
     }
 
     // MARK: - Share API

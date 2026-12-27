@@ -3,6 +3,7 @@ import SwiftUI
 public struct AudioEffectsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var effectsManager = AudioEffectsManager.shared
+    @Bindable var audioManager = AudioManager.shared
 
     public init() {}
 
@@ -10,6 +11,37 @@ public struct AudioEffectsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    #if !targetEnvironment(macCatalyst)
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Audio Output")
+                                .font(.system(.headline, design: .rounded, weight: .bold))
+                                .foregroundStyle(HelvetTheme.inkPrimary)
+                            HStack(spacing: 6) {
+                                Image(systemName: audioManager.currentOutputRouteSymbol)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(audioManager.isExternalAudioOutput ? HelvetTheme.accent : HelvetTheme.inkSecondary)
+                                Text(audioManager.currentOutputRouteName)
+                                    .font(.subheadline)
+                                    .foregroundStyle(HelvetTheme.inkSecondary)
+                            }
+                        }
+                        Spacer()
+                        ZStack {
+                            Circle()
+                                .fill(HelvetTheme.canvas)
+                                .frame(width: 42, height: 42)
+                            AudioRoutePickerButton(
+                                tintColor: UIColor(audioManager.isExternalAudioOutput ? HelvetTheme.accent : HelvetTheme.inkPrimary),
+                                activeTintColor: UIColor(HelvetTheme.accent)
+                            )
+                            .frame(width: 26, height: 26)
+                        }
+                    }
+                    .padding(18)
+                    .polarCard(cornerRadius: HelvetTheme.radiusCard)
+                    #endif
+
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 4) {

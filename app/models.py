@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text
+from sqlalchemy import Column, Integer, Float, String, Boolean, DateTime, ForeignKey, Text
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from .database import Base
@@ -195,4 +195,27 @@ class PlaylistEpisode(Base):
     added_at = Column(DateTime, default=datetime.utcnow)
 
     playlist = relationship("Playlist", back_populates="episodes")
+
+
+class PlaybackSession(Base):
+    __tablename__ = "playback_sessions"
+    id = Column(Integer, primary_key=True, index=True)
+    session_key = Column(String, unique=True, index=True, default="primary", nullable=False)
+    device_id = Column(String, index=True, nullable=False)
+    device_name = Column(String, nullable=False)
+    device_platform = Column(String, default="ios", nullable=False)  # "ios", "ipados", "macos", "web"
+    podcast_id = Column(Integer, nullable=True)
+    podcast_title = Column(String, nullable=False)
+    podcast_artwork_url = Column(String, nullable=True)
+    feed_url = Column(String, nullable=True)
+    episode_guid = Column(String, index=True, nullable=False)
+    episode_title = Column(String, nullable=False)
+    enclosure_url = Column(String, nullable=False)
+    episode_link = Column(String, nullable=True)
+    position_secs = Column(Float, default=0.0, nullable=False)
+    duration_secs = Column(Integer, nullable=True)
+    playback_rate = Column(Float, default=1.0, nullable=False)
+    is_playing = Column(Boolean, default=False, nullable=False)
+    playback_source = Column(String, default="standalone", nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

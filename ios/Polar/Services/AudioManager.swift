@@ -10,6 +10,32 @@ public enum PlaybackSource: Codable, Equatable {
     case playlist(id: String)
     case podcastFlow(podcastId: Int)
     case standalone
+
+    public var serialized: String {
+        switch self {
+        case .queue:
+            return "queue"
+        case .playlist(let id):
+            return "playlist:\(id)"
+        case .podcastFlow(let podcastId):
+            return "podcastFlow:\(podcastId)"
+        case .standalone:
+            return "standalone"
+        }
+    }
+
+    public static func fromSerialized(_ raw: String) -> PlaybackSource {
+        if raw == "queue" { return .queue }
+        if raw.hasPrefix("playlist:") {
+            let id = String(raw.dropFirst("playlist:".count))
+            if !id.isEmpty { return .playlist(id: id) }
+        }
+        if raw.hasPrefix("podcastFlow:"),
+           let pid = Int(raw.dropFirst("podcastFlow:".count)), pid > 0 {
+            return .podcastFlow(podcastId: pid)
+        }
+        return .standalone
+    }
 }
 
 public struct SavedEpisodeProgress: Codable, Equatable {
@@ -103,6 +129,11 @@ public final class AudioManager {
     public var duration: Double = 0
     public var playbackRate: Float = 1.0
 
+    /// Live active audio output route (e.g. AirPods Pro, HomePod, iPhone Speaker)
+    public var currentOutputRouteName: String = "Speaker"
+    public var currentOutputRouteSymbol: String = "airplayaudio"
+    public var isExternalAudioOutput: Bool = false
+
     /// Observable unified per-episode progress store keyed by episodeGuid.
     /// Updated only on discrete playback events (pause, seek, switch, finish, sync, or every 30s)
     /// so list views never re-render at 2Hz during active playback.
@@ -119,6 +150,10 @@ public final class AudioManager {
     @ObservationIgnored public var onEpisodeFinished: ((PlayableEpisode, Double, Bool) -> Void)?
     @ObservationIgnored public var onEpisodeSkippedWhileActive: ((PlayableEpisode, PlaybackSource) -> Void)?
     @ObservationIgnored public var onProgressUpdate: ((PlayableEpisode, Double) -> Void)?
+    /// Fired on play/resume/pause/seek/rate change so PlaybackSyncManager can push real-time cross-device state.
+    /// `force == true` means the user explicitly initiated playback on this device.
+    @ObservationIgnored public var onPlaybackStateChanged: ((_ force: Bool) -> Void)?
+    @ObservationIgnored public var onPlaybackCleared: (() -> Void)?
 
     @ObservationIgnored private var player: AVPlayer?
     @ObservationIgnored private var timeObserverToken: Any?
@@ -197,7 +232,7 @@ public final class AudioManager {
         return true
     }
 
-    // MARK: - Audio Session Setup
+    // MARK: - Audio Session Setup & Live Route Tracking
     private func setupAudioSession() {
         do {
             let session = AVAudioSession.sharedInstance()
@@ -207,13 +242,17 @@ public final class AudioManager {
             print("Failed to configure AVAudioSession: \(error)")
         }
 
+        refreshCurrentOutputRoute()
+
         NotificationCenter.default.addObserver(
             forName: AVAudioSession.routeChangeNotification,
             object: nil,
             queue: .main
         ) { [weak self] notification in
-            guard let self = self,
-                  let userInfo = notification.userInfo,
+            guard let self = self else { return }
+            self.refreshCurrentOutputRoute()
+
+            guard let userInfo = notification.userInfo,
                   let reasonValue = userInfo[AVAudioSessionRouteChangeReasonKey] as? UInt,
                   let reason = AVAudioSession.RouteChangeReason(rawValue: reasonValue) else { return }
 
@@ -246,6 +285,62 @@ public final class AudioManager {
                 break
             }
         }
+    }
+
+    public func refreshCurrentOutputRoute() {
+        #if targetEnvironment(macCatalyst)
+        currentOutputRouteName = "Mac Audio"
+        currentOutputRouteSymbol = "speaker.wave.2.fill"
+        isExternalAudioOutput = false
+        #else
+        let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
+        guard let output = outputs.first else {
+            currentOutputRouteName = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+            currentOutputRouteSymbol = "speaker.wave.2.fill"
+            isExternalAudioOutput = false
+            return
+        }
+
+        let name = output.portName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = name.lowercased()
+
+        switch output.portType {
+        case .airPlay:
+            currentOutputRouteName = name.isEmpty ? "AirPlay" : name
+            currentOutputRouteSymbol = lower.contains("homepod") ? "homepod.fill" : "airplayaudio"
+            isExternalAudioOutput = true
+        case .bluetoothA2DP, .bluetoothHFP, .bluetoothLE:
+            currentOutputRouteName = name.isEmpty ? "Bluetooth" : name
+            if lower.contains("airpods max") {
+                currentOutputRouteSymbol = "airpodsmax"
+            } else if lower.contains("airpods pro") {
+                currentOutputRouteSymbol = "airpodspro"
+            } else if lower.contains("airpods") {
+                currentOutputRouteSymbol = "airpods"
+            } else if lower.contains("beats") {
+                currentOutputRouteSymbol = "beats.headphones"
+            } else {
+                currentOutputRouteSymbol = "headphones"
+            }
+            isExternalAudioOutput = true
+        case .headphones, .headsetMic:
+            currentOutputRouteName = name.isEmpty ? "Headphones" : name
+            currentOutputRouteSymbol = "headphones"
+            isExternalAudioOutput = true
+        case .carAudio:
+            currentOutputRouteName = name.isEmpty ? "CarPlay" : name
+            currentOutputRouteSymbol = "car.fill"
+            isExternalAudioOutput = true
+        case .builtInSpeaker, .builtInReceiver:
+            currentOutputRouteName = UIDevice.current.userInterfaceIdiom == .pad ? "iPad Speaker" : "iPhone Speaker"
+            currentOutputRouteSymbol = "speaker.wave.2.fill"
+            isExternalAudioOutput = false
+        default:
+            currentOutputRouteName = name.isEmpty ? "Audio Output" : name
+            currentOutputRouteSymbol = "airplayaudio"
+            isExternalAudioOutput = true
+        }
+        #endif
     }
 
     // MARK: - Unified Playback Progress Persistence
@@ -609,6 +704,7 @@ public final class AudioManager {
         player.rate = playbackRate
         isPlaying = true
         updateNowPlayingPlaybackState()
+        onPlaybackStateChanged?(true)
     }
 
     public func pause() {
@@ -629,6 +725,20 @@ public final class AudioManager {
             savePlaybackState(publishProgress: false)
         }
 
+        updateNowPlayingPlaybackState()
+        onPlaybackStateChanged?(false)
+    }
+
+    /// Quietly pauses local playback when another Polar device takes over via Handoff / "Listen Here",
+    /// without publishing a pause back to the server that could race with the new owning device.
+    public func pauseForRemoteTakeover() {
+        guard let player = player else {
+            isPlaying = false
+            return
+        }
+        player.pause()
+        isPlaying = false
+        savePlaybackState(publishProgress: false)
         updateNowPlayingPlaybackState()
     }
 
@@ -665,6 +775,7 @@ public final class AudioManager {
         UserDefaults.standard.removeObject(forKey: kLastTimeKey)
         UserDefaults.standard.removeObject(forKey: kLastSourceKey)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        onPlaybackCleared?()
 
         if autoAdvance {
             onEpisodeSkippedWhileActive?(active, previousSource)
@@ -682,6 +793,7 @@ public final class AudioManager {
             if let ep = self.currentEpisode, clamped > 5 {
                 self.onProgressUpdate?(ep, clamped)
             }
+            self.onPlaybackStateChanged?(false)
         }
     }
 
@@ -700,6 +812,7 @@ public final class AudioManager {
             player?.rate = rate
         }
         updateNowPlayingInfo()
+        onPlaybackStateChanged?(false)
     }
 
     public func adjustPlaybackRate(by delta: Float) {

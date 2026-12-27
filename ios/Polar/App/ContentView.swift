@@ -3,6 +3,7 @@ import SwiftData
 
 public struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
 
     @Query(filter: #Predicate<NewEpisodeItem> { !$0.isDismissed }) private var inboxItems: [NewEpisodeItem]
     @Query(filter: #Predicate<PodcastItem> { $0.isSubscribed }) private var subscribedPodcasts: [PodcastItem]
@@ -89,6 +90,25 @@ public struct ContentView: View {
             Task(priority: .utility) { @MainActor in
                 await syncManager.sync(modelContext: modelContext)
                 await PlaylistManager.shared.syncPlaylists(modelContext: modelContext)
+            }
+            PlaybackSyncManager.shared.start()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            #if DEBUG
+            if HelvetQALaunchConfig.current.isActive {
+                return
+            }
+            #endif
+            switch newPhase {
+            case .active:
+                PlaybackSyncManager.shared.start()
+                Task(priority: .utility) { @MainActor in
+                    await syncManager.sync(modelContext: modelContext, force: false)
+                }
+            case .background:
+                PlaybackSyncManager.shared.pauseForegroundStreaming()
+            default:
+                break
             }
         }
     }
@@ -386,6 +406,18 @@ public struct ContentView: View {
     // MARK: - Playback Hooks
 
     private func setupAudioFinishedHook() {
+        audioManager.onPlaybackStateChanged = { force in
+            Task { @MainActor in
+                PlaybackSyncManager.shared.publishLocalState(force: force)
+            }
+        }
+
+        audioManager.onPlaybackCleared = {
+            Task { @MainActor in
+                PlaybackSyncManager.shared.clearLocalSession()
+            }
+        }
+
         audioManager.onEpisodeFinished = { [self] finishedEpisode, timeListened, shouldAutoAdvance in
             let currentSource = audioManager.playbackSource
 

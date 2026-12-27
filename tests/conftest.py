@@ -13,6 +13,7 @@ from app.models import (
     NewEpisode,
     QueueItem,
     EpisodeProgress,
+    PlaybackSession,
     ChapterBookmark,
     DeviceSync,
     AppSetting,

@@ -196,6 +196,57 @@ class EpisodeProgressResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+# --- Active Playback Session & Cross-Device Handoff Schemas ---
+class PlaybackSessionUpdate(BaseModel):
+    device_id: str
+    device_name: str
+    device_platform: str = "ios"
+    podcast_id: Optional[int] = None
+    podcast_title: str
+    podcast_artwork_url: Optional[str] = None
+    feed_url: Optional[str] = None
+    episode_guid: str
+    episode_title: str
+    enclosure_url: str
+    episode_link: Optional[str] = None
+    position_secs: float = 0.0
+    duration_secs: Optional[int] = None
+    playback_rate: float = 1.0
+    is_playing: bool = False
+    playback_source: str = "standalone"
+    force: bool = False
+
+class PlaybackHandoffRequest(BaseModel):
+    device_id: str
+    device_name: str
+    device_platform: str = "ios"
+    position_secs: Optional[float] = None
+
+class PlaybackSessionData(BaseModel):
+    device_id: str
+    device_name: str
+    device_platform: str
+    podcast_id: Optional[int] = None
+    podcast_title: str
+    podcast_artwork_url: Optional[str] = None
+    feed_url: Optional[str] = None
+    episode_guid: str
+    episode_title: str
+    enclosure_url: str
+    episode_link: Optional[str] = None
+    position_secs: float
+    live_position_secs: float
+    duration_secs: Optional[int] = None
+    playback_rate: float
+    is_playing: bool
+    playback_source: str
+    updated_at: datetime
+
+class PlaybackSessionResponse(BaseModel):
+    session: Optional[PlaybackSessionData] = None
+    server_now: datetime
+    superseded: bool = False
+
 # --- Share Link Schemas ---
 class ShareLinksRequest(BaseModel):
     podcast_id: Optional[int] = None
