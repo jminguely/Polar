@@ -136,7 +136,7 @@ public struct JournalEntryDetailView: View {
                     // Chapter Bookmarks Section
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("Bookmarks (\(entry.bookmarks.count))")
+                            Text("Bookmarks (\(entry.sortedBookmarks.count))")
                                 .font(.system(.headline, design: .rounded, weight: .bold))
                                 .monospacedDigit()
                                 .foregroundStyle(HelvetTheme.inkPrimary)
@@ -153,7 +153,7 @@ public struct JournalEntryDetailView: View {
                             .buttonStyle(.polarSecondary)
                         }
 
-                        if entry.bookmarks.isEmpty {
+                        if entry.sortedBookmarks.isEmpty {
                             Text("No bookmarks saved for this episode.")
                                 .font(.subheadline)
                                 .foregroundStyle(HelvetTheme.inkTertiary)
@@ -162,7 +162,7 @@ public struct JournalEntryDetailView: View {
                                 .polarCard(cornerRadius: HelvetTheme.radiusCard)
                         } else {
                             VStack(spacing: 8) {
-                                ForEach(entry.bookmarks.sorted(by: { $0.timestampSecs < $1.timestampSecs })) { bm in
+                                ForEach(entry.sortedBookmarks) { bm in
                                     HStack(spacing: 12) {
                                         Text(formatTime(seconds: bm.timestampSecs))
                                             .font(.system(.caption, design: .rounded, weight: .bold))
@@ -269,27 +269,14 @@ public struct JournalEntryDetailView: View {
     private func saveChanges() {
         entry.rating = rating
         entry.personalNote = personalNote.isEmpty ? nil : personalNote
-        entry.isSynced = false
+        entry.isSynced = true
         try? modelContext.save()
-
-        Task {
-            _ = try? await APIClient.shared.updateJournalEntry(
-                entryId: entry.id,
-                rating: rating,
-                personalNote: personalNote.isEmpty ? nil : personalNote
-            )
-        }
         dismiss()
     }
 
     private func deleteEntry() {
-        let entryId = entry.id
         modelContext.delete(entry)
         try? modelContext.save()
-
-        Task {
-            try? await APIClient.shared.performVoid(endpoint: "/journal/\(entryId)", method: "DELETE")
-        }
         dismiss()
     }
 
@@ -314,12 +301,8 @@ public struct JournalEntryDetailView: View {
             label: label
         )
         modelContext.insert(bm)
-        entry.bookmarks.append(bm)
-        entry.isSynced = false
+        entry.appendBookmark(bm)
+        entry.isSynced = true
         try? modelContext.save()
-
-        Task {
-            _ = try? await APIClient.shared.addBookmark(journalId: entry.id, timestampSecs: seconds, label: label)
-        }
     }
 }

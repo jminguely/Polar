@@ -3,18 +3,18 @@ import SwiftData
 
 @Model
 public final class PlaylistEpisodeItem: Identifiable {
-    @Attribute(.unique) public var id: String // "\(playlistId)_\(episodeGuid)"
-    public var playlistId: String
-    public var episodeGuid: String
-    public var episodeTitle: String
+    public var id: String = ""
+    public var playlistId: String = ""
+    public var episodeGuid: String = ""
+    public var episodeTitle: String = ""
     public var podcastId: Int?
-    public var podcastTitle: String
+    public var podcastTitle: String = ""
     public var podcastArtworkUrl: String?
     public var enclosureUrl: String?
     public var durationSecs: Int?
-    public var position: Int
-    public var isCompleted: Bool
-    public var addedAt: Date
+    public var position: Int = 0
+    public var isCompleted: Bool = false
+    public var addedAt: Date = Date()
 
     public init(
         id: String? = nil,

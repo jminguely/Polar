@@ -94,14 +94,9 @@ public struct PlaylistDetailView: View {
                             .foregroundStyle(HelvetTheme.inkSecondary)
                     }
                     .tint(HelvetTheme.accent)
-                    .onChange(of: playlist.autoRemoveFinished) { _, newValue in
-                        Task {
-                            _ = try? await APIClient.shared.createPlaylist(
-                                title: playlist.title,
-                                autoRemoveFinished: newValue,
-                                uuid: playlist.id
-                            )
-                        }
+                    .onChange(of: playlist.autoRemoveFinished) { _, _ in
+                        playlist.updatedAt = Date()
+                        try? modelContext.save()
                     }
                 }
                 .padding(20)

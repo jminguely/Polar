@@ -698,7 +698,7 @@ public struct InboxView: View {
         let generator = UIImpactFeedbackGenerator(style: .light)
         generator.impactOccurred()
 
-        SyncManager.shared.dismissInboxEpisode(id: epId)
+        SyncManager.shared.dismissInboxEpisode(id: epId, modelContext: modelContext)
     }
 
     private func queueAndDismissEpisode(_ ep: NewEpisodeItem, playNext: Bool) {
@@ -723,7 +723,7 @@ public struct InboxView: View {
             kind: .queued(playNext: playNext)
         ))
 
-        SyncManager.shared.dismissInboxEpisode(id: epId)
+        SyncManager.shared.dismissInboxEpisode(id: epId, modelContext: modelContext)
     }
 
     private func skipEpisode(_ ep: NewEpisodeItem) {
@@ -809,7 +809,7 @@ public struct InboxView: View {
         }
         try? modelContext.save()
 
-        SyncManager.shared.dismissInboxEpisode(id: epId)
+        SyncManager.shared.dismissInboxEpisode(id: epId, modelContext: modelContext)
     }
 
     private func showUndoToast(_ action: InboxUndoAction) {
@@ -849,7 +849,7 @@ public struct InboxView: View {
                     }
                     try? modelContext.save()
                 }
-                SyncManager.shared.undismissInboxEpisode(id: inboxId)
+                SyncManager.shared.undismissInboxEpisode(id: inboxId, modelContext: modelContext)
             }
 
         case .skipped:
@@ -868,7 +868,6 @@ public struct InboxView: View {
     private func refreshInbox() async {
         isRefreshing = true
         defer { isRefreshing = false }
-        try? await APIClient.shared.refreshInbox()
         await syncManager.sync(modelContext: modelContext, force: true)
     }
 
@@ -1111,11 +1110,13 @@ public struct InboxView: View {
         #endif
 
         var fetchedAny = false
-        for podId in subscribedIds {
+        let subPods = allPodcasts.filter { $0.isSubscribed && !$0.feedUrl.isEmpty }
+        for pod in subPods {
             if Task.isCancelled { break }
-            if EpisodeCacheManager.shared.getCachedEpisodes(for: podId, allowDiskRead: false) == nil {
-                if let eps = try? await APIClient.shared.fetchPodcastEpisodes(podcastId: podId) {
-                    EpisodeCacheManager.shared.saveEpisodes(eps, for: podId)
+            if EpisodeCacheManager.shared.getCachedEpisodes(for: pod.id, allowDiskRead: false) == nil {
+                if let res = try? await RSSFeedService.shared.fetchFeed(urlString: pod.feedUrl),
+                   case .updated(let parsed) = res {
+                    EpisodeCacheManager.shared.saveEpisodes(parsed.episodes, for: pod.id)
                     fetchedAny = true
                 }
                 await Task.yield()

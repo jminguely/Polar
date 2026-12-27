@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import CoreData
 
 public struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
@@ -75,6 +76,20 @@ public struct ContentView: View {
                 }
             }
         }
+        .onContinueUserActivity(PlaybackSyncManager.handoffActivityType) { activity in
+            PlaybackSyncManager.shared.handleUserActivity(activity, modelContext: modelContext)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSPersistentStoreRemoteChange)) { _ in
+            #if DEBUG
+            if HelvetQALaunchConfig.current.isActive {
+                return
+            }
+            #endif
+            Task { @MainActor in
+                CloudKitDeduplicator.deduplicateAll(in: modelContext)
+                SyncManager.shared.reconcileProgress(modelContext: modelContext)
+            }
+        }
         .onAppear {
             setupAudioFinishedHook()
             #if DEBUG
@@ -82,14 +97,10 @@ public struct ContentView: View {
                 return
             }
             #endif
-            if APIClient.shared.apiKey.isEmpty {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    showSettingsSheet = true
-                }
-            }
+            CloudKitDeduplicator.deduplicateAll(in: modelContext)
+            SyncManager.shared.reconcileProgress(modelContext: modelContext)
             Task(priority: .utility) { @MainActor in
                 await syncManager.sync(modelContext: modelContext)
-                await PlaylistManager.shared.syncPlaylists(modelContext: modelContext)
             }
             PlaybackSyncManager.shared.start()
         }
@@ -101,12 +112,15 @@ public struct ContentView: View {
             #endif
             switch newPhase {
             case .active:
+                CloudKitDeduplicator.deduplicateAll(in: modelContext)
+                SyncManager.shared.reconcileProgress(modelContext: modelContext)
                 PlaybackSyncManager.shared.start()
                 Task(priority: .utility) { @MainActor in
                     await syncManager.sync(modelContext: modelContext, force: false)
                 }
             case .background:
                 PlaybackSyncManager.shared.pauseForegroundStreaming()
+                PolarApp.scheduleBackgroundFeedRefresh()
             default:
                 break
             }
@@ -473,10 +487,9 @@ public struct ContentView: View {
                 )
             }
 
-            let secs = Int(currentTime)
+            let secs = currentTime
             guard secs > 5 else { return }
-            let dur = audioManager.duration > 0 ? Int(audioManager.duration) : episode.durationSecs
-            let now = Date()
+            let dur = audioManager.duration > 0 ? audioManager.duration : episode.durationSecs.map(Double.init)
 
             Task(priority: .utility) { @MainActor in
                 let resolvedPodId = await QueueManager.shared.ensurePodcastId(
@@ -486,22 +499,17 @@ public struct ContentView: View {
                     artworkUrl: episode.podcastArtworkUrl,
                     modelContext: modelContext
                 )
-                guard resolvedPodId > 0 else { return }
-                if resolvedPodId != episode.podcastId {
+                if resolvedPodId > 0 && resolvedPodId != episode.podcastId {
                     audioManager.updateCurrentEpisodePodcastId(resolvedPodId)
                 }
-                do {
-                    try await APIClient.shared.updateEpisodeProgress(
-                        podcastId: resolvedPodId,
-                        episodeGuid: episode.episodeGuid,
-                        progressSecs: secs,
-                        durationSecs: dur,
-                        updatedAt: now
-                    )
-                    audioManager.markProgressSynced(for: [episode.episodeGuid])
-                } catch {
-                    // Will be pushed on next SyncManager.sync()
-                }
+                SyncManager.shared.saveProgressToCloud(
+                    podcastId: resolvedPodId,
+                    episodeGuid: episode.episodeGuid,
+                    progressSecs: secs,
+                    durationSecs: dur,
+                    modelContext: modelContext
+                )
+                audioManager.markProgressSynced(for: [episode.episodeGuid])
             }
         }
     }

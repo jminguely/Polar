@@ -237,45 +237,7 @@ public struct ShareLinksSheet: View {
     private func loadLinks() async {
         isLoading = true
         defer { isLoading = false }
-
-        do {
-            let res = try await APIClient.shared.resolveShareLinks(
-                podcastId: target.podcastId,
-                feedUrl: target.feedUrl,
-                podcastTitle: target.podcastTitle,
-                episodeGuid: target.episodeGuid,
-                episodeTitle: target.episodeTitle,
-                episodeLink: target.episodeLink
-            )
-            links = res.links
-        } catch {
-            // Offline fallback: provide local webpage / RSS links if known
-            var fallback: [APIShareLinkItem] = []
-            if let epLink = target.episodeLink, epLink.hasPrefix("http") {
-                let isAcast = epLink.lowercased().contains("acast.com") || epLink.lowercased().contains("aca.st")
-                fallback.append(
-                    APIShareLinkItem(
-                        service: isAcast ? "acast" : "webpage",
-                        label: isAcast ? "Acast" : "Original Webpage",
-                        url: epLink,
-                        is_episode_specific: true
-                    )
-                )
-            }
-            if let feed = target.feedUrl, feed.hasPrefix("http") {
-                fallback.append(
-                    APIShareLinkItem(
-                        service: "rss",
-                        label: "RSS Feed",
-                        url: feed,
-                        is_episode_specific: false
-                    )
-                )
-            }
-            links = fallback
-            if fallback.isEmpty {
-                errorNotice = error.localizedDescription
-            }
-        }
+        let res = await LocalShareService.resolveLinks(for: target)
+        links = res.links
     }
 }

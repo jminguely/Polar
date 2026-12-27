@@ -1,8 +1,11 @@
 import SwiftUI
+import SwiftData
 import Charts
 
 public struct StatsDashboardView: View {
     @Environment(\.dismiss) private var dismiss
+    @Query private var journalEntries: [JournalEntryItem]
+    @Query private var podcasts: [PodcastItem]
 
     @State private var overview: APIStatsOverview?
     @State private var topPodcasts: [APITopPodcast] = []
@@ -233,7 +236,7 @@ public struct StatsDashboardView: View {
         .polarCard(cornerRadius: HelvetTheme.radiusCard)
     }
 
-    // MARK: - Networking
+    // MARK: - Local CloudKit Stats Aggregation
 
     private func loadStats() async {
         #if DEBUG
@@ -246,20 +249,10 @@ public struct StatsDashboardView: View {
         }
         #endif
 
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            async let fetchOv = APIClient.shared.fetchStatsOverview()
-            async let fetchTop = APIClient.shared.fetchTopPodcasts(period: selectedPeriod.rawValue, limit: 10)
-            async let fetchComp = APIClient.shared.fetchCompletionRates()
-
-            let (ov, top, comp) = try await (fetchOv, fetchTop, fetchComp)
-            overview = ov
-            topPodcasts = top
-            completionRates = comp
-        } catch {
-            errorMessage = error.localizedDescription
-        }
+        overview = LocalStatsService.overview(journalEntries: journalEntries, podcasts: podcasts)
+        topPodcasts = LocalStatsService.topPodcasts(period: selectedPeriod.rawValue, limit: 10, journalEntries: journalEntries, podcasts: podcasts)
+        completionRates = LocalStatsService.completionRates(journalEntries: journalEntries, podcasts: podcasts)
+        isLoading = false
     }
 
     private func loadTopPodcasts(period: String) async {
@@ -268,10 +261,6 @@ public struct StatsDashboardView: View {
             return
         }
         #endif
-        do {
-            topPodcasts = try await APIClient.shared.fetchTopPodcasts(period: period, limit: 10)
-        } catch {
-            print("Failed to fetch top podcasts: \(error)")
-        }
+        topPodcasts = LocalStatsService.topPodcasts(period: period, limit: 10, journalEntries: journalEntries, podcasts: podcasts)
     }
 }

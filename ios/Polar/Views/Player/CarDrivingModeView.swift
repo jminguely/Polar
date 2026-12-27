@@ -296,8 +296,8 @@ public struct CarDrivingModeView: View {
             label: label
         )
         modelContext.insert(newBookmark)
-        journalEntry.bookmarks.append(newBookmark)
-        journalEntry.isSynced = false
+        journalEntry.appendBookmark(newBookmark)
+        journalEntry.isSynced = true
         try? modelContext.save()
 
         withAnimation {

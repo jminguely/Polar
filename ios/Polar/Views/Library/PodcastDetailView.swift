@@ -820,58 +820,44 @@ public struct PodcastDetailView: View {
         errorMessage = nil
         defer { isLoading = false }
 
-        do {
-            // Case 1: Known DB podcast ID
-            if let pid = resolvedPodcastId, pid > 0 {
-                if resolvedFeedUrl.isEmpty {
-                    if let apiPod = try? await APIClient.shared.fetchPodcast(podcastId: pid) {
-                        await MainActor.run {
-                            resolvedFeedUrl = apiPod.feed_url
-                            resolvedTitle = apiPod.title
-                            resolvedArtworkUrl = apiPod.artwork_url ?? resolvedArtworkUrl
-                            isSubscribed = apiPod.subscribed
-                            syncOrder = apiPod.sync_order ?? syncOrder
-                            listenedCount = apiPod.listened_count
-                            QueueManager.shared.upsertLocalPodcast(apiPod, modelContext: modelContext)
-                        }
-                    }
-                }
-                let freshEpisodes = try await APIClient.shared.fetchPodcastEpisodes(podcastId: pid)
-                await MainActor.run {
-                    episodes = freshEpisodes
-                    isOffline = false
-                    EpisodeCacheManager.shared.saveEpisodes(freshEpisodes, for: pid)
-                    mergeEpisodeProgressFromFeed(freshEpisodes, podcastId: pid)
-                    rebuildDerivedState(rebuildFormatting: true)
-                }
-                return
-            }
-
-            // Case 2: Unsubscribed feed URL — read-only browse endpoint (no DB row created!)
-            guard !resolvedFeedUrl.isEmpty else {
-                await MainActor.run {
+        if resolvedFeedUrl.isEmpty, let local = matchingLocalPodcast {
+            resolvedFeedUrl = local.feedUrl
+        }
+        guard !resolvedFeedUrl.isEmpty else {
+            await MainActor.run {
+                if episodes.isEmpty {
                     errorMessage = "Missing podcast feed URL."
                 }
-                return
             }
+            return
+        }
 
-            let browse = try await APIClient.shared.browsePodcast(feedUrl: resolvedFeedUrl)
-            await MainActor.run {
-                if let pid = browse.podcast_id, pid > 0 {
+        do {
+            let result = try await RSSFeedService.shared.fetchFeed(urlString: resolvedFeedUrl)
+            if case .updated(let parsed) = result {
+                await MainActor.run {
+                    if !parsed.title.isEmpty { resolvedTitle = parsed.title }
+                    if let art = parsed.artworkUrl, !art.isEmpty { resolvedArtworkUrl = art }
+                    if let auth = parsed.author, !auth.isEmpty { resolvedAuthor = auth }
+                    if let desc = parsed.description, !desc.isEmpty { resolvedDescription = desc }
+                    episodes = parsed.episodes
+                    isOffline = false
+
+                    let pid = resolvedPodcastId ?? matchingLocalPodcast?.id ?? PodcastItem.stableId(forFeedUrl: resolvedFeedUrl)
                     resolvedPodcastId = pid
-                    EpisodeCacheManager.shared.saveEpisodes(browse.episodes, for: pid)
-                    mergeEpisodeProgressFromFeed(browse.episodes, podcastId: pid)
+                    EpisodeCacheManager.shared.saveEpisodes(parsed.episodes, for: pid)
+
+                    if let local = matchingLocalPodcast {
+                        local.artworkUrl = parsed.artworkUrl ?? local.artworkUrl
+                        local.author = parsed.author ?? local.author
+                        local.podcastDescription = parsed.description ?? local.podcastDescription
+                        local.websiteUrl = parsed.websiteUrl ?? local.websiteUrl
+                        local.feedETag = parsed.etag
+                        local.feedLastModified = parsed.lastModified
+                        try? modelContext.save()
+                    }
+                    rebuildDerivedState(rebuildFormatting: true)
                 }
-                if !browse.title.isEmpty { resolvedTitle = browse.title }
-                if let art = browse.artwork_url { resolvedArtworkUrl = art }
-                if let auth = browse.author { resolvedAuthor = auth }
-                if let desc = browse.description { resolvedDescription = desc }
-                isSubscribed = browse.subscribed
-                syncOrder = browse.sync_order
-                listenedCount = browse.listened_count
-                episodes = browse.episodes
-                isOffline = false
-                rebuildDerivedState(rebuildFormatting: true)
             }
         } catch {
             print("Failed to load podcast episodes: \(error)")
@@ -1043,14 +1029,8 @@ public struct PodcastDetailView: View {
             let epGuid = ep.guid
             let jDesc = FetchDescriptor<JournalEntryItem>(predicate: #Predicate { $0.episodeGuid == epGuid })
             if let entries = try? modelContext.fetch(jDesc) {
-                let ids = entries.map(\.id)
                 for item in entries { modelContext.delete(item) }
                 try? modelContext.save()
-                Task {
-                    for id in ids where id < 100_000 {
-                        try? await APIClient.shared.performVoid(endpoint: "/journal/\(id)", method: "DELETE")
-                    }
-                }
             }
         }
     }
@@ -1111,54 +1091,66 @@ public struct PodcastDetailView: View {
     private func subscribe() {
         guard !resolvedFeedUrl.isEmpty else { return }
         isSubscribing = true
+
+        let pid: Int
+        if let local = matchingLocalPodcast {
+            local.isSubscribed = true
+            if !resolvedTitle.isEmpty { local.title = resolvedTitle }
+            if let art = resolvedArtworkUrl { local.artworkUrl = art }
+            if let auth = resolvedAuthor { local.author = auth }
+            if let desc = resolvedDescription { local.podcastDescription = desc }
+            pid = local.id
+        } else {
+            let stableId = resolvedPodcastId ?? PodcastItem.stableId(forFeedUrl: resolvedFeedUrl)
+            let pod = PodcastItem(
+                id: stableId,
+                title: resolvedTitle.isEmpty ? "Podcast" : resolvedTitle,
+                feedUrl: resolvedFeedUrl,
+                artworkUrl: resolvedArtworkUrl,
+                author: resolvedAuthor,
+                podcastDescription: resolvedDescription,
+                isSubscribed: true,
+                syncOrder: syncOrder
+            )
+            modelContext.insert(pod)
+            pid = stableId
+        }
+
+        resolvedPodcastId = pid
+        isSubscribed = true
+        if !episodes.isEmpty {
+            EpisodeCacheManager.shared.saveEpisodes(episodes, for: pid)
+        }
+        try? modelContext.save()
+        isSubscribing = false
+
+        let generator = UINotificationFeedbackGenerator()
+        generator.notificationOccurred(.success)
+
         Task {
-            do {
-                let p = try await APIClient.shared.subscribePodcast(
-                    feedUrl: resolvedFeedUrl,
-                    title: resolvedTitle,
-                    artworkUrl: resolvedArtworkUrl
-                )
-                await MainActor.run {
-                    resolvedPodcastId = p.id
-                    isSubscribed = true
-                    syncOrder = p.sync_order ?? syncOrder
-                    listenedCount = p.listened_count
-                    QueueManager.shared.upsertLocalPodcast(p, modelContext: modelContext)
-                    if !episodes.isEmpty {
-                        EpisodeCacheManager.shared.saveEpisodes(episodes, for: p.id)
-                    }
-                    isSubscribing = false
-                    let generator = UINotificationFeedbackGenerator()
-                    generator.notificationOccurred(.success)
-                }
-                await SyncManager.shared.sync(modelContext: modelContext, force: true)
-            } catch {
-                await MainActor.run {
-                    isSubscribing = false
-                    errorMessage = "Failed to subscribe: \(error.localizedDescription)"
-                }
-            }
+            await SyncManager.shared.sync(modelContext: modelContext, force: true)
         }
     }
 
     private func unsubscribe() {
-        guard let pid = resolvedPodcastId, pid > 0 else { return }
         isUnsubscribing = true
-        Task {
-            _ = try? await APIClient.shared.unsubscribePodcast(podcastId: pid)
-            await MainActor.run {
-                if let local = matchingLocalPodcast {
-                    local.isSubscribed = false
-                    try? modelContext.save()
+        if let local = matchingLocalPodcast {
+            local.isSubscribed = false
+            // Remove undismissed inbox items for this podcast
+            let targetPid = local.id
+            let inbDesc = FetchDescriptor<NewEpisodeItem>(predicate: #Predicate { $0.podcastId == targetPid })
+            if let inbItems = try? modelContext.fetch(inbDesc) {
+                for item in inbItems {
+                    modelContext.delete(item)
                 }
-                isSubscribed = false
-                isUnsubscribing = false
-                let generator = UINotificationFeedbackGenerator()
-                generator.notificationOccurred(.success)
-                dismiss()
             }
-            await SyncManager.shared.sync(modelContext: modelContext, force: true)
+            try? modelContext.save()
         }
+        isSubscribed = false
+        isUnsubscribing = false
+        let generator = UINotificationFeedbackGenerator()
+        generator.notificationOccurred(.success)
+        dismiss()
     }
 
     private func toggleSyncOrder() {
@@ -1172,12 +1164,6 @@ public struct PodcastDetailView: View {
         }
         let generator = UIImpactFeedbackGenerator(style: .medium)
         generator.impactOccurred()
-
-        if let pid = resolvedPodcastId, pid > 0 {
-            Task {
-                _ = try? await APIClient.shared.updatePodcastSyncOrder(podcastId: pid, syncOrder: newOrder)
-            }
-        }
     }
 
     private func refreshFeed() async {

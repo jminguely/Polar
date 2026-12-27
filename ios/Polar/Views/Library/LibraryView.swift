@@ -71,8 +71,7 @@ public struct LibraryView: View {
 
                     Button {
                         Task {
-                            await syncManager.sync(modelContext: modelContext)
-                            await playlistManager.syncPlaylists(modelContext: modelContext)
+                            await syncManager.sync(modelContext: modelContext, force: true)
                         }
                     } label: {
                         if syncManager.isSyncing {
@@ -226,13 +225,6 @@ public struct LibraryView: View {
         let playlist = PlaylistItem(title: title)
         modelContext.insert(playlist)
         try? modelContext.save()
-
-        Task {
-            _ = try? await APIClient.shared.createPlaylist(
-                title: title,
-                uuid: playlist.id
-            )
-        }
     }
 
     private var emptyLibraryView: some View {

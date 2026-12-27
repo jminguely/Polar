@@ -19,7 +19,7 @@ public struct BookmarksDrawerSheet: View {
         var desc = FetchDescriptor<JournalEntryItem>(predicate: #Predicate { $0.episodeGuid == epGuid })
         desc.fetchLimit = 1
         if let entry = try? modelContext.fetch(desc).first {
-            return entry.bookmarks.sorted(by: { $0.timestampSecs < $1.timestampSecs })
+            return entry.sortedBookmarks
         }
         return []
     }
@@ -170,8 +170,8 @@ public struct BookmarksDrawerSheet: View {
             label: label
         )
         modelContext.insert(newBookmark)
-        journalEntry.bookmarks.append(newBookmark)
-        journalEntry.isSynced = false
+        journalEntry.appendBookmark(newBookmark)
+        journalEntry.isSynced = true
         try? modelContext.save()
 
         Task {

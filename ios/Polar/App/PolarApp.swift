@@ -1,9 +1,41 @@
 import SwiftUI
 import SwiftData
+import BackgroundTasks
+import UIKit
+
+public final class PolarAppDelegate: NSObject, UIApplicationDelegate {
+    public func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        #if DEBUG
+        if HelvetQALaunchConfig.current.isActive {
+            return true
+        }
+        #endif
+        application.registerForRemoteNotifications()
+        return true
+    }
+
+    public func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        Task { @MainActor in
+            let handled = await PlaybackSyncManager.shared.handleRemoteNotification(userInfo: userInfo)
+            completionHandler(handled ? .newData : .noData)
+        }
+    }
+}
 
 @main
 public struct PolarApp: App {
+    @UIApplicationDelegateAdaptor(PolarAppDelegate.self) private var appDelegate
+
     public let sharedModelContainer: ModelContainer
+
+    public static let cloudKitContainerIdentifier = "iCloud.ch.minguely.polar"
 
     public init() {
         HelvetTheme.appAccent = .cyan
@@ -24,14 +56,72 @@ public struct PolarApp: App {
             ChapterBookmarkItem.self,
             PlaylistItem.self,
             PlaylistEpisodeItem.self,
+            EpisodeProgressItem.self,
+            DismissedEpisodeItem.self,
         ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
+        // Prefer iCloud Private CloudKit sync when iCloud is signed in & entitled;
+        // gracefully fall back to local store otherwise (e.g. Simulator without iCloud account).
+        if FileManager.default.ubiquityIdentityToken != nil {
+            let cloudConfig = ModelConfiguration(
+                "PolarCloudKitV2",
+                schema: schema,
+                isStoredInMemoryOnly: false,
+                cloudKitDatabase: .private(Self.cloudKitContainerIdentifier)
+            )
+            if let container = try? ModelContainer(for: schema, configurations: [cloudConfig]) {
+                sharedModelContainer = container
+                registerBackgroundFeedRefresh()
+                return
+            }
+        }
+
+        let localFallback = ModelConfiguration(
+            "PolarCloudKitV2Local",
+            schema: schema,
+            isStoredInMemoryOnly: false,
+            cloudKitDatabase: .none
+        )
         do {
-            sharedModelContainer = try ModelContainer(for: schema, configurations: [modelConfiguration])
+            sharedModelContainer = try ModelContainer(for: schema, configurations: [localFallback])
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }
+
+        registerBackgroundFeedRefresh()
+    }
+
+    private func registerBackgroundFeedRefresh() {
+        #if !targetEnvironment(macCatalyst)
+        BGTaskScheduler.shared.register(
+            forTaskWithIdentifier: "ch.minguely.polar.refresh",
+            using: nil
+        ) { task in
+            guard let refreshTask = task as? BGAppRefreshTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            Self.scheduleBackgroundFeedRefresh()
+            let container = sharedModelContainer
+            let work = Task { @MainActor in
+                let ctx = container.mainContext
+                await SyncManager.shared.sync(modelContext: ctx, force: true)
+                refreshTask.setTaskCompleted(success: true)
+            }
+            refreshTask.expirationHandler = {
+                work.cancel()
+            }
+        }
+        Self.scheduleBackgroundFeedRefresh()
+        #endif
+    }
+
+    public static func scheduleBackgroundFeedRefresh() {
+        #if !targetEnvironment(macCatalyst)
+        let request = BGAppRefreshTaskRequest(identifier: "ch.minguely.polar.refresh")
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 60 * 60) // ~1 hour
+        try? BGTaskScheduler.shared.submit(request)
+        #endif
     }
 
     public var body: some Scene {

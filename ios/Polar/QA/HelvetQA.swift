@@ -121,8 +121,10 @@ public enum HelvetQAFixtures {
             ChapterBookmarkItem.self,
             PlaylistItem.self,
             PlaylistEpisodeItem.self,
+            EpisodeProgressItem.self,
+            DismissedEpisodeItem.self,
         ])
-        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         let container = try! ModelContainer(for: schema, configurations: [config])
 
         let context = container.mainContext
@@ -424,7 +426,7 @@ public enum HelvetQAFixtures {
             timestampSecs: 740,
             label: "Why tabular numerals prevent vertical jitter"
         )
-        j1.bookmarks.append(bm1)
+        j1.appendBookmark(bm1)
 
         let j2 = JournalEntryItem(
             id: 702,

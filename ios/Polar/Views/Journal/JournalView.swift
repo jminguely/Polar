@@ -311,8 +311,8 @@ public struct JournalView: View {
                             .foregroundStyle(HelvetTheme.inkTertiary)
                     }
 
-                    if !entry.bookmarks.isEmpty {
-                        Label("\(entry.bookmarks.count)", systemImage: "bookmark.fill")
+                    if !entry.sortedBookmarks.isEmpty {
+                        Label("\(entry.sortedBookmarks.count)", systemImage: "bookmark.fill")
                             .font(.caption.weight(.medium))
                             .monospacedDigit()
                             .foregroundStyle(HelvetTheme.inkSecondary)

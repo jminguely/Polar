@@ -622,8 +622,8 @@ public struct NowPlayingView: View {
             label: label.isEmpty ? "Moment at \(formatTime(seconds: currentSeconds))" : label
         )
         modelContext.insert(newBookmark)
-        journalEntry.bookmarks.append(newBookmark)
-        journalEntry.isSynced = false
+        journalEntry.appendBookmark(newBookmark)
+        journalEntry.isSynced = true
         try? modelContext.save()
 
         Task {

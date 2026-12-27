@@ -35,6 +35,22 @@
         <array>
             <string>audio</string>
             <string>fetch</string>
+            <string>remote-notification</string>
+        </array>
+        <key>BGTaskSchedulerPermittedIdentifiers</key>
+        <array>
+            <string>ch.minguely.polar.refresh</string>
+        </array>
+        <key>NSLocalNetworkUsageDescription</key>
+        <string>Polar uses your local network to sync active podcast playback instantaneously between your iPhone, iPad, and Mac.</string>
+        <key>NSBonjourServices</key>
+        <array>
+            <string>_polar-sync._tcp</string>
+            <string>_polar-sync._udp</string>
+        </array>
+        <key>NSUserActivityTypes</key>
+        <array>
+            <string>ch.minguely.polar.playback</string>
         </array>
         <key>LSApplicationCategoryType</key>
         <string>public.app-category.entertainment</string>

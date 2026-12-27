@@ -1,5 +1,23 @@
 import SwiftUI
 import SwiftData
+import UniformTypeIdentifiers
+
+private struct PolarExportFile: FileDocument {
+    static var readableContentTypes: [UTType] { [.json, .xml] }
+    var data: Data
+
+    init(data: Data) {
+        self.data = data
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        self.data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
 
 public struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -7,12 +25,17 @@ public struct SettingsView: View {
 
     public let showsDismissButton: Bool
 
-    @State private var serverURL: String = ""
-    @State private var apiKey: String = ""
-    @State private var connectionStatus: String?
-    @State private var isTesting: Bool = false
     @Bindable var syncManager = SyncManager.shared
     @Bindable var audioManager = AudioManager.shared
+    @Bindable var playbackSync = PlaybackSyncManager.shared
+
+    @State private var showImporter: Bool = false
+    @State private var exportDocument: PolarExportFile? = nil
+    @State private var exportContentType: UTType = .json
+    @State private var exportFilename: String = "polar-backup.json"
+    @State private var showExporter: Bool = false
+    @State private var statusBanner: String? = nil
+    @State private var isStatusError: Bool = false
 
     public init(showsDismissButton: Bool = true) {
         self.showsDismissButton = showsDismissButton
@@ -24,52 +47,87 @@ public struct SettingsView: View {
                 HelvetTheme.canvas.ignoresSafeArea()
 
                 Form {
-                    Section("Polar Server") {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Server URL")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(HelvetTheme.inkTertiary)
-                            TextField("http://192.168.1.100:8080", text: $serverURL)
-                                .autocorrectionDisabled()
-                                .textInputAutocapitalization(.never)
-                                .keyboardType(.URL)
+                    // Section 1: iCloud & Live Handoff
+                    Section {
+                        HStack {
+                            Text("iCloud Sync")
                                 .foregroundStyle(HelvetTheme.inkPrimary)
-                                .accessibilityIdentifier("helvet.settings.serverURL")
+                            Spacer()
+                            HelvetStatusPill(
+                                syncManager.iCloudStatusLabel,
+                                kind: syncManager.isICloudAvailable ? .positive : .warning,
+                                onSurfaceBackground: true
+                            )
                         }
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("API Key")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(HelvetTheme.inkTertiary)
-                            SecureField("Enter API Key", text: $apiKey)
-                                .autocorrectionDisabled()
-                                .textInputAutocapitalization(.never)
-                                .foregroundStyle(HelvetTheme.inkPrimary)
-                        }
+                        .accessibilityIdentifier("helvet.settings.syncStatus")
 
                         HStack {
-                            Button("Test Connection") {
-                                testConnection()
-                            }
-                            .font(.system(.callout, design: .rounded, weight: .semibold))
-                            .foregroundStyle(HelvetTheme.accent)
-                            .disabled(isTesting)
-
+                            Text("Live Handoff")
+                                .foregroundStyle(HelvetTheme.inkPrimary)
                             Spacer()
-
-                            if isTesting {
-                                ProgressView().scaleEffect(0.8)
-                            } else if let status = connectionStatus {
+                            if let firstPeer = playbackSync.connectedLocalPeers.first {
                                 HelvetStatusPill(
-                                    status.contains("Connected") ? "Connected" : "Failed",
-                                    kind: status.contains("Connected") ? .positive : .critical,
+                                    "Nearby · \(firstPeer)",
+                                    kind: .positive,
+                                    onSurfaceBackground: true
+                                )
+                            } else {
+                                HelvetStatusPill(
+                                    "iCloud Push Ready",
+                                    kind: .info,
                                     onSurfaceBackground: true
                                 )
                             }
                         }
+
+                        HStack {
+                            Text("This Device")
+                                .foregroundStyle(HelvetTheme.inkPrimary)
+                            Spacer()
+                            Text(APIClient.shared.deviceName)
+                                .font(.subheadline)
+                                .foregroundStyle(HelvetTheme.inkSecondary)
+                        }
+
+                        if let lastSync = syncManager.lastSyncTime {
+                            HStack {
+                                Text("Last Refreshed")
+                                    .foregroundStyle(HelvetTheme.inkPrimary)
+                                Spacer()
+                                Text(lastSync.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(HelvetTheme.inkSecondary)
+                            }
+                        }
+
+                        Button {
+                            Task {
+                                await syncManager.sync(modelContext: modelContext, force: true)
+                            }
+                        } label: {
+                            HStack {
+                                Text("Refresh Feeds & Sync Now")
+                                    .font(.system(.callout, design: .rounded, weight: .semibold))
+                                Spacer()
+                                if syncManager.isSyncing {
+                                    ProgressView().scaleEffect(0.8)
+                                } else {
+                                    Image(systemName: "arrow.triangle.2.circlepath")
+                                }
+                            }
+                            .foregroundStyle(HelvetTheme.accent)
+                        }
+                    } header: {
+                        Text("iCloud & Handoff")
+                    } footer: {
+                        Text("Subscriptions, listening journal, queue, playlists, and progress sync privately via iCloud. Active playback handoffs happen instantaneously over local Wi-Fi and fall back to iCloud Push anywhere.")
+                            .font(.caption)
+                            .foregroundStyle(HelvetTheme.inkTertiary)
                     }
                     .listRowBackground(HelvetTheme.surface)
 
+                    // Section 2: Playback
                     Section {
                         Picker("Auto-Complete Threshold", selection: $audioManager.completionThresholdSeconds) {
                             Text("Off (100% only)").tag(0.0)
@@ -89,67 +147,66 @@ public struct SettingsView: View {
                     }
                     .listRowBackground(HelvetTheme.surface)
 
-                    Section("Device & Sync") {
-                        HStack {
-                            Text("Sync Status")
-                                .foregroundStyle(HelvetTheme.inkPrimary)
-                            Spacer()
-                            HelvetStatusPill(
-                                syncManager.isSyncing ? "Syncing" : (syncManager.syncError == nil ? "Ready" : "Error"),
-                                kind: syncManager.isSyncing ? .warning : (syncManager.syncError == nil ? .positive : .critical),
-                                onSurfaceBackground: true
-                            )
-                        }
-                        .accessibilityIdentifier("helvet.settings.syncStatus")
-
-                        HStack {
-                            Text("Device ID")
-                                .foregroundStyle(HelvetTheme.inkPrimary)
-                            Spacer()
-                            Text(APIClient.shared.deviceId)
-                                .font(.caption.monospaced())
-                                .foregroundStyle(HelvetTheme.inkTertiary)
-                        }
-
-                        if let lastSync = syncManager.lastSyncTime {
-                            HStack {
-                                Text("Last Synced")
-                                    .foregroundStyle(HelvetTheme.inkPrimary)
-                                Spacer()
-                                Text(lastSync.formatted(date: .abbreviated, time: .shortened))
-                                    .font(.caption)
-                                    .monospacedDigit()
-                                    .foregroundStyle(HelvetTheme.inkSecondary)
-                            }
-                        }
-
+                    // Section 3: Open Backup & Migration (JSON & OPML)
+                    Section {
                         Button {
-                            saveSettings()
-                            Task {
-                                await syncManager.sync(modelContext: modelContext)
-                            }
+                            showImporter = true
                         } label: {
                             HStack {
-                                Text("Sync Now")
+                                Label("Import Backup (JSON / OPML)", systemImage: "square.and.arrow.down")
                                     .font(.system(.callout, design: .rounded, weight: .semibold))
                                 Spacer()
-                                if syncManager.isSyncing {
-                                    ProgressView().scaleEffect(0.8)
-                                } else {
-                                    Image(systemName: "arrow.triangle.2.circlepath")
-                                }
                             }
                             .foregroundStyle(HelvetTheme.accent)
                         }
+                        .accessibilityIdentifier("helvet.settings.importBackup")
+
+                        Button {
+                            prepareJSONExport()
+                        } label: {
+                            HStack {
+                                Label("Export Full Backup (JSON)", systemImage: "square.and.arrow.up")
+                                    .font(.system(.callout, design: .rounded, weight: .medium))
+                                Spacer()
+                            }
+                            .foregroundStyle(HelvetTheme.inkPrimary)
+                        }
+
+                        Button {
+                            prepareOPMLExport()
+                        } label: {
+                            HStack {
+                                Label("Export Subscriptions (OPML)", systemImage: "dot.radiowaves.up.forward")
+                                    .font(.system(.callout, design: .rounded, weight: .medium))
+                                Spacer()
+                            }
+                            .foregroundStyle(HelvetTheme.inkPrimary)
+                        }
+
+                        if let banner = statusBanner {
+                            HStack(spacing: 8) {
+                                MicroDot(isStatusError ? HelvetTheme.critical : HelvetTheme.positive, size: 6)
+                                Text(banner)
+                                    .font(.caption)
+                                    .foregroundStyle(isStatusError ? HelvetTheme.critical : HelvetTheme.inkSecondary)
+                            }
+                        }
+                    } header: {
+                        Text("Backup & Migration")
+                    } footer: {
+                        Text("Your library and listening history are always portable. Import a polar-export.json file from Docker or any standard OPML feed list.")
+                            .font(.caption)
+                            .foregroundStyle(HelvetTheme.inkTertiary)
                     }
                     .listRowBackground(HelvetTheme.surface)
 
+                    // Section 4: About
                     Section("About") {
                         HStack {
                             Text("Version")
                                 .foregroundStyle(HelvetTheme.inkPrimary)
                             Spacer()
-                            Text("2.0 (Helvet Chassis)")
+                            Text("2.0 (CloudKit)")
                                 .monospacedDigit()
                                 .foregroundStyle(HelvetTheme.inkSecondary)
                         }
@@ -157,7 +214,7 @@ public struct SettingsView: View {
                             Text("Architecture")
                                 .foregroundStyle(HelvetTheme.inkPrimary)
                             Spacer()
-                            Text("SwiftUI · SwiftData · AVPlayer")
+                            Text("SwiftUI · SwiftData · CloudKit")
                                 .foregroundStyle(HelvetTheme.inkSecondary)
                         }
                     }
@@ -174,7 +231,6 @@ public struct SettingsView: View {
                 if showsDismissButton {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") {
-                            saveSettings()
                             dismiss()
                         }
                         .font(.system(.callout, design: .rounded, weight: .semibold))
@@ -183,32 +239,89 @@ public struct SettingsView: View {
                     }
                 }
             }
-            .onAppear {
-                serverURL = APIClient.shared.serverURL
-                apiKey = APIClient.shared.apiKey
+            .task {
+                await syncManager.refreshICloudAccountStatus()
+            }
+            .fileImporter(
+                isPresented: $showImporter,
+                allowedContentTypes: [.json, .xml, UTType(filenameExtension: "opml") ?? .xml],
+                allowsMultipleSelection: false
+            ) { result in
+                handleImportResult(result)
+            }
+            .fileExporter(
+                isPresented: $showExporter,
+                document: exportDocument,
+                contentType: exportContentType,
+                defaultFilename: exportFilename
+            ) { result in
+                switch result {
+                case .success:
+                    isStatusError = false
+                    statusBanner = "Exported \(exportFilename) successfully."
+                case .failure(let err):
+                    isStatusError = true
+                    statusBanner = "Export failed: \(err.localizedDescription)"
+                }
             }
         }
     }
 
-    private func saveSettings() {
-        APIClient.shared.serverURL = serverURL
-        APIClient.shared.apiKey = apiKey
+    private func prepareJSONExport() {
+        do {
+            let data = try PolarBackupService.exportJSON(modelContext: modelContext)
+            exportDocument = PolarExportFile(data: data)
+            exportContentType = .json
+            exportFilename = "polar-backup-\(dateStamp()).json"
+            showExporter = true
+        } catch {
+            isStatusError = true
+            statusBanner = "Could not create backup: \(error.localizedDescription)"
+        }
     }
 
-    private func testConnection() {
-        saveSettings()
-        isTesting = true
-        connectionStatus = nil
+    private func prepareOPMLExport() {
+        let data = PolarBackupService.exportOPML(modelContext: modelContext)
+        exportDocument = PolarExportFile(data: data)
+        exportContentType = .xml
+        exportFilename = "polar-subscriptions-\(dateStamp()).opml"
+        showExporter = true
+    }
 
-        Task {
+    private func handleImportResult(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let err):
+            isStatusError = true
+            statusBanner = "Import cancelled or failed: \(err.localizedDescription)"
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
             do {
-                _ = try await APIClient.shared.fetchStatsOverview()
-                isTesting = false
-                connectionStatus = "Connected Successfully"
+                let data = try Data(contentsOf: url)
+                let ext = url.pathExtension.lowercased()
+                if ext == "opml" || ext == "xml" {
+                    let count = PolarBackupService.importOPML(data: data, modelContext: modelContext)
+                    isStatusError = false
+                    statusBanner = "Imported \(count) podcast subscriptions from OPML."
+                } else {
+                    let summary = try PolarBackupService.importJSON(data: data, modelContext: modelContext)
+                    isStatusError = false
+                    statusBanner = "Imported \(summary.podcasts) podcasts, \(summary.journalEntries) journal entries, \(summary.playlists) playlists."
+                }
+                Task {
+                    await syncManager.sync(modelContext: modelContext, force: true)
+                }
             } catch {
-                isTesting = false
-                connectionStatus = "Failed: \(error.localizedDescription)"
+                isStatusError = true
+                statusBanner = "Import failed: \(error.localizedDescription)"
             }
         }
+    }
+
+    private func dateStamp() -> String {
+        let df = DateFormatter()
+        df.dateFormat = "yyyy-MM-dd"
+        return df.string(from: Date())
     }
 }

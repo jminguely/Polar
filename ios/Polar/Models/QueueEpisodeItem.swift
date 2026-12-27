@@ -3,20 +3,20 @@ import SwiftData
 
 @Model
 public final class QueueEpisodeItem {
-    @Attribute(.unique) public var id: Int
-    public var podcastId: Int
-    public var podcastTitle: String
+    public var id: Int = 0
+    public var podcastId: Int = 0
+    public var podcastTitle: String = ""
     public var podcastArtworkUrl: String?
-    public var episodeGuid: String
-    public var episodeTitle: String
+    public var episodeGuid: String = ""
+    public var episodeTitle: String = ""
     public var enclosureUrl: String?
     public var durationSecs: Int?
-    public var position: Int
-    public var progressSecs: Int
-    public var addedAt: Date
+    public var position: Int = 0
+    public var progressSecs: Int = 0
+    public var addedAt: Date = Date()
 
     public init(
-        id: Int,
+        id: Int? = nil,
         podcastId: Int,
         podcastTitle: String,
         podcastArtworkUrl: String? = nil,
@@ -28,7 +28,7 @@ public final class QueueEpisodeItem {
         progressSecs: Int = 0,
         addedAt: Date = Date()
     ) {
-        self.id = id
+        self.id = id ?? PodcastItem.stableId(forFeedUrl: "queue|\(podcastId)|\(episodeGuid)")
         self.podcastId = podcastId
         self.podcastTitle = podcastTitle
         self.podcastArtworkUrl = podcastArtworkUrl

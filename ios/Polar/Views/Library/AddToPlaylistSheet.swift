@@ -226,15 +226,6 @@ public struct AddToPlaylistSheet: View {
         modelContext.insert(newPl)
         try? modelContext.save()
 
-        Task {
-            _ = try? await APIClient.shared.createPlaylist(
-                title: title,
-                isSmart: false,
-                autoRemoveFinished: false,
-                uuid: newPl.id
-            )
-        }
-
         togglePlaylistMembership(newPl)
     }
 }

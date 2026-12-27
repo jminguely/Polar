@@ -76,28 +76,55 @@ public struct RemotePlaybackSession: Equatable, Identifiable {
     }
 }
 
-/// Real-time cross-device playback synchronization & 1-tap Handoff ("Listen Here") coordinator.
-/// Streams live playback updates over SSE (`/api/v1/playback/events`) with graceful polling fallback,
-/// publishes local play/pause/seek/heartbeats, and auto-pauses when another device takes over.
+/// 100% Serverless Hybrid Cross-Device Playback Sync & Handoff Coordinator:
+/// 1. Local Wi-Fi/BLE (`MultipeerConnectivity`, encrypted + iCloud Keychain secret): ~80ms Spotify-like sync & instant auto-pause.
+/// 2. CloudKit Private DB (`ActivePlaybackSession` CKRecord + silent push): works anywhere on cellular/away from home.
+/// 3. Apple Handoff (`NSUserActivity` `"ch.minguely.polar.playback"`): instant Dock / App Switcher handoff even when the app isn't open.
 @Observable
 @MainActor
 public final class PlaybackSyncManager {
     public static let shared = PlaybackSyncManager()
+    public static let handoffActivityType = "ch.minguely.polar.playback"
 
     /// Non-nil when another Polar device is currently playing (or recently paused) an episode.
     public var remoteSession: RemotePlaybackSession?
     public var isTransferring: Bool = false
-    public var isConnectedSSE: Bool = false
+    public var connectedLocalPeers: [String] = []
 
-    @ObservationIgnored private var sseTask: Task<Void, Never>?
+    @ObservationIgnored private var localPeer: LocalPeerPlaybackTransport?
+    @ObservationIgnored private let cloudKit = CloudKitPlaybackTransport()
+    @ObservationIgnored private var currentHandoffActivity: NSUserActivity?
+
     @ObservationIgnored private var heartbeatTask: Task<Void, Never>?
-    @ObservationIgnored private var fallbackPollTask: Task<Void, Never>?
+    @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var isForegroundActive: Bool = false
     @ObservationIgnored private var dismissedKey: String?
-    @ObservationIgnored private var lastPublishAt: Date = .distantPast
-    @ObservationIgnored private let sseDecoder = JSONDecoder()
+    @ObservationIgnored private var lastCloudSaveAt: Date = .distantPast
+    @ObservationIgnored private var lastLocalBroadcastAt: Date = .distantPast
 
     private init() {}
+
+    private func ensureLocalPeer() -> LocalPeerPlaybackTransport {
+        if let existing = localPeer {
+            return existing
+        }
+        let transport = LocalPeerPlaybackTransport()
+        transport.onEnvelopeReceived = { [weak self] envelope in
+            Task { @MainActor in
+                self?.handlePeerEnvelope(envelope)
+            }
+        }
+        transport.onConnectedPeersChanged = { [weak self] peers in
+            Task { @MainActor in
+                self?.connectedLocalPeers = peers
+                if !peers.isEmpty, AudioManager.shared.currentEpisode != nil {
+                    self?.publishLocalState(force: false, localOnly: true)
+                }
+            }
+        }
+        localPeer = transport
+        return transport
+    }
 
     // MARK: - Lifecycle
 
@@ -107,71 +134,81 @@ public final class PlaybackSyncManager {
             return
         }
         #endif
-        guard !APIClient.shared.apiKey.isEmpty else { return }
         isForegroundActive = true
+        ensureLocalPeer().start()
 
         Task {
-            await refreshSession()
+            await cloudKit.ensurePushSubscription()
+            await refreshFromCloudKit()
         }
 
-        startSSELoopIfNeeded()
         startHeartbeatLoopIfNeeded()
         startFallbackPollLoopIfNeeded()
     }
 
     public func pauseForegroundStreaming() {
         isForegroundActive = false
-        sseTask?.cancel()
-        sseTask = nil
-        isConnectedSSE = false
-        fallbackPollTask?.cancel()
-        fallbackPollTask = nil
+        pollTask?.cancel()
+        pollTask = nil
 
-        // Keep the lightweight heartbeat alive ONLY while audio continues playing in the background
         if !AudioManager.shared.isPlaying {
+            localPeer?.stop()
             heartbeatTask?.cancel()
             heartbeatTask = nil
+            currentHandoffActivity?.invalidate()
+            currentHandoffActivity = nil
         }
+    }
+
+    /// Invoked by `PolarAppDelegate` when a CloudKit silent push notification arrives.
+    public func handleRemoteNotification(userInfo: [AnyHashable: Any]) async -> Bool {
+        #if DEBUG
+        if HelvetQALaunchConfig.current.isActive {
+            return false
+        }
+        #endif
+        await refreshFromCloudKit()
+        return true
     }
 
     // MARK: - Local Event Publishing
 
-    public func publishLocalState(force: Bool = false) {
+    public func publishLocalState(force: Bool = false, localOnly: Bool = false) {
         #if DEBUG
         if HelvetQALaunchConfig.current.isActive {
             return
         }
         #endif
-        guard !APIClient.shared.apiKey.isEmpty else { return }
         guard let ep = AudioManager.shared.currentEpisode, !ep.enclosureUrl.isEmpty else { return }
 
         if force {
-            // User explicitly started playing locally -> clear any remote handoff banner
             remoteSession = nil
             startHeartbeatLoopIfNeeded()
         }
 
-        let position = AudioManager.shared.currentTime
-        let duration = AudioManager.shared.duration > 0 ? Int(AudioManager.shared.duration) : ep.durationSecs
-        let rate = AudioManager.shared.playbackRate
-        let isPlaying = AudioManager.shared.isPlaying
-        let source = AudioManager.shared.playbackSource.serialized
-        lastPublishAt = Date()
+        let payload = buildLocalSessionData(for: ep)
+        lastLocalBroadcastAt = Date()
 
-        Task {
-            do {
-                let response = try await APIClient.shared.updatePlaybackSession(
-                    episode: ep,
-                    positionSecs: position,
-                    durationSecs: duration,
-                    playbackRate: rate,
-                    isPlaying: isPlaying,
-                    playbackSource: source,
-                    force: force
-                )
-                applyServerResponse(response)
-            } catch {
-                // Silent resilience when offline; next heartbeat/reconnect will catch up
+        // 1. Instant ~80ms Local Wi-Fi / BLE broadcast
+        let envelope = PeerPlaybackEnvelope(
+            kind: force ? .handoffClaim : .stateUpdate,
+            session: payload,
+            senderDeviceId: APIClient.shared.deviceId,
+            sentAt: Date()
+        )
+        localPeer?.broadcast(envelope)
+
+        // 2. Native Apple Handoff (macOS Dock / iOS App Switcher)
+        updateHandoffActivity(with: payload)
+
+        // 3. CloudKit Private DB record (immediate on play/pause/seek/handoff, throttled to ~15s during passive playback)
+        if !localOnly {
+            let shouldPushCloud = force || !payload.is_playing || Date().timeIntervalSince(lastCloudSaveAt) >= 14.0
+            if shouldPushCloud {
+                lastCloudSaveAt = Date()
+                Task {
+                    await cloudKit.saveSession(payload)
+                }
             }
         }
     }
@@ -182,9 +219,20 @@ public final class PlaybackSyncManager {
             return
         }
         #endif
-        guard !APIClient.shared.apiKey.isEmpty else { return }
+        currentHandoffActivity?.invalidate()
+        currentHandoffActivity = nil
+
+        localPeer?.broadcast(
+            PeerPlaybackEnvelope(
+                kind: .clearSession,
+                session: nil,
+                senderDeviceId: APIClient.shared.deviceId,
+                sentAt: Date()
+            )
+        )
+        let myId = APIClient.shared.deviceId
         Task {
-            try? await APIClient.shared.clearPlaybackSession(force: false)
+            await cloudKit.clearSession(onlyIfOwnedBy: myId)
         }
     }
 
@@ -192,8 +240,10 @@ public final class PlaybackSyncManager {
 
     public func transferPlaybackHere(modelContext: ModelContext? = nil) async {
         guard !isTransferring else { return }
+        guard let remote = remoteSession else { return }
+
         #if DEBUG
-        if HelvetQALaunchConfig.current.isActive, let remote = remoteSession {
+        if HelvetQALaunchConfig.current.isActive {
             let playable = PlayableEpisode(
                 podcastId: remote.podcastId ?? 0,
                 podcastTitle: remote.podcastTitle,
@@ -213,67 +263,120 @@ public final class PlaybackSyncManager {
         }
         #endif
 
-        guard !APIClient.shared.apiKey.isEmpty else { return }
         isTransferring = true
         defer { isTransferring = false }
 
-        do {
-            let resp = try await APIClient.shared.handoffPlaybackSession()
-            guard let session = resp.session else {
-                remoteSession = nil
-                return
-            }
-
-            let source = PlaybackSource.fromSerialized(session.playback_source)
-            if case .playlist(let playlistId) = source, let ctx = modelContext {
-                var desc = FetchDescriptor<PlaylistItem>(predicate: #Predicate { $0.id == playlistId })
-                desc.fetchLimit = 1
-                if let playlist = try? ctx.fetch(desc).first {
-                    PlaylistManager.shared.setActivePlaylist(playlist)
-                }
-            }
-
-            let playable = PlayableEpisode(
-                podcastId: session.podcast_id ?? 0,
-                podcastTitle: session.podcast_title,
-                podcastArtworkUrl: session.podcast_artwork_url,
-                episodeGuid: session.episode_guid,
-                episodeTitle: session.episode_title,
-                enclosureUrl: session.enclosure_url,
-                durationSecs: session.duration_secs,
-                feedUrl: session.feed_url,
-                episodeLink: session.episode_link
-            )
-
-            // Save latest synced progress before starting local playback
-            AudioManager.shared.saveSavedProgress(
-                for: playable.episodeGuid,
-                time: session.position_secs,
-                podcastId: playable.podcastId,
-                durationSecs: session.duration_secs.map(Double.init),
-                updatedAt: Date(),
-                isSynced: true
-            )
-
-            AudioManager.shared.setRate(Float(session.playback_rate))
-            AudioManager.shared.play(episode: playable, startAt: session.position_secs, source: source)
-            remoteSession = nil
-            dismissedKey = nil
-
-            #if canImport(UIKit)
-            let generator = UIImpactFeedbackGenerator(style: .medium)
-            generator.impactOccurred()
-            #endif
-
-            if let ctx = modelContext {
-                Task(priority: .utility) {
-                    await SyncManager.shared.sync(modelContext: ctx, force: false)
-                }
-            }
-        } catch {
-            // If session vanished on server, clear stale remote state
-            await refreshSession()
+        // Check if CloudKit has an even fresher position if not on local peer
+        var effectiveRemote = remote
+        if connectedLocalPeers.isEmpty, let latest = await cloudKit.fetchSession(),
+           latest.episode_guid == remote.episodeGuid,
+           latest.device_id != APIClient.shared.deviceId {
+            effectiveRemote = RemotePlaybackSession(from: latest, receivedAt: Date())
         }
+
+        let targetPos = effectiveRemote.estimatedPosition()
+        await startLocalPlaybackFromRemote(effectiveRemote, at: targetPos, modelContext: modelContext)
+    }
+
+    /// Handles incoming Apple Handoff (`NSUserActivity`) when the user clicks the Polar Dock/Switcher icon.
+    public func handleUserActivity(_ activity: NSUserActivity, modelContext: ModelContext) {
+        guard activity.activityType == Self.handoffActivityType,
+              let info = activity.userInfo,
+              let episodeGuid = info["episodeGuid"] as? String,
+              let episodeTitle = info["episodeTitle"] as? String,
+              let podcastTitle = info["podcastTitle"] as? String,
+              let enclosureUrl = info["enclosureUrl"] as? String,
+              !enclosureUrl.isEmpty else {
+            return
+        }
+
+        let positionSecs = (info["positionSecs"] as? Double) ?? 0
+        let durationSecs = info["durationSecs"] as? Int
+        let rate = (info["playbackRate"] as? Double) ?? 1.0
+        let sourceRaw = (info["playbackSource"] as? String) ?? "standalone"
+
+        let synthetic = APIPlaybackSessionData(
+            device_id: (info["deviceId"] as? String) ?? "handoff-peer",
+            device_name: (info["deviceName"] as? String) ?? "Other Device",
+            device_platform: (info["devicePlatform"] as? String) ?? "ios",
+            podcast_id: info["podcastId"] as? Int,
+            podcast_title: podcastTitle,
+            podcast_artwork_url: info["podcastArtworkUrl"] as? String,
+            feed_url: info["feedUrl"] as? String,
+            episode_guid: episodeGuid,
+            episode_title: episodeTitle,
+            enclosure_url: enclosureUrl,
+            episode_link: info["episodeLink"] as? String,
+            position_secs: positionSecs,
+            live_position_secs: positionSecs,
+            duration_secs: durationSecs,
+            playback_rate: rate,
+            is_playing: true,
+            playback_source: sourceRaw,
+            updated_at: SyncManager.formatISO8601(Date())
+        )
+        let remote = RemotePlaybackSession(from: synthetic, receivedAt: Date())
+        Task {
+            await startLocalPlaybackFromRemote(remote, at: positionSecs, modelContext: modelContext)
+        }
+    }
+
+    private func startLocalPlaybackFromRemote(
+        _ remote: RemotePlaybackSession,
+        at positionSecs: Double,
+        modelContext: ModelContext?
+    ) async {
+        let source = PlaybackSource.fromSerialized(remote.playbackSource)
+        if case .playlist(let playlistId) = source, let ctx = modelContext {
+            var desc = FetchDescriptor<PlaylistItem>(predicate: #Predicate { $0.id == playlistId })
+            desc.fetchLimit = 1
+            if let playlist = try? ctx.fetch(desc).first {
+                PlaylistManager.shared.setActivePlaylist(playlist)
+            }
+        }
+
+        let resolvedPodId: Int
+        if let pid = remote.podcastId, pid > 0 {
+            resolvedPodId = pid
+        } else if let feed = remote.feedUrl, !feed.isEmpty {
+            resolvedPodId = PodcastItem.stableId(forFeedUrl: feed)
+        } else {
+            resolvedPodId = 0
+        }
+
+        let playable = PlayableEpisode(
+            podcastId: resolvedPodId,
+            podcastTitle: remote.podcastTitle,
+            podcastArtworkUrl: remote.podcastArtworkUrl,
+            episodeGuid: remote.episodeGuid,
+            episodeTitle: remote.episodeTitle,
+            enclosureUrl: remote.enclosureUrl,
+            durationSecs: remote.durationSecs,
+            feedUrl: remote.feedUrl,
+            episodeLink: remote.episodeLink
+        )
+
+        AudioManager.shared.saveSavedProgress(
+            for: playable.episodeGuid,
+            time: positionSecs,
+            podcastId: resolvedPodId,
+            durationSecs: remote.durationSecs.map(Double.init),
+            updatedAt: Date(),
+            isSynced: true
+        )
+
+        AudioManager.shared.setRate(Float(remote.playbackRate))
+        AudioManager.shared.play(episode: playable, startAt: positionSecs, source: source)
+        remoteSession = nil
+        dismissedKey = nil
+
+        // Broadcast claim immediately over Local Peer + CloudKit so the previous device auto-pauses
+        publishLocalState(force: true, localOnly: false)
+
+        #if canImport(UIKit)
+        let generator = UIImpactFeedbackGenerator(style: .medium)
+        generator.impactOccurred()
+        #endif
     }
 
     public func dismissRemoteSession() {
@@ -283,39 +386,51 @@ public final class PlaybackSyncManager {
         remoteSession = nil
     }
 
-    // MARK: - Server Fetch & Reconciliation
+    // MARK: - Receiving Updates (Local Peer + CloudKit)
 
-    public func refreshSession() async {
-        guard !APIClient.shared.apiKey.isEmpty else { return }
-        do {
-            let resp = try await APIClient.shared.fetchPlaybackSession()
-            applyServerResponse(resp)
-        } catch {
-            // Offline or unreachable
+    public func refreshFromCloudKit() async {
+        guard let session = await cloudKit.fetchSession() else {
+            // Only clear if we don't have a fresh local peer update in the last 15s
+            if let existing = remoteSession, Date().timeIntervalSince(existing.receivedAt) > 15 {
+                remoteSession = nil
+            }
+            return
+        }
+        applyIncomingSession(session, isExplicitTakeover: false)
+    }
+
+    private func handlePeerEnvelope(_ envelope: PeerPlaybackEnvelope) {
+        guard envelope.senderDeviceId != APIClient.shared.deviceId else { return }
+
+        switch envelope.kind {
+        case .clearSession:
+            if remoteSession?.deviceId == envelope.senderDeviceId {
+                remoteSession = nil
+            }
+        case .stateUpdate:
+            if let session = envelope.session {
+                applyIncomingSession(session, isExplicitTakeover: false)
+            }
+        case .handoffClaim:
+            if let session = envelope.session {
+                applyIncomingSession(session, isExplicitTakeover: true)
+            }
         }
     }
 
-    private func applyServerResponse(_ response: APIPlaybackSessionResponse) {
+    private func applyIncomingSession(_ session: APIPlaybackSessionData, isExplicitTakeover: Bool) {
         let localId = APIClient.shared.deviceId
-
-        guard let session = response.session else {
-            remoteSession = nil
-            return
-        }
-
-        // If this device owns the session, clear remote banner
         if session.device_id == localId {
             remoteSession = nil
             return
         }
 
-        // Another device owns the session!
-        // 1. If we were superseded or the other device is actively playing, auto-pause local playback
-        if (response.superseded || session.is_playing) && AudioManager.shared.isPlaying {
+        // Auto-pause local playback if another device explicitly claimed handoff or started actively playing
+        if (isExplicitTakeover || session.is_playing) && AudioManager.shared.isPlaying {
             AudioManager.shared.pauseForRemoteTakeover()
         }
 
-        // 2. Mirror remote episode progress locally so My Flow & lists stay accurate immediately
+        // Mirror remote episode progress locally so My Flow & lists stay accurate immediately
         if session.live_position_secs > 5 {
             let serverUpdated = SyncManager.parseServerDate(session.updated_at) ?? Date()
             AudioManager.shared.saveSavedProgress(
@@ -328,10 +443,9 @@ public final class PlaybackSyncManager {
             )
         }
 
-        // 3. Drop stale sessions (paused > 30 min ago, or playing with no heartbeat for > 3 min)
-        if let serverNow = SyncManager.parseServerDate(response.server_now),
-           let updated = SyncManager.parseServerDate(session.updated_at) {
-            let age = serverNow.timeIntervalSince(updated)
+        // Drop stale sessions (paused > 30 min ago, or playing with no update for > 3 min)
+        if let updated = SyncManager.parseServerDate(session.updated_at) {
+            let age = Date().timeIntervalSince(updated)
             let maxAge: TimeInterval = session.is_playing ? 180 : 1800
             if age > maxAge {
                 remoteSession = nil
@@ -347,47 +461,66 @@ public final class PlaybackSyncManager {
         remoteSession = RemotePlaybackSession(from: session, receivedAt: Date())
     }
 
-    // MARK: - SSE & Heartbeat Background Loops
+    // MARK: - Helpers & Timers
 
-    private func startSSELoopIfNeeded() {
-        guard sseTask == nil else { return }
-        sseTask = Task { [weak self] in
-            var retryDelay: UInt64 = 2
-            while !Task.isCancelled {
-                guard let self else { break }
-                if !self.isForegroundActive || APIClient.shared.apiKey.isEmpty {
-                    break
-                }
-                do {
-                    let req = try APIClient.shared.makePlaybackEventsRequest()
-                    let (bytes, response) = try await URLSession.shared.bytes(for: req)
-                    guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-                        throw URLError(.badServerResponse)
-                    }
-                    self.isConnectedSSE = true
-                    retryDelay = 2
+    private func buildLocalSessionData(for ep: PlayableEpisode) -> APIPlaybackSessionData {
+        let pos = max(0, AudioManager.shared.currentTime)
+        let dur = AudioManager.shared.duration > 0 ? Int(AudioManager.shared.duration) : ep.durationSecs
+        return APIPlaybackSessionData(
+            device_id: APIClient.shared.deviceId,
+            device_name: APIClient.shared.deviceName,
+            device_platform: APIClient.shared.devicePlatform,
+            podcast_id: ep.podcastId > 0 ? ep.podcastId : nil,
+            podcast_title: ep.podcastTitle,
+            podcast_artwork_url: ep.podcastArtworkUrl,
+            feed_url: ep.feedUrl,
+            episode_guid: ep.episodeGuid,
+            episode_title: ep.episodeTitle,
+            enclosure_url: ep.enclosureUrl,
+            episode_link: ep.episodeLink,
+            position_secs: pos,
+            live_position_secs: pos,
+            duration_secs: dur,
+            playback_rate: Double(AudioManager.shared.playbackRate),
+            is_playing: AudioManager.shared.isPlaying,
+            playback_source: AudioManager.shared.playbackSource.serialized,
+            updated_at: SyncManager.formatISO8601(Date())
+        )
+    }
 
-                    for try await line in bytes.lines {
-                        if Task.isCancelled { break }
-                        guard line.hasPrefix("data:") else { continue }
-                        let jsonStr = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-                        guard let data = jsonStr.data(using: .utf8),
-                              let decoded = try? self.sseDecoder.decode(APIPlaybackSessionResponse.self, from: data) else {
-                            continue
-                        }
-                        self.applyServerResponse(decoded)
-                    }
-                } catch {
-                    // Network dropped or server restarted; retry with backoff
-                }
-                self.isConnectedSSE = false
-                if Task.isCancelled { break }
-                try? await Task.sleep(nanoseconds: retryDelay * 1_000_000_000)
-                retryDelay = min(15, retryDelay * 2)
-            }
-            self?.isConnectedSSE = false
-            self?.sseTask = nil
+    private func updateHandoffActivity(with session: APIPlaybackSessionData) {
+        guard session.is_playing else {
+            currentHandoffActivity?.invalidate()
+            currentHandoffActivity = nil
+            return
         }
+
+        let activity = currentHandoffActivity ?? NSUserActivity(activityType: Self.handoffActivityType)
+        activity.title = "Listen to \(session.episode_title)"
+        activity.isEligibleForHandoff = true
+        activity.isEligibleForSearch = false
+        var info: [String: Any] = [
+            "deviceId": session.device_id,
+            "deviceName": session.device_name,
+            "devicePlatform": session.device_platform,
+            "podcastTitle": session.podcast_title,
+            "episodeGuid": session.episode_guid,
+            "episodeTitle": session.episode_title,
+            "enclosureUrl": session.enclosure_url,
+            "positionSecs": session.position_secs,
+            "playbackRate": session.playback_rate,
+            "playbackSource": session.playback_source
+        ]
+        if let pid = session.podcast_id { info["podcastId"] = pid }
+        if let art = session.podcast_artwork_url { info["podcastArtworkUrl"] = art }
+        if let feed = session.feed_url { info["feedUrl"] = feed }
+        if let link = session.episode_link { info["episodeLink"] = link }
+        if let dur = session.duration_secs { info["durationSecs"] = dur }
+
+        activity.userInfo = info
+        activity.needsSave = true
+        activity.becomeCurrent()
+        currentHandoffActivity = activity
     }
 
     private func startHeartbeatLoopIfNeeded() {
@@ -397,8 +530,8 @@ public final class PlaybackSyncManager {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
                 guard let self, !Task.isCancelled else { break }
                 if AudioManager.shared.isPlaying {
-                    if Date().timeIntervalSince(self.lastPublishAt) >= 4.0 {
-                        self.publishLocalState(force: false)
+                    if Date().timeIntervalSince(self.lastLocalBroadcastAt) >= 4.0 {
+                        self.publishLocalState(force: false, localOnly: false)
                     }
                 } else if !self.isForegroundActive {
                     break
@@ -409,16 +542,17 @@ public final class PlaybackSyncManager {
     }
 
     private func startFallbackPollLoopIfNeeded() {
-        guard fallbackPollTask == nil else { return }
-        fallbackPollTask = Task { [weak self] in
+        guard pollTask == nil else { return }
+        pollTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 12_000_000_000)
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
                 guard let self, !Task.isCancelled, self.isForegroundActive else { break }
-                if !self.isConnectedSSE {
-                    await self.refreshSession()
+                // Poll CloudKit periodically when not actively connected via local peer
+                if self.connectedLocalPeers.isEmpty {
+                    await self.refreshFromCloudKit()
                 }
             }
-            self?.fallbackPollTask = nil
+            self?.pollTask = nil
         }
     }
 }

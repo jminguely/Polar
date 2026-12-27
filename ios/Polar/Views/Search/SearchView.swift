@@ -305,33 +305,55 @@ public struct SearchView: View {
     }
 
     private func performSearch() {
-        guard !queryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let query = queryText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return }
         isSearching = true
         errorMessage = nil
+        let subscribedUrls = Set(subscribedPodcasts.map(\.feedUrl))
 
         Task {
             do {
-                results = try await APIClient.shared.searchDirectory(query: queryText)
-                isSearching = false
+                let found = try await PodcastDirectoryService.shared.search(
+                    query: query,
+                    subscribedFeedUrls: subscribedUrls
+                )
+                await MainActor.run {
+                    results = found
+                    isSearching = false
+                }
             } catch {
-                isSearching = false
-                errorMessage = error.localizedDescription
+                await MainActor.run {
+                    isSearching = false
+                    errorMessage = error.localizedDescription
+                }
             }
         }
     }
 
     private func subscribe(to item: APISearchResult) {
+        let normFeed = PodcastItem.normalizeFeedUrl(item.feed_url)
+        if let existing = allPodcasts.first(where: { PodcastItem.normalizeFeedUrl($0.feedUrl) == normFeed }) {
+            existing.isSubscribed = true
+            if existing.artworkUrl == nil { existing.artworkUrl = item.artwork_url }
+            if existing.author == nil { existing.author = item.author }
+            if existing.itunesId == nil, let cid = item.id { existing.itunesId = String(cid) }
+        } else {
+            let pod = PodcastItem(
+                title: item.title ?? "Podcast",
+                feedUrl: item.feed_url,
+                artworkUrl: item.artwork_url,
+                itunesId: item.id.map(String.init),
+                author: item.author,
+                podcastDescription: item.description,
+                isSubscribed: true,
+                syncOrder: "newest_first"
+            )
+            modelContext.insert(pod)
+        }
+        try? modelContext.save()
+
         Task {
-            do {
-                _ = try await APIClient.shared.subscribePodcast(
-                    feedUrl: item.feed_url,
-                    title: item.title,
-                    artworkUrl: item.artwork_url
-                )
-                await SyncManager.shared.sync(modelContext: modelContext, force: true)
-            } catch {
-                print("Failed to subscribe: \(error)")
-            }
+            await SyncManager.shared.sync(modelContext: modelContext, force: true)
         }
     }
 
@@ -342,14 +364,51 @@ public struct SearchView: View {
 
         Task {
             do {
-                _ = try await APIClient.shared.subscribePodcast(feedUrl: url)
+                let fetchRes = try await RSSFeedService.shared.fetchFeed(urlString: url)
+                await MainActor.run {
+                    let normFeed = PodcastItem.normalizeFeedUrl(url)
+                    let parsed: ParsedRSSFeed?
+                    if case .updated(let p) = fetchRes { parsed = p } else { parsed = nil }
+
+                    if let existing = allPodcasts.first(where: { PodcastItem.normalizeFeedUrl($0.feedUrl) == normFeed }) {
+                        existing.isSubscribed = true
+                        if let parsed {
+                            existing.title = parsed.title
+                            existing.artworkUrl = parsed.artworkUrl ?? existing.artworkUrl
+                            existing.author = parsed.author ?? existing.author
+                            existing.podcastDescription = parsed.description ?? existing.podcastDescription
+                            existing.websiteUrl = parsed.websiteUrl ?? existing.websiteUrl
+                            EpisodeCacheManager.shared.saveEpisodes(parsed.episodes, for: existing.id)
+                        }
+                    } else {
+                        let pod = PodcastItem(
+                            title: parsed?.title ?? "Podcast",
+                            feedUrl: url,
+                            artworkUrl: parsed?.artworkUrl,
+                            websiteUrl: parsed?.websiteUrl,
+                            author: parsed?.author,
+                            podcastDescription: parsed?.description,
+                            isSubscribed: true,
+                            syncOrder: "newest_first",
+                            feedETag: parsed?.etag,
+                            feedLastModified: parsed?.lastModified
+                        )
+                        modelContext.insert(pod)
+                        if let parsed {
+                            EpisodeCacheManager.shared.saveEpisodes(parsed.episodes, for: pod.id)
+                        }
+                    }
+                    try? modelContext.save()
+                    isSubscribing = false
+                    showRSSSheet = false
+                    directRSSUrl = ""
+                }
                 await SyncManager.shared.sync(modelContext: modelContext, force: true)
-                isSubscribing = false
-                showRSSSheet = false
-                directRSSUrl = ""
             } catch {
-                isSubscribing = false
-                print("Failed direct subscribe: \(error)")
+                await MainActor.run {
+                    isSubscribing = false
+                    errorMessage = "Could not load RSS feed: \(error.localizedDescription)"
+                }
             }
         }
     }

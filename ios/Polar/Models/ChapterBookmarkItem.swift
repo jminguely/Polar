@@ -3,20 +3,22 @@ import SwiftData
 
 @Model
 public final class ChapterBookmarkItem {
-    @Attribute(.unique) public var id: Int
-    public var journalEntryId: Int
-    public var timestampSecs: Int
-    public var label: String
-    public var createdAt: Date
+    public var id: Int = 0
+    public var journalEntryId: Int = 0
+    public var timestampSecs: Int = 0
+    public var label: String = ""
+    public var createdAt: Date = Date()
+
+    public var journalEntry: JournalEntryItem?
 
     public init(
-        id: Int,
+        id: Int? = nil,
         journalEntryId: Int,
         timestampSecs: Int,
         label: String,
         createdAt: Date = Date()
     ) {
-        self.id = id
+        self.id = id ?? PodcastItem.stableId(forFeedUrl: "bm|\(journalEntryId)|\(timestampSecs)|\(UUID().uuidString)")
         self.journalEntryId = journalEntryId
         self.timestampSecs = timestampSecs
         self.label = label

@@ -26,7 +26,7 @@ public struct PlaylistsView: View {
             )
         }
         .refreshable {
-            await playlistManager.syncPlaylists(modelContext: modelContext)
+            await SyncManager.shared.sync(modelContext: modelContext, force: true)
         }
         .navigationTitle("Playlists")
         .navigationBarTitleDisplayMode(.inline)
@@ -58,13 +58,6 @@ public struct PlaylistsView: View {
         let playlist = PlaylistItem(title: title)
         modelContext.insert(playlist)
         try? modelContext.save()
-
-        Task {
-            _ = try? await APIClient.shared.createPlaylist(
-                title: title,
-                uuid: playlist.id
-            )
-        }
     }
 }
 
@@ -259,11 +252,7 @@ public struct PlaylistsContentView: View {
         if playlistManager.activePlaylistId == item.id {
             playlistManager.setActivePlaylist(nil)
         }
-        let uId = item.id
         modelContext.delete(item)
-        Task {
-            try? await APIClient.shared.deletePlaylist(uuid: uId)
-        }
         try? modelContext.save()
     }
 }

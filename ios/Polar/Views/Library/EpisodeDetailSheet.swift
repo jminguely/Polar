@@ -636,14 +636,8 @@ public struct EpisodeDetailSheet: View {
             let epGuid = episode.guid
             let jDesc = FetchDescriptor<JournalEntryItem>(predicate: #Predicate { $0.episodeGuid == epGuid })
             if let entries = try? modelContext.fetch(jDesc) {
-                let ids = entries.map(\.id)
                 for item in entries { modelContext.delete(item) }
                 try? modelContext.save()
-                Task {
-                    for id in ids where id < 100_000 {
-                        try? await APIClient.shared.performVoid(endpoint: "/journal/\(id)", method: "DELETE")
-                    }
-                }
             }
         }
     }

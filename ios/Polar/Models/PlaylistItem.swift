@@ -3,14 +3,14 @@ import SwiftData
 
 @Model
 public final class PlaylistItem: Identifiable {
-    @Attribute(.unique) public var id: String
-    public var title: String
+    public var id: String = UUID().uuidString
+    public var title: String = ""
     public var playlistDescription: String?
-    public var isSmart: Bool
+    public var isSmart: Bool = false
     public var smartRules: String?
-    public var autoRemoveFinished: Bool
-    public var createdAt: Date
-    public var updatedAt: Date
+    public var autoRemoveFinished: Bool = false
+    public var createdAt: Date = Date()
+    public var updatedAt: Date = Date()
 
     // Independent persistent playback state per playlist
     public var lastPlayedEpisodeGuid: String?

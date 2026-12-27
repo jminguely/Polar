@@ -1,6 +1,9 @@
 import Foundation
 import SwiftData
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @Observable
 public final class PlaylistManager {
@@ -40,14 +43,6 @@ public final class PlaylistManager {
             playlist.lastPlayedPositionSecs = positionSecs
             playlist.updatedAt = Date()
             try? modelContext.save()
-
-            Task {
-                try? await APIClient.shared.updatePlaylistProgress(
-                    playlistUuid: pId,
-                    lastPlayedEpisodeGuid: episodeGuid,
-                    lastPlayedPositionSecs: positionSecs
-                )
-            }
         }
     }
 
@@ -88,21 +83,10 @@ public final class PlaylistManager {
             playlist.updatedAt = Date()
             try? modelContext.save()
 
+            #if canImport(UIKit)
             let generator = UINotificationFeedbackGenerator()
             generator.notificationOccurred(.success)
-
-            Task {
-                _ = try? await APIClient.shared.addEpisodeToPlaylist(
-                    playlistUuid: playlist.id,
-                    episodeGuid: guid,
-                    episodeTitle: title,
-                    podcastId: podcastId,
-                    podcastTitle: podcastTitle,
-                    podcastArtworkUrl: podcastArtworkUrl,
-                    enclosureUrl: enclosureUrl,
-                    durationSecs: durationSecs
-                )
-            }
+            #endif
         }
     }
 
@@ -122,10 +106,6 @@ public final class PlaylistManager {
             modelContext.delete(existing)
         }
         try? modelContext.save()
-
-        Task {
-            try? await APIClient.shared.removeEpisodeFromPlaylist(playlistUuid: playlist.id, episodeGuid: guid)
-        }
     }
 
     @MainActor
@@ -143,10 +123,6 @@ public final class PlaylistManager {
             }
         }
         try? modelContext.save()
-
-        Task {
-            _ = try? await APIClient.shared.reorderPlaylistEpisodes(playlistUuid: playlist.id, episodeGuids: newGuids)
-        }
     }
 
     /// Called by AudioManager when an episode finishes playback.
@@ -173,7 +149,6 @@ public final class PlaylistManager {
             currentEpItem?.isCompleted = true
         }
 
-        // Fetch remaining ordered episodes
         let allDesc = FetchDescriptor<PlaylistEpisodeItem>(
             predicate: #Predicate { $0.playlistId == pId },
             sortBy: [SortDescriptor(\.position, order: .forward)]
@@ -182,7 +157,6 @@ public final class PlaylistManager {
         let remaining = allEpisodes.filter { $0.episodeGuid != episodeGuid && !$0.isCompleted }
 
         if let nextEp = remaining.first, let enclosure = nextEp.enclosureUrl, !enclosure.isEmpty {
-            // Auto-advance to the next episode!
             playlist.lastPlayedEpisodeGuid = nextEp.episodeGuid
             playlist.lastPlayedPositionSecs = 0.0
             playlist.updatedAt = Date()
@@ -202,89 +176,10 @@ public final class PlaylistManager {
                 AudioManager.shared.play(episode: playable, startAt: -1, source: .playlist(id: pId))
             }
         } else {
-            // Playlist finished
             playlist.lastPlayedEpisodeGuid = nil
             playlist.lastPlayedPositionSecs = 0.0
             playlist.updatedAt = Date()
             try? modelContext.save()
-        }
-
-        Task {
-            _ = try? await APIClient.shared.completePlaylistEpisode(playlistUuid: pId, episodeGuid: episodeGuid)
-        }
-    }
-
-    /// Sync local playlists with the Polar server
-    @MainActor
-    public func syncPlaylists(modelContext: ModelContext) async {
-        do {
-            let remotePlaylists = try await APIClient.shared.fetchPlaylists()
-            for rpl in remotePlaylists {
-                let pId = rpl.uuid
-                var desc = FetchDescriptor<PlaylistItem>(predicate: #Predicate { $0.id == pId })
-                desc.fetchLimit = 1
-                let local = try? modelContext.fetch(desc).first
-
-                if let loc = local {
-                    loc.title = rpl.title
-                    loc.playlistDescription = rpl.description
-                    loc.isSmart = rpl.is_smart
-                    loc.smartRules = rpl.smart_rules
-                    loc.autoRemoveFinished = rpl.auto_remove_finished
-                    if loc.lastPlayedEpisodeGuid == nil {
-                        loc.lastPlayedEpisodeGuid = rpl.last_played_episode_guid
-                        loc.lastPlayedPositionSecs = rpl.last_played_position_secs
-                    }
-                } else {
-                    let newLoc = PlaylistItem(
-                        id: rpl.uuid,
-                        title: rpl.title,
-                        playlistDescription: rpl.description,
-                        isSmart: rpl.is_smart,
-                        smartRules: rpl.smart_rules,
-                        autoRemoveFinished: rpl.auto_remove_finished,
-                        lastPlayedEpisodeGuid: rpl.last_played_episode_guid,
-                        lastPlayedPositionSecs: rpl.last_played_position_secs
-                    )
-                    modelContext.insert(newLoc)
-                }
-
-                // Sync episodes for this playlist
-                if let detail = try? await APIClient.shared.fetchPlaylistDetail(uuid: rpl.uuid) {
-                    var epGuids: [String] = []
-                    for ep in detail.episodes {
-                        epGuids.append(ep.episode_guid)
-                        let epId = "\(rpl.uuid)_\(ep.episode_guid)"
-                        var epDesc = FetchDescriptor<PlaylistEpisodeItem>(predicate: #Predicate { $0.id == epId })
-                        epDesc.fetchLimit = 1
-                        if let locEp = try? modelContext.fetch(epDesc).first {
-                            locEp.position = ep.position
-                            locEp.isCompleted = ep.is_completed
-                        } else {
-                            let newEp = PlaylistEpisodeItem(
-                                id: epId,
-                                playlistId: rpl.uuid,
-                                episodeGuid: ep.episode_guid,
-                                episodeTitle: ep.episode_title,
-                                podcastId: ep.podcast_id,
-                                podcastTitle: ep.podcast_title,
-                                podcastArtworkUrl: ep.podcast_artwork_url,
-                                enclosureUrl: ep.enclosure_url,
-                                durationSecs: ep.duration_secs,
-                                position: ep.position,
-                                isCompleted: ep.is_completed
-                            )
-                            modelContext.insert(newEp)
-                        }
-                    }
-                    if let loc = try? modelContext.fetch(desc).first {
-                        loc.episodeGuids = epGuids
-                    }
-                }
-            }
-            try? modelContext.save()
-        } catch {
-            print("Failed to sync playlists: \(error)")
         }
     }
 }

@@ -292,3 +292,161 @@ def sync_pull(
         queue_items=formatted_queue,
         episode_progress=active_progress,
     )
+
+
+@router.get("/export")
+def export_polar_backup(db: Session = Depends(get_db)):
+    """Export full Polar database (subscriptions, journal, bookmarks, progress, queue, playlists, dismissed inbox)
+    into the portable `polar-backup` v1 JSON format for CloudKit v2 migration."""
+    from ...models import Playlist, NewEpisode
+
+    def _iso(dt: Optional[datetime]) -> Optional[str]:
+        if dt is None:
+            return None
+        s = dt.isoformat()
+        if not (s.endswith("Z") or "+" in s[10:] or "-" in s[10:]):
+            s += "Z"
+        return s
+
+    all_pods = db.query(Podcast).order_by(Podcast.id.asc()).all()
+    pods_by_id = {p.id: p for p in all_pods}
+
+    podcasts_payload = []
+    for p in all_pods:
+        listened = (
+            db.query(PlayHistory)
+            .filter(
+                PlayHistory.podcast_id == p.id,
+                PlayHistory.is_skipped == False,
+                PlayHistory.completion_type != "skipped",
+            )
+            .count()
+        )
+        podcasts_payload.append({
+            "id": p.id,
+            "title": p.title or "Untitled Podcast",
+            "feed_url": p.feed_url or "",
+            "artwork_url": p.artwork_url,
+            "itunes_id": p.itunes_id,
+            "website_url": p.website_url,
+            "subscribed": bool(p.subscribed),
+            "sync_order": p.sync_order,
+            "sync_limit": p.sync_limit,
+            "sync_start_after_guid": p.sync_start_after_guid,
+            "created_at": _iso(p.created_at),
+            "listened_count": listened,
+        })
+
+    entries = db.query(PlayHistory).order_by(desc(PlayHistory.played_at)).all()
+    journal_payload = []
+    for e in entries:
+        pod = pods_by_id.get(e.podcast_id)
+        is_skip = bool(e.is_skipped or e.completion_type == "skipped")
+        journal_payload.append({
+            "id": e.id,
+            "podcast_id": e.podcast_id or 0,
+            "podcast_title": pod.title if pod else "Podcast",
+            "podcast_artwork_url": pod.artwork_url if pod else None,
+            "episode_guid": e.episode_guid or "",
+            "episode_title": e.episode_title or "Episode",
+            "completion_type": "skipped" if is_skip else (e.completion_type or "finished"),
+            "is_skipped": is_skip,
+            "episode_duration_secs": e.episode_duration_secs,
+            "time_listened_secs": e.time_listened_secs,
+            "rating": e.rating,
+            "personal_note": e.personal_note,
+            "played_at": _iso(e.played_at),
+            "bookmarks": [
+                {
+                    "id": b.id,
+                    "timestamp_secs": b.timestamp_secs,
+                    "label": b.label,
+                    "created_at": _iso(b.created_at),
+                }
+                for b in sorted(e.bookmarks or [], key=lambda x: x.timestamp_secs)
+            ],
+        })
+
+    progress_rows = db.query(EpisodeProgress).filter(EpisodeProgress.progress_secs > 0).all()
+    progress_payload = [
+        {
+            "podcast_id": pr.podcast_id,
+            "episode_guid": pr.episode_guid,
+            "progress_secs": float(pr.progress_secs),
+            "duration_secs": pr.duration_secs,
+            "updated_at": _iso(pr.updated_at),
+        }
+        for pr in progress_rows
+    ]
+
+    queue_rows = db.query(QueueItem).order_by(QueueItem.position.asc()).all()
+    queue_payload = []
+    for q in queue_rows:
+        pod = pods_by_id.get(q.podcast_id)
+        queue_payload.append({
+            "id": q.id,
+            "podcast_id": q.podcast_id or 0,
+            "podcast_title": pod.title if pod else "Podcast",
+            "podcast_artwork_url": pod.artwork_url if pod else None,
+            "episode_guid": q.episode_guid,
+            "episode_title": q.episode_title,
+            "enclosure_url": q.enclosure_url,
+            "duration_secs": q.duration_secs,
+            "position": q.position,
+            "progress_secs": q.progress_secs,
+            "added_at": _iso(q.added_at),
+        })
+
+    pl_rows = db.query(Playlist).order_by(desc(Playlist.updated_at)).all()
+    playlists_payload = [
+        {
+            "uuid": pl.uuid,
+            "title": pl.title,
+            "description": pl.description,
+            "is_smart": bool(pl.is_smart),
+            "smart_rules": pl.smart_rules,
+            "auto_remove_finished": bool(pl.auto_remove_finished),
+            "last_played_episode_guid": pl.last_played_episode_guid,
+            "last_played_position_secs": float(pl.last_played_position_secs or 0),
+            "created_at": _iso(pl.created_at),
+            "updated_at": _iso(pl.updated_at),
+            "episodes": [
+                {
+                    "episode_guid": pe.episode_guid,
+                    "episode_title": pe.episode_title,
+                    "podcast_id": pe.podcast_id,
+                    "podcast_title": pe.podcast_title,
+                    "podcast_artwork_url": pe.podcast_artwork_url,
+                    "enclosure_url": pe.enclosure_url,
+                    "duration_secs": pe.duration_secs,
+                    "position": pe.position,
+                    "is_completed": bool(pe.is_completed),
+                    "added_at": _iso(pe.added_at),
+                }
+                for pe in sorted(pl.episodes or [], key=lambda x: x.position)
+            ],
+        }
+        for pl in pl_rows
+    ]
+
+    dismissed_rows = db.query(NewEpisode).filter(NewEpisode.is_dismissed == True).all()
+    dismissed_payload = [
+        {
+            "podcast_id": ne.podcast_id or 0,
+            "episode_guid": ne.episode_guid,
+            "dismissed_at": _iso(ne.discovered_at),
+        }
+        for ne in dismissed_rows
+    ]
+
+    return {
+        "format": "polar-backup",
+        "version": 1,
+        "exported_at": _iso(datetime.utcnow()),
+        "podcasts": podcasts_payload,
+        "journal_entries": journal_payload,
+        "episode_progress": progress_payload,
+        "queue_items": queue_payload,
+        "playlists": playlists_payload,
+        "dismissed_episodes": dismissed_payload,
+    }
