@@ -136,10 +136,10 @@ public struct PlaylistsContentView: View {
                                 NavigationLink(destination: PlaylistDetailView(playlist: playlist)) {
                                     HStack(spacing: 14) {
                                         if let firstArt = playlistEps.first?.podcastArtworkUrl {
-                                            AsyncArtworkView(urlString: firstArt, size: 52, isCircular: true)
+                                            AsyncArtworkView(urlString: firstArt, size: 52, cornerRadius: 12)
                                         } else {
                                             ZStack {
-                                                Circle()
+                                                RoundedRectangle(cornerRadius: 12, style: .continuous)
                                                     .fill(HelvetTheme.surface)
                                                     .frame(width: 52, height: 52)
                                                 Image(systemName: "music.note.list")

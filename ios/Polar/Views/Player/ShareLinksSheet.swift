@@ -57,7 +57,7 @@ public struct ShareLinksSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     // Header Tile (No uppercase eyebrow)
                     HStack(spacing: 12) {
-                        AsyncArtworkView(urlString: target.artworkUrl, size: 52, isCircular: true)
+                        AsyncArtworkView(urlString: target.artworkUrl, size: 52, cornerRadius: 12)
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text(target.episodeTitle ?? target.podcastTitle)

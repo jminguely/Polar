@@ -47,7 +47,7 @@ public struct UpNextDrawerSheet: View {
 
                                 VStack(alignment: .leading, spacing: 8) {
                                     HStack(spacing: 12) {
-                                        AsyncArtworkView(urlString: item.podcastArtworkUrl, size: 46, isCircular: true)
+                                        AsyncArtworkView(urlString: item.podcastArtworkUrl, size: 46, cornerRadius: 11)
 
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(item.episodeTitle)

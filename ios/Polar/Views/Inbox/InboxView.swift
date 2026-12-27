@@ -361,7 +361,7 @@ public struct InboxView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 NavigationLink(destination: PodcastDetailView(target: podTarget)) {
-                    AsyncArtworkView(urlString: ep.podcastArtworkUrl, size: 48, isCircular: true)
+                    AsyncArtworkView(urlString: ep.podcastArtworkUrl, size: 48, cornerRadius: 12)
                 }
                 .buttonStyle(.plain)
 
@@ -911,6 +911,7 @@ public struct InboxView: View {
         let isCurrent = audioManager.currentEpisode?.episodeGuid == item.episode.guid
         let isPlaying = isCurrent && audioManager.isPlaying
         let isQueued = queuedGuids.contains(item.episode.guid)
+        let cardHeight: CGFloat = 112
 
         return Button {
             detailTarget = InboxDetailTarget(
@@ -918,27 +919,30 @@ public struct InboxView: View {
                 episode: item.episode
             )
         } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 12) {
-                    ZStack {
-                        AsyncArtworkView(urlString: item.podcast.artworkUrl, size: 62, isCircular: true)
+            HStack(spacing: 0) {
+                // Full-height, flush-left square artwork (inherits 20pt left corners, straight vertical right edge)
+                ZStack {
+                    AsyncArtworkView(urlString: item.podcast.artworkUrl, size: cardHeight, cornerRadius: 0)
 
-                        Button {
-                            togglePlayFlow(item)
-                        } label: {
-                            Circle()
-                                .fill(isPlaying ? HelvetTheme.accentFill : Color.black.opacity(0.62))
-                                .frame(width: 30, height: 30)
-                                .overlay(
-                                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                        .font(.system(size: 12, weight: .bold))
-                                        .foregroundStyle(isPlaying ? HelvetTheme.accentOnFill : Color.white)
-                                        .offset(x: isPlaying ? 0 : 1)
-                                )
-                        }
-                        .buttonStyle(.plain)
+                    Button {
+                        togglePlayFlow(item)
+                    } label: {
+                        Circle()
+                            .fill(isPlaying ? HelvetTheme.accentFill : Color.black.opacity(0.62))
+                            .frame(width: 34, height: 34)
+                            .overlay(
+                                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(isPlaying ? HelvetTheme.accentOnFill : Color.white)
+                                    .offset(x: isPlaying ? 0 : 1)
+                            )
                     }
+                    .buttonStyle(.plain)
+                }
+                .frame(width: cardHeight, height: cardHeight)
 
+                // Right panel: episode metadata + flush bottom progress hairline
+                VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.podcast.title)
                             .font(.system(.caption, design: .rounded, weight: .semibold))
@@ -950,6 +954,8 @@ public struct InboxView: View {
                             .foregroundStyle(HelvetTheme.inkPrimary)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
+
+                        Spacer(minLength: 4)
 
                         HStack(spacing: 6) {
                             if isCurrent && item.progressSecs < 1 {
@@ -972,26 +978,31 @@ public struct InboxView: View {
                                     .foregroundStyle(HelvetTheme.inkTertiary)
                             }
                         }
+                        .lineLimit(1)
                     }
-                    .frame(width: 176, alignment: .leading)
-                }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 12)
+                    .padding(.bottom, 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-                if item.isResuming, let dur = item.episode.duration_secs, dur > 0 {
-                    let ratio = min(1.0, max(0.0, item.progressSecs / Double(dur)))
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(HelvetTheme.surfaceSubtle)
-                            Capsule().fill(HelvetTheme.accent).frame(width: geo.size.width * CGFloat(ratio))
+                    if item.isResuming, let dur = item.episode.duration_secs, dur > 0 {
+                        let ratio = min(1.0, max(0.0, item.progressSecs / Double(dur)))
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Rectangle().fill(HelvetTheme.surfaceSubtle)
+                                Rectangle().fill(HelvetTheme.accent).frame(width: geo.size.width * CGFloat(ratio))
+                            }
                         }
+                        .frame(height: 3)
+                    } else {
+                        Color.clear.frame(height: 3)
                     }
-                    .frame(height: 3)
-                } else {
-                    Color.clear.frame(height: 3)
                 }
+                .frame(width: 184, height: cardHeight)
             }
-            .padding(14)
-            .frame(minHeight: 112, alignment: .top)
-            .polarCard(cornerRadius: HelvetTheme.radiusCard)
+            .frame(height: cardHeight)
+            .background(HelvetTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: HelvetTheme.radiusCard, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("helvet.inbox.flow.\(index)")

@@ -68,6 +68,18 @@ public enum HelvetMacQACaptureRunner {
                 style: style,
                 to: directory.appendingPathComponent("03_podcast_detail.png")
             )
+
+            if let firstEp = EpisodeCacheManager.shared.getCachedEpisodes(for: firstPod.id, allowDiskRead: false)?.first {
+                await render(
+                    EpisodeDetailSheet(podcast: firstPod, episode: firstEp)
+                        .tint(HelvetTheme.inkPrimary)
+                        .modelContainer(richContainer),
+                    size: CGSize(width: 540, height: 760),
+                    scheme: scheme,
+                    style: style,
+                    to: directory.appendingPathComponent("03b_episode_detail.png")
+                )
+            }
         }
 
         // 04: Up Next Queue + Mac Rail

@@ -248,7 +248,7 @@ public struct JournalView: View {
         let listened = entry.timeListenedSecs ?? entry.episodeDurationSecs ?? 0
 
         return HStack(alignment: .top, spacing: 12) {
-            AsyncArtworkView(urlString: entry.podcastArtworkUrl, size: 46, isCircular: true)
+            AsyncArtworkView(urlString: entry.podcastArtworkUrl, size: 46, cornerRadius: 11)
 
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {

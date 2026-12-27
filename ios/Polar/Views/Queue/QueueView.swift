@@ -138,7 +138,7 @@ public struct QueueView: View {
                 Button {
                     selectedPodcastTarget = podTarget
                 } label: {
-                    AsyncArtworkView(urlString: item.podcastArtworkUrl, size: 52, isCircular: true)
+                    AsyncArtworkView(urlString: item.podcastArtworkUrl, size: 52, cornerRadius: 12)
                 }
                 .buttonStyle(.plain)
 

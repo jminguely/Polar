@@ -70,6 +70,19 @@ final class PolarQATourUITests: XCTestCase {
         XCTAssertTrue(sortBtn.waitForExistence(timeout: 8), "Podcast detail should push")
         settle()
         capture("05_podcast_detail")
+
+        // 05b: Episode Detail Sheet (tapped from first Continue Listening card)
+        let firstEpisode = app.buttons["helvet.podcast.episode.0"]
+        if firstEpisode.waitForExistence(timeout: 4) && firstEpisode.isHittable {
+            firstEpisode.tap()
+            let detailDone = app.buttons["helvet.episodeDetail.done"]
+            if detailDone.waitForExistence(timeout: 6) {
+                settle()
+                capture("05b_episode_detail")
+                detailDone.tap()
+                settle()
+            }
+        }
         navigateBack(in: app)
 
         // 06: Library — Playlists (via custom HelvetPillSwitcher)

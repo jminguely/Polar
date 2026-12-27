@@ -130,7 +130,7 @@ public struct PlaylistDetailView: View {
                     List {
                         ForEach(episodesInPlaylist) { ep in
                             HStack(spacing: 12) {
-                                AsyncArtworkView(urlString: ep.podcastArtworkUrl, size: 46, isCircular: true)
+                                AsyncArtworkView(urlString: ep.podcastArtworkUrl, size: 46, cornerRadius: 11)
 
                                 VStack(alignment: .leading, spacing: 3) {
                                     HStack(spacing: 6) {

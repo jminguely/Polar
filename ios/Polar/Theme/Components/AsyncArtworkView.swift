@@ -3,17 +3,18 @@ import SwiftUI
 import UIKit
 #endif
 
+/// Podcast artwork view — always square with rounded corners (never circular),
+/// preserving cover typography and framing. Pass `cornerRadius: 0` when flush-clipped
+/// by a parent container such as `MiniPlayerBar`.
 public struct AsyncArtworkView: View {
     public let urlString: String?
     public var size: CGFloat? = 56
-    public var cornerRadius: CGFloat = 14
-    public var isCircular: Bool = false
+    public var cornerRadius: CGFloat = 12
 
-    public init(urlString: String?, size: CGFloat? = 56, cornerRadius: CGFloat = 14, isCircular: Bool = false) {
+    public init(urlString: String?, size: CGFloat? = 56, cornerRadius: CGFloat = 12) {
         self.urlString = urlString
         self.size = size
         self.cornerRadius = cornerRadius
-        self.isCircular = isCircular
     }
 
     public var body: some View {
@@ -49,14 +50,7 @@ public struct AsyncArtworkView: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(artworkShape)
-    }
-
-    private var artworkShape: AnyShape {
-        if isCircular {
-            return AnyShape(Circle())
-        }
-        return AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
 
     private func loadLocalImage(url: URL) -> Image? {

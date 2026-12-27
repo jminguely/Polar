@@ -46,7 +46,7 @@ public struct AddToPlaylistSheet: View {
                 VStack(spacing: 0) {
                     // Episode preview banner (Borderless Warm Stone)
                     HStack(spacing: 12) {
-                        AsyncArtworkView(urlString: podcastArtworkUrl, size: 48, isCircular: true)
+                        AsyncArtworkView(urlString: podcastArtworkUrl, size: 48, cornerRadius: 12)
 
                         VStack(alignment: .leading, spacing: 3) {
                             Text(episodeTitle)

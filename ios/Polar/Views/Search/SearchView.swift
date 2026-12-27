@@ -156,7 +156,7 @@ public struct SearchView: View {
         return HStack(spacing: 12) {
             NavigationLink(destination: PodcastDetailView(target: targetPod)) {
                 HStack(spacing: 12) {
-                    AsyncArtworkView(urlString: item.artwork_url, size: 54, isCircular: true)
+                    AsyncArtworkView(urlString: item.artwork_url, size: 54, cornerRadius: 12)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.title ?? "Untitled")
