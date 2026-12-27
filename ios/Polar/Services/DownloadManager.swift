@@ -24,6 +24,11 @@ public final class DownloadManager: NSObject {
 
     @ObservationIgnored private let fileManager = FileManager.default
     @ObservationIgnored private let downloadsFolderURL: URL
+    @ObservationIgnored private let safeFileNameCache: NSCache<NSString, NSString> = {
+        let c = NSCache<NSString, NSString>()
+        c.countLimit = 4000
+        return c
+    }()
 
     private override init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -51,8 +56,14 @@ public final class DownloadManager: NSObject {
     }
 
     public func safeFileName(for guid: String) -> String {
+        let key = NSString(string: guid)
+        if let cached = safeFileNameCache.object(forKey: key) {
+            return cached as String
+        }
         let clean = guid.components(separatedBy: CharacterSet.alphanumerics.inverted).joined()
-        return clean.isEmpty ? "\(guid.hashValue)" : (clean.count > 48 ? String(clean.prefix(48)) : clean)
+        let result = clean.isEmpty ? "\(guid.hashValue)" : (clean.count > 48 ? String(clean.prefix(48)) : clean)
+        safeFileNameCache.setObject(NSString(string: result), forKey: key)
+        return result
     }
 
     public func localFileURL(for guid: String) -> URL? {

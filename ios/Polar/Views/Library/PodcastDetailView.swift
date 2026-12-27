@@ -38,6 +38,24 @@ public struct PodcastDetailView: View {
     @State private var isSubscribing: Bool = false
     @State private var isUnsubscribing: Bool = false
 
+    // MARK: - Cached Derived State (recomputed on discrete changes, never per-row during scroll)
+    @State private var cachedFinishedGuids: Set<String> = []
+    @State private var cachedSkippedGuids: Set<String> = []
+    @State private var cachedListenedGuids: Set<String> = []
+    @State private var cachedQueuedGuids: Set<String> = []
+    @State private var cachedDownloadedGuids: Set<String> = []
+    @State private var cachedFlow: PodcastFlowResult = PodcastFlowResult(continueListening: [], upNext: [])
+    @State private var cachedFilteredEpisodes: [APIEpisode] = []
+    @State private var cachedFormattedDates: [String: String] = [:]
+    @State private var cachedFormattedDurations: [String: String] = [:]
+
+    private static let rowDateFormatter: DateFormatter = {
+        let df = DateFormatter()
+        df.dateStyle = .medium
+        df.timeStyle = .none
+        return df
+    }()
+
     public enum FilterMode: String, CaseIterable {
         case flow = "Flow"
         case all = "All"
@@ -53,6 +71,13 @@ public struct PodcastDetailView: View {
 
     public init(target: PodcastTarget) {
         self.target = target
+        if let pid = target.podcastId, pid > 0 {
+            _journalEntries = Query(filter: #Predicate<JournalEntryItem> { $0.podcastId == pid })
+            _queueItems = Query(filter: #Predicate<QueueEpisodeItem> { $0.podcastId == pid }, sort: \QueueEpisodeItem.position)
+        } else {
+            _journalEntries = Query()
+            _queueItems = Query(sort: \QueueEpisodeItem.position)
+        }
         self._resolvedPodcastId = State(initialValue: target.podcastId)
         self._resolvedFeedUrl = State(initialValue: target.feedUrl ?? "")
         self._resolvedTitle = State(initialValue: target.title)
@@ -96,68 +121,86 @@ public struct PodcastDetailView: View {
         syncOrder == "oldest_first"
     }
 
-    private var finishedGuids: Set<String> {
-        Set(
-            journalEntries
-                .filter { $0.isSkipped || $0.completionType == "finished" || $0.completionType == "skipped" }
-                .map(\.episodeGuid)
-        )
-    }
+    /// Recomputes all Set indexes, Flow grouping, and filtered episode lists in a single O(N + M) pass.
+    /// Eliminates O(N^2 * M) work and ICU DateFormatter allocations during fast scrolling.
+    private func rebuildDerivedState(rebuildFormatting: Bool = false) {
+        var finished = Set<String>()
+        var skipped = Set<String>()
+        var listened = Set<String>()
+        finished.reserveCapacity(journalEntries.count)
+        for entry in journalEntries {
+            let isSkip = entry.isSkipped || entry.completionType == "skipped"
+            let isFin = entry.completionType == "finished"
+            if isSkip {
+                skipped.insert(entry.episodeGuid)
+                finished.insert(entry.episodeGuid)
+            } else if isFin {
+                listened.insert(entry.episodeGuid)
+                finished.insert(entry.episodeGuid)
+            }
+        }
 
-    private var skippedGuids: Set<String> {
-        Set(
-            journalEntries
-                .filter { $0.isSkipped || $0.completionType == "skipped" }
-                .map(\.episodeGuid)
-        )
-    }
+        let queued = Set(queueItems.map(\.episodeGuid))
 
-    private var listenedGuids: Set<String> {
-        Set(
-            journalEntries
-                .filter { !$0.isSkipped && $0.completionType == "finished" }
-                .map(\.episodeGuid)
-        )
-    }
+        var downloaded = Set<String>()
+        let dlManager = DownloadManager.shared
+        for ep in episodes where dlManager.isDownloaded(guid: ep.guid) {
+            downloaded.insert(ep.guid)
+        }
 
-    private var queuedGuids: Set<String> {
-        Set(queueItems.map(\.episodeGuid))
-    }
-
-    private var flowResult: PodcastFlowResult {
-        // Avoid reading audioManager.currentTime here so PodcastDetailView never re-renders at 2Hz during playback
-        FlowHelper.computeFlow(
+        let flow = FlowHelper.computeFlow(
             episodes: episodes,
             syncOrder: syncOrder,
-            finishedGuids: finishedGuids,
+            finishedGuids: finished,
             progressMap: audioManager.episodeProgressMap,
             currentEpisodeGuid: audioManager.currentEpisode?.episodeGuid,
             currentEpisodeTime: 0
         )
-    }
 
-    public var sortedAndFilteredEpisodes: [APIEpisode] {
-        var list: [APIEpisode]
+        let filtered: [APIEpisode]
         switch filterMode {
         case .flow:
-            return flowResult.continueListening + flowResult.upNext
+            filtered = flow.continueListening + flow.upNext
         case .all:
-            list = episodes
+            filtered = isAscendingOrder ? Array(episodes.reversed()) : episodes
         case .unplayed:
-            list = episodes.filter { !$0.played && !$0.skipped && !finishedGuids.contains($0.guid) }
+            let base = episodes.filter { !$0.played && !$0.skipped && !finished.contains($0.guid) }
+            filtered = isAscendingOrder ? Array(base.reversed()) : base
         case .played:
-            list = episodes.filter { ($0.played && !$0.skipped && !skippedGuids.contains($0.guid)) || listenedGuids.contains($0.guid) }
+            let base = episodes.filter { ($0.played && !$0.skipped && !skipped.contains($0.guid)) || listened.contains($0.guid) }
+            filtered = isAscendingOrder ? Array(base.reversed()) : base
         case .skipped:
-            list = episodes.filter { $0.skipped || skippedGuids.contains($0.guid) }
+            let base = episodes.filter { $0.skipped || skipped.contains($0.guid) }
+            filtered = isAscendingOrder ? Array(base.reversed()) : base
         case .downloaded:
-            list = episodes.filter { downloadManager.isDownloaded(guid: $0.guid) }
+            let base = episodes.filter { downloaded.contains($0.guid) }
+            filtered = isAscendingOrder ? Array(base.reversed()) : base
         }
 
-        if isAscendingOrder {
-            return list.reversed()
-        } else {
-            return list
+        if rebuildFormatting || cachedFormattedDates.count < episodes.count {
+            var dates = cachedFormattedDates
+            var durations = cachedFormattedDurations
+            dates.reserveCapacity(episodes.count)
+            durations.reserveCapacity(episodes.count)
+            for ep in episodes {
+                if dates[ep.guid] == nil, let pub = ep.pub_date, let parsed = SyncManager.parseServerDate(pub) {
+                    dates[ep.guid] = Self.rowDateFormatter.string(from: parsed)
+                }
+                if durations[ep.guid] == nil, let dur = ep.durationSecs {
+                    durations[ep.guid] = formatTime(seconds: dur)
+                }
+            }
+            cachedFormattedDates = dates
+            cachedFormattedDurations = durations
         }
+
+        cachedFinishedGuids = finished
+        cachedSkippedGuids = skipped
+        cachedListenedGuids = listened
+        cachedQueuedGuids = queued
+        cachedDownloadedGuids = downloaded
+        cachedFlow = flow
+        cachedFilteredEpisodes = filtered
     }
 
     public var body: some View {
@@ -184,7 +227,7 @@ public struct PodcastDetailView: View {
                                             HStack(spacing: 4) {
                                                 Text(mode.rawValue)
                                                 if mode == .downloaded {
-                                                    let count = episodes.filter { downloadManager.isDownloaded(guid: $0.guid) }.count
+                                                    let count = cachedDownloadedGuids.count
                                                     if count > 0 {
                                                         Text("\(count)")
                                                             .monospacedDigit()
@@ -260,21 +303,16 @@ public struct PodcastDetailView: View {
                         .padding(.top, 36)
                     } else if filterMode == .flow {
                         flowViewSection
-                    } else if sortedAndFilteredEpisodes.isEmpty {
+                    } else if cachedFilteredEpisodes.isEmpty {
                         Text("No episodes in this section")
                             .font(.subheadline)
                             .foregroundStyle(HelvetTheme.inkTertiary)
                             .padding(.top, 40)
                     } else {
+                        let lastId = cachedFilteredEpisodes.last?.id
                         LazyVStack(spacing: 0) {
-                            ForEach(Array(sortedAndFilteredEpisodes.enumerated()), id: \.element.id) { index, ep in
-                                episodeCardItem(ep, fromFlow: false)
-                                if index < sortedAndFilteredEpisodes.count - 1 {
-                                    Rectangle()
-                                        .fill(HelvetTheme.hairline)
-                                        .frame(height: HelvetTheme.hairlineWidth)
-                                        .padding(.horizontal, 20)
-                                }
+                            ForEach(cachedFilteredEpisodes) { ep in
+                                episodeCardItem(ep, fromFlow: false, showSeparator: ep.id != lastId)
                             }
                         }
                         .padding(.bottom, 108)
@@ -374,10 +412,18 @@ public struct PodcastDetailView: View {
                    !cached.isEmpty {
                     episodes = cached
                     isLoading = false
+                    rebuildDerivedState(rebuildFormatting: true)
                 }
             }
             await loadEpisodes()
         }
+        .onChange(of: filterMode) { _, _ in rebuildDerivedState() }
+        .onChange(of: syncOrder) { _, _ in rebuildDerivedState() }
+        .onChange(of: journalEntries.count) { _, _ in rebuildDerivedState() }
+        .onChange(of: queueItems.count) { _, _ in rebuildDerivedState() }
+        .onChange(of: downloadManager.downloadedFileNames.count) { _, _ in rebuildDerivedState() }
+        .onChange(of: audioManager.episodeProgressMap.count) { _, _ in rebuildDerivedState() }
+        .onChange(of: audioManager.currentEpisode?.episodeGuid) { _, _ in rebuildDerivedState() }
     }
 
     // MARK: - Header Section
@@ -477,7 +523,8 @@ public struct PodcastDetailView: View {
     // MARK: - Flow View Section
 
     private var flowViewSection: some View {
-        let flow = flowResult
+        let flow = cachedFlow
+        let lastUpNextId = flow.upNext.last?.id
         return VStack(alignment: .leading, spacing: 22) {
             if flow.isEmpty {
                 VStack(spacing: 12) {
@@ -541,14 +588,8 @@ public struct PodcastDetailView: View {
                         .padding(.horizontal, 20)
 
                         LazyVStack(spacing: 0) {
-                            ForEach(Array(flow.upNext.enumerated()), id: \.element.id) { index, ep in
-                                episodeCardItem(ep, fromFlow: true)
-                                if index < flow.upNext.count - 1 {
-                                    Rectangle()
-                                        .fill(HelvetTheme.hairline)
-                                        .frame(height: HelvetTheme.hairlineWidth)
-                                        .padding(.horizontal, 20)
-                                }
+                            ForEach(flow.upNext) { ep in
+                                episodeCardItem(ep, fromFlow: true, showSeparator: ep.id != lastUpNextId)
                             }
                         }
                     }
@@ -638,11 +679,43 @@ public struct PodcastDetailView: View {
 
     // MARK: - Episode Row & Actions
 
-    private func episodeCardItem(_ ep: APIEpisode, fromFlow: Bool) -> some View {
-        Button {
+    private func episodeCardItem(_ ep: APIEpisode, fromFlow: Bool, showSeparator: Bool) -> some View {
+        let epIsSkipped = ep.skipped || cachedSkippedGuids.contains(ep.guid)
+        let epIsPlayed = (ep.played && !epIsSkipped) || cachedListenedGuids.contains(ep.guid)
+        let isDone = epIsPlayed || epIsSkipped || cachedFinishedGuids.contains(ep.guid)
+        let isQueued = cachedQueuedGuids.contains(ep.guid)
+        let isDownloaded = cachedDownloadedGuids.contains(ep.guid)
+        let isCurrent = audioManager.currentEpisode?.episodeGuid == ep.guid
+        let isPlaying = isCurrent && audioManager.isPlaying
+        let savedProgress = effectiveProgress(for: ep)
+
+        return Button {
             selectedEpisode = ep
         } label: {
-            episodeRow(ep, fromFlow: fromFlow)
+            PodcastEpisodeRowView(
+                guid: ep.guid,
+                title: ep.title,
+                formattedDate: cachedFormattedDates[ep.guid],
+                formattedDuration: cachedFormattedDurations[ep.guid],
+                durationSecs: ep.durationSecs,
+                savedProgress: savedProgress,
+                isPlayed: epIsPlayed,
+                isSkipped: epIsSkipped,
+                isDone: isDone,
+                isQueued: isQueued,
+                isDownloaded: isDownloaded,
+                isCurrent: isCurrent,
+                isPlaying: isPlaying,
+                showSeparator: showSeparator,
+                onDownloadTap: { handleDownloadToggle(for: ep) },
+                onPlayTap: {
+                    if isPlaying {
+                        audioManager.pause()
+                    } else {
+                        playEpisode(ep, startAt: -1, fromFlow: fromFlow)
+                    }
+                }
+            )
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -652,7 +725,7 @@ public struct PodcastDetailView: View {
 
     @ViewBuilder
     private func episodeContextMenu(_ ep: APIEpisode, fromFlow: Bool) -> some View {
-        let isQueued = queuedGuids.contains(ep.guid)
+        let isQueued = cachedQueuedGuids.contains(ep.guid)
 
         Button {
             playEpisode(ep, startAt: -1, fromFlow: fromFlow)
@@ -698,8 +771,8 @@ public struct PodcastDetailView: View {
 
         Divider()
 
-        let epIsSkipped = ep.skipped || skippedGuids.contains(ep.guid)
-        let epIsPlayed = (ep.played && !epIsSkipped) || listenedGuids.contains(ep.guid)
+        let epIsSkipped = ep.skipped || cachedSkippedGuids.contains(ep.guid)
+        let epIsPlayed = (ep.played && !epIsSkipped) || cachedListenedGuids.contains(ep.guid)
 
         Button {
             togglePlayed(ep)
@@ -719,160 +792,6 @@ public struct PodcastDetailView: View {
             return local
         }
         return Double(ep.progressSecs)
-    }
-
-    private func episodeRow(_ ep: APIEpisode, fromFlow: Bool) -> some View {
-        let isCurrent = audioManager.currentEpisode?.episodeGuid == ep.guid
-        let isDownloaded = downloadManager.isDownloaded(guid: ep.guid)
-        let downloadState = downloadManager.downloadStates[ep.guid]
-        let isDone = ep.played || ep.skipped || finishedGuids.contains(ep.guid)
-        let savedProgress = effectiveProgress(for: ep)
-        let hasResumeProgress = savedProgress > 10 && !isDone
-        let isQueued = queuedGuids.contains(ep.guid)
-
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(ep.title)
-                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                        .foregroundStyle(isDone ? HelvetTheme.inkTertiary : HelvetTheme.inkPrimary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-
-                    HStack(spacing: 6) {
-                        if let pub = ep.pub_date, let date = SyncManager.parseServerDate(pub) {
-                            Text(date.formatted(date: .abbreviated, time: .omitted))
-                                .monospacedDigit()
-                        }
-
-                        if let dur = ep.durationSecs {
-                            if ep.pub_date != nil {
-                                Text("·")
-                                    .foregroundStyle(HelvetTheme.inkTertiary)
-                            }
-                            Text(formatTime(seconds: dur))
-                                .monospacedDigit()
-                        }
-
-                        let epIsSkipped = ep.skipped || skippedGuids.contains(ep.guid)
-                        let epIsPlayed = (ep.played && !epIsSkipped) || listenedGuids.contains(ep.guid)
-
-                        if epIsPlayed {
-                            Text("·").foregroundStyle(HelvetTheme.inkTertiary)
-                            HStack(spacing: 4) {
-                                MicroDot(HelvetTheme.positive, size: 5)
-                                Text("Played")
-                                    .foregroundStyle(HelvetTheme.positive)
-                            }
-                        } else if epIsSkipped {
-                            Text("·").foregroundStyle(HelvetTheme.inkTertiary)
-                            HStack(spacing: 4) {
-                                MicroDot(HelvetTheme.warning, size: 5)
-                                Text("Skipped")
-                                    .foregroundStyle(HelvetTheme.warning)
-                            }
-                        }
-
-                        if isQueued {
-                            Text("·").foregroundStyle(HelvetTheme.inkTertiary)
-                            HStack(spacing: 4) {
-                                MicroDot(HelvetTheme.accent, size: 5)
-                                Text("Queued")
-                                    .foregroundStyle(HelvetTheme.accent)
-                            }
-                        }
-
-                        if isDownloaded {
-                            Text("·").foregroundStyle(HelvetTheme.inkTertiary)
-                            HStack(spacing: 4) {
-                                MicroDot(HelvetTheme.positive, size: 5)
-                                Text("Offline")
-                                    .foregroundStyle(HelvetTheme.positive)
-                            }
-                        }
-                    }
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(HelvetTheme.inkSecondary)
-                    .lineLimit(1)
-
-                    if hasResumeProgress {
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 6) {
-                                MicroDot(HelvetTheme.accent, size: 5)
-                                Text("Resume at \(formatTime(seconds: Int(savedProgress)))")
-                                    .font(.caption.weight(.semibold))
-                                    .monospacedDigit()
-                            }
-                            .foregroundStyle(HelvetTheme.accent)
-
-                            if let totalDur = ep.durationSecs, totalDur > 0 {
-                                let pct = min(1.0, max(0.0, savedProgress / Double(totalDur)))
-                                GeometryReader { geo in
-                                    ZStack(alignment: .leading) {
-                                        Capsule().fill(HelvetTheme.surface)
-                                        Capsule().fill(HelvetTheme.accent).frame(width: geo.size.width * CGFloat(pct))
-                                    }
-                                }
-                                .frame(height: 3)
-                            }
-                        }
-                        .padding(.top, 2)
-                    }
-                }
-
-                Spacer()
-
-                HStack(spacing: 8) {
-                    Button {
-                        handleDownloadToggle(for: ep)
-                    } label: {
-                        if let state = downloadState, case .downloading(let pct) = state {
-                            ZStack {
-                                ProgressView()
-                                    .tint(HelvetTheme.inkPrimary)
-                                    .scaleEffect(0.6)
-                                Text("\(Int(pct * 100))%")
-                                    .font(.system(size: 8, weight: .bold))
-                                    .monospacedDigit()
-                                    .foregroundStyle(HelvetTheme.inkSecondary)
-                                    .offset(y: 14)
-                            }
-                            .frame(width: 34, height: 34)
-                        } else if isDownloaded {
-                            Image(systemName: "arrow.down.circle.fill")
-                                .font(.system(size: 18))
-                                .foregroundStyle(HelvetTheme.positive)
-                                .frame(width: 34, height: 34)
-                        } else {
-                            Image(systemName: "arrow.down.circle.fill")
-                                .font(.system(size: 18))
-                                .foregroundStyle(HelvetTheme.inkTertiary)
-                                .frame(width: 34, height: 34)
-                        }
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        if isCurrent && audioManager.isPlaying {
-                            audioManager.pause()
-                        } else {
-                            playEpisode(ep, startAt: -1, fromFlow: fromFlow)
-                        }
-                    } label: {
-                        Image(systemName: isCurrent && audioManager.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(isCurrent ? HelvetTheme.accentOnFill : HelvetTheme.inkPrimary)
-                            .offset(x: isCurrent && audioManager.isPlaying ? 0 : 1)
-                            .frame(width: 38, height: 38)
-                            .background(isCurrent ? HelvetTheme.accentFill : HelvetTheme.surface, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .contentShape(Rectangle())
     }
 
     // MARK: - Data Loading & Lazy Persistence
@@ -923,6 +842,7 @@ public struct PodcastDetailView: View {
                     isOffline = false
                     EpisodeCacheManager.shared.saveEpisodes(freshEpisodes, for: pid)
                     mergeEpisodeProgressFromFeed(freshEpisodes, podcastId: pid)
+                    rebuildDerivedState(rebuildFormatting: true)
                 }
                 return
             }
@@ -951,6 +871,7 @@ public struct PodcastDetailView: View {
                 listenedCount = browse.listened_count
                 episodes = browse.episodes
                 isOffline = false
+                rebuildDerivedState(rebuildFormatting: true)
             }
         } catch {
             print("Failed to load podcast episodes: \(error)")
@@ -977,7 +898,7 @@ public struct PodcastDetailView: View {
             )
         }
         if !remoteProgress.isEmpty {
-            audioManager.mergeServerProgress(remoteProgress, finishedGuids: finishedGuids)
+            audioManager.mergeServerProgress(remoteProgress, finishedGuids: cachedFinishedGuids)
         }
     }
 
@@ -1095,6 +1016,7 @@ public struct PodcastDetailView: View {
             if let pid = resolvedPodcastId, pid > 0 {
                 EpisodeCacheManager.shared.saveEpisodes(episodes, for: pid)
             }
+            rebuildDerivedState()
         }
 
         let playable = PlayableEpisode(
@@ -1134,7 +1056,7 @@ public struct PodcastDetailView: View {
     }
 
     private func toggleSkip(_ ep: APIEpisode) {
-        let currentlySkipped = ep.skipped || skippedGuids.contains(ep.guid)
+        let currentlySkipped = ep.skipped || cachedSkippedGuids.contains(ep.guid)
         let newSkipped = !currentlySkipped
         if let idx = episodes.firstIndex(where: { $0.guid == ep.guid }) {
             let old = episodes[idx]
@@ -1158,6 +1080,7 @@ public struct PodcastDetailView: View {
             if let pid = resolvedPodcastId, pid > 0 {
                 EpisodeCacheManager.shared.saveEpisodes(episodes, for: pid)
             }
+            rebuildDerivedState()
         }
 
         if newSkipped {
@@ -1260,5 +1183,192 @@ public struct PodcastDetailView: View {
     private func refreshFeed() async {
         isLoading = true
         await loadEpisodes()
+    }
+}
+
+// MARK: - Lightweight Scrolling Row & Isolated Download Button
+
+private struct PodcastEpisodeRowView: View {
+    let guid: String
+    let title: String
+    let formattedDate: String?
+    let formattedDuration: String?
+    let durationSecs: Int?
+    let savedProgress: Double
+    let isPlayed: Bool
+    let isSkipped: Bool
+    let isDone: Bool
+    let isQueued: Bool
+    let isDownloaded: Bool
+    let isCurrent: Bool
+    let isPlaying: Bool
+    let showSeparator: Bool
+    let onDownloadTap: () -> Void
+    let onPlayTap: () -> Void
+
+    var body: some View {
+        let hasResumeProgress = savedProgress > 10 && !isDone
+
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title)
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .foregroundStyle(isDone ? HelvetTheme.inkTertiary : HelvetTheme.inkPrimary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+
+                    HStack(spacing: 6) {
+                        if let formattedDate {
+                            Text(formattedDate)
+                                .monospacedDigit()
+                        }
+
+                        if let formattedDuration {
+                            if formattedDate != nil {
+                                Text("·")
+                                    .foregroundStyle(HelvetTheme.inkTertiary)
+                            }
+                            Text(formattedDuration)
+                                .monospacedDigit()
+                        }
+
+                        if isPlayed {
+                            Text("·").foregroundStyle(HelvetTheme.inkTertiary)
+                            HStack(spacing: 4) {
+                                MicroDot(HelvetTheme.positive, size: 5)
+                                Text("Played")
+                                    .foregroundStyle(HelvetTheme.positive)
+                            }
+                        } else if isSkipped {
+                            Text("·").foregroundStyle(HelvetTheme.inkTertiary)
+                            HStack(spacing: 4) {
+                                MicroDot(HelvetTheme.warning, size: 5)
+                                Text("Skipped")
+                                    .foregroundStyle(HelvetTheme.warning)
+                            }
+                        }
+
+                        if isQueued {
+                            Text("·").foregroundStyle(HelvetTheme.inkTertiary)
+                            HStack(spacing: 4) {
+                                MicroDot(HelvetTheme.accent, size: 5)
+                                Text("Queued")
+                                    .foregroundStyle(HelvetTheme.accent)
+                            }
+                        }
+
+                        if isDownloaded {
+                            Text("·").foregroundStyle(HelvetTheme.inkTertiary)
+                            HStack(spacing: 4) {
+                                MicroDot(HelvetTheme.positive, size: 5)
+                                Text("Offline")
+                                    .foregroundStyle(HelvetTheme.positive)
+                            }
+                        }
+                    }
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(HelvetTheme.inkSecondary)
+                    .lineLimit(1)
+
+                    if hasResumeProgress {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                MicroDot(HelvetTheme.accent, size: 5)
+                                Text("Resume at \(formatTime(seconds: Int(savedProgress)))")
+                                    .font(.caption.weight(.semibold))
+                                    .monospacedDigit()
+                            }
+                            .foregroundStyle(HelvetTheme.accent)
+
+                            if let totalDur = durationSecs, totalDur > 0 {
+                                let pct = min(1.0, max(0.0, savedProgress / Double(totalDur)))
+                                Capsule()
+                                    .fill(HelvetTheme.surface)
+                                    .frame(height: 3)
+                                    .overlay(alignment: .leading) {
+                                        Capsule()
+                                            .fill(HelvetTheme.accent)
+                                            .scaleEffect(x: CGFloat(pct), y: 1, anchor: .leading)
+                                    }
+                                    .clipShape(Capsule())
+                            }
+                        }
+                        .padding(.top, 2)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 8) {
+                    EpisodeDownloadButton(
+                        guid: guid,
+                        isDownloaded: isDownloaded,
+                        onTap: onDownloadTap
+                    )
+
+                    Button(action: onPlayTap) {
+                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(isCurrent ? HelvetTheme.accentOnFill : HelvetTheme.inkPrimary)
+                            .offset(x: isPlaying ? 0 : 1)
+                            .frame(width: 38, height: 38)
+                            .background(isCurrent ? HelvetTheme.accentFill : HelvetTheme.surface, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+
+            if showSeparator {
+                Rectangle()
+                    .fill(HelvetTheme.hairline)
+                    .frame(height: HelvetTheme.hairlineWidth)
+                    .padding(.horizontal, 20)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+/// Isolates `DownloadManager.downloadStates` observation to a single episode row so 5Hz download
+/// progress updates never re-render the parent `PodcastDetailView` or sibling episode rows.
+private struct EpisodeDownloadButton: View {
+    let guid: String
+    let isDownloaded: Bool
+    let onTap: () -> Void
+
+    @Bindable var downloadManager = DownloadManager.shared
+
+    var body: some View {
+        let downloadState = downloadManager.downloadStates[guid]
+
+        Button(action: onTap) {
+            if let state = downloadState, case .downloading(let pct) = state {
+                ZStack {
+                    ProgressView()
+                        .tint(HelvetTheme.inkPrimary)
+                        .scaleEffect(0.6)
+                    Text("\(Int(pct * 100))%")
+                        .font(.system(size: 8, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(HelvetTheme.inkSecondary)
+                        .offset(y: 14)
+                }
+                .frame(width: 34, height: 34)
+            } else if isDownloaded {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(HelvetTheme.positive)
+                    .frame(width: 34, height: 34)
+            } else {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(HelvetTheme.inkTertiary)
+                    .frame(width: 34, height: 34)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
