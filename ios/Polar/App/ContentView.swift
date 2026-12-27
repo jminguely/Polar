@@ -191,16 +191,16 @@ public struct ContentView: View {
             macRail
                 .frame(width: HelvetTheme.railWidth)
 
-            ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
                 macWorkspace
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(HelvetTheme.canvas)
 
-                MiniPlayerBar(showFullPlayer: $showFullPlayer)
-                    .frame(maxWidth: 680)
-                    .padding(.bottom, 14)
+                MiniPlayerBar(showFullPlayer: $showFullPlayer, style: .docked)
             }
+            .background(HelvetTheme.canvas)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(HelvetTheme.canvas)
     }
 

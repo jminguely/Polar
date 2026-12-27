@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import BackgroundTasks
 import UIKit
+import os
 
 public final class PolarAppDelegate: NSObject, UIApplicationDelegate {
     public func application(
@@ -127,6 +128,14 @@ public struct PolarApp: App {
     public var body: some Scene {
         WindowGroup {
             ContentView()
+                #if targetEnvironment(macCatalyst)
+                .onAppear {
+                    Self.configureMacWindowScenes()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIScene.didActivateNotification)) { _ in
+                    Self.configureMacWindowScenes()
+                }
+                #endif
                 #if DEBUG && targetEnvironment(macCatalyst)
                 .task {
                     if let captureDir = HelvetQALaunchConfig.current.macCaptureDirectory {
@@ -138,7 +147,7 @@ public struct PolarApp: App {
         }
         .modelContainer(sharedModelContainer)
         #if targetEnvironment(macCatalyst)
-        .defaultSize(width: 1180, height: 780)
+        .windowResizability(.automatic)
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") {
@@ -165,4 +174,29 @@ public struct PolarApp: App {
         }
         #endif
     }
+
+    #if targetEnvironment(macCatalyst)
+    private static let windowLogger = Logger(subsystem: "ch.minguely.polar", category: "window")
+
+    @MainActor
+    private static func configureMacWindowScenes() {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            if let restrictions = windowScene.sizeRestrictions {
+                let beforeMin = restrictions.minimumSize
+                let beforeMax = restrictions.maximumSize
+                let beforeFS = restrictions.allowsFullScreen
+                restrictions.minimumSize = CGSize(width: 820, height: 560)
+                restrictions.maximumSize = CGSize(
+                    width: CGFloat.greatestFiniteMagnitude,
+                    height: CGFloat.greatestFiniteMagnitude
+                )
+                restrictions.allowsFullScreen = true
+                windowLogger.info(
+                    "Mac window restrictions updated: before=(\(beforeMin.width, privacy: .public)x\(beforeMin.height, privacy: .public) .. \(beforeMax.width, privacy: .public)x\(beforeMax.height, privacy: .public), fs=\(beforeFS, privacy: .public)) after=(\(restrictions.minimumSize.width, privacy: .public)x\(restrictions.minimumSize.height, privacy: .public) .. \(restrictions.maximumSize.width, privacy: .public)x\(restrictions.maximumSize.height, privacy: .public), fs=\(restrictions.allowsFullScreen, privacy: .public))"
+                )
+            }
+        }
+    }
+    #endif
 }
