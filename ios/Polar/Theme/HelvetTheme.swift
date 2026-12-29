@@ -1,6 +1,6 @@
 // Helvet 2.0 monochrome chassis (pure white Light #FFFFFF / deep obsidian Dark #0B0B0C,
 // warm stone borderless tonal surfaces #F5F4F1 / #19191B, 20pt radius, SF Pro Rounded display voice)
-// + Polar Electric Cyan default accent unified dynamically with the active podcast artwork accent.
+// + Alpine Cobalt default accent unified dynamically with the active podcast artwork accent.
 // Token source: ~/Dev/helvet/tokens/tokens.json
 
 import SwiftUI
@@ -64,25 +64,29 @@ public struct PolarAccent: Equatable, Sendable {
             : Color.white
     }
 
-    /// Polar's registered precision accent: Electric Cyan (WCAG AA/AAA verified).
-    public static let polarCyan = PolarAccent(
-        light: (0.055, 0.455, 0.565),      // #0E7490 (>=5.3:1 on #FFFFFF & #F5F4F1)
-        dark: (0.133, 0.827, 0.933),       // #22D3EE (>=10.8:1 on #0B0B0C & #19191B)
-        fillLight: (0.133, 0.827, 0.933),  // #22D3EE
-        fillDark: (0.133, 0.827, 0.933),   // #22D3EE
-        hoverLight: (0.024, 0.714, 0.831), // #06B6D4
-        hoverDark: (0.404, 0.910, 0.976),  // #67E8F9
-        onFillIsDark: true                 // #161614 on #22D3EE (~10.5:1 AAA)
+    /// Polar's registered studio precision accent: Alpine Cobalt (WCAG AA/AAA verified, white on-fill ink).
+    public static let polarCobalt = PolarAccent(
+        light: (0.122, 0.337, 0.722),      // #1F56B8 (>=6.8:1 on #FFFFFF & >=6.2:1 on #F5F4F1)
+        dark: (0.357, 0.573, 0.961),       // #5B92F5 (>=6.4:1 on #0B0B0C & >=5.7:1 on #19191B)
+        fillLight: (0.122, 0.337, 0.722),  // #1F56B8
+        fillDark: (0.122, 0.337, 0.722),   // #1F56B8
+        hoverLight: (0.098, 0.278, 0.600), // #194799
+        hoverDark: (0.157, 0.392, 0.800),  // #2864CC
+        onFillIsDark: false                // #FFFFFF on #1F56B8 (~6.81:1 AA/AAA)
     )
+
+    /// Legacy alias kept during migration.
+    public static let polarCyan = polarCobalt
 }
 
 public enum HelvetAccent: String, CaseIterable, Sendable {
-    case vermilion // Swiss Vermilion
-    case cobalt    // Alpine Cobalt
-    case emerald   // Glacier Emerald
-    case amber     // Signal Ochre
-    case plum      // Graphite Plum
-    case cyan      // Polar Electric Cyan
+    case vermilion  // Swiss Vermilion
+    case cobalt     // Alpine Cobalt
+    case sky        // Alpine Sky
+    case emerald    // Glacier Emerald
+    case amber      // Signal Ochre
+    case plum       // Graphite Plum
+    case terracotta // Kiln Terracotta
 
     public var resolved: PolarAccent {
         switch self {
@@ -121,8 +125,20 @@ public enum HelvetAccent: String, CaseIterable, Sendable {
                 hoverLight: (0.357, 0.129, 0.714), hoverDark: (0.486, 0.227, 0.929),
                 onFillIsDark: false
             )
-        case .cyan:
-            return .polarCyan
+        case .sky:
+            return PolarAccent(
+                light: (0.059, 0.431, 0.651), dark: (0.392, 0.749, 0.949),
+                fillLight: (0.059, 0.431, 0.651), fillDark: (0.059, 0.431, 0.651),
+                hoverLight: (0.043, 0.337, 0.514), hoverDark: (0.071, 0.471, 0.710),
+                onFillIsDark: false
+            )
+        case .terracotta:
+            return PolarAccent(
+                light: (0.698, 0.290, 0.141), dark: (0.910, 0.510, 0.353),
+                fillLight: (0.698, 0.290, 0.141), fillDark: (0.698, 0.290, 0.141),
+                hoverLight: (0.588, 0.239, 0.110), hoverDark: (0.769, 0.333, 0.169),
+                onFillIsDark: false
+            )
         }
     }
 
@@ -134,7 +150,7 @@ public enum HelvetAccent: String, CaseIterable, Sendable {
 
 /// Reactive single-accent source for Polar:
 /// Uses the active podcast's WCAG-calibrated artwork accent when available,
-/// falling back cleanly to Polar's default Electric Cyan (`HelvetTheme.appAccent`).
+/// falling back cleanly to Polar's default Alpine Cobalt (`HelvetTheme.appAccent`).
 @Observable
 public final class PolarAccentStore {
     public static let shared = PolarAccentStore()
@@ -156,9 +172,9 @@ public final class PolarAccentStore {
 
 /// Helvet 2.0 monochrome chassis + unified Polar precision accent.
 public enum HelvetTheme {
-    public static var appAccent: HelvetAccent = .cyan
+    public static var appAccent: HelvetAccent = .cobalt
 
-    /// Active unified accent (podcast artwork accent if available, otherwise Polar Electric Cyan).
+    /// Active unified accent (podcast artwork accent if available, otherwise Alpine Cobalt).
     public static var accent: Color { PolarAccentStore.shared.effectiveAccent.color }
     public static var accentFill: Color { PolarAccentStore.shared.effectiveAccent.fill }
     public static var accentHover: Color { PolarAccentStore.shared.effectiveAccent.hover }

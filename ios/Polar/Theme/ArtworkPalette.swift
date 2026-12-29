@@ -14,7 +14,7 @@ public struct ArtworkPalette: Equatable, Sendable {
     public let accent: Color
 
     /// WCAG AA-calibrated Light/Dark adaptive accent derived from artwork.
-    /// `nil` when artwork is missing or monochrome, causing Polar to fall back cleanly to Polar Electric Cyan.
+    /// `nil` when artwork is missing or monochrome, causing Polar to fall back cleanly to Alpine Cobalt.
     public let resolvedAccent: PolarAccent?
 
     // MARK: - WCAG-Calibrated Typography & Contrast (Dark Player Surface)
@@ -48,17 +48,17 @@ public struct ArtworkPalette: Equatable, Sendable {
         self.isBackgroundLight = isBackgroundLight
     }
 
-    /// Default obsidian palette aligned with Helvet 2.0 Dark chassis + Polar Electric Cyan.
+    /// Default obsidian palette aligned with Helvet 2.0 Dark chassis + Alpine Cobalt.
     public static let `default` = ArtworkPalette(
         dominant: Color(red: 11/255, green: 11/255, blue: 12/255),      // #0B0B0C Helvet 2.0 Obsidian
         dominantDark: Color(red: 7/255, green: 7/255, blue: 8/255),
         secondary: Color(red: 25/255, green: 25/255, blue: 27/255),    // #19191B Helvet 2.0 Dark Surface
-        accent: Color(red: 34/255, green: 211/255, blue: 238/255),     // #22D3EE Polar Electric Cyan
+        accent: Color(red: 91/255, green: 146/255, blue: 245/255),     // #5B92F5 Alpine Cobalt (Dark)
         resolvedAccent: nil,
         textPrimary: Color(red: 245/255, green: 244/255, blue: 241/255),
         textSecondary: Color(red: 158/255, green: 157/255, blue: 152/255),
         textMuted: Color(red: 133/255, green: 132/255, blue: 127/255),
-        controlOnAccent: Color(red: 22/255, green: 22/255, blue: 20/255), // #161614
+        controlOnAccent: Color.white,
         isBackgroundLight: false
     )
 

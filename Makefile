@@ -60,18 +60,20 @@ release-dry:
 release-ios-check:
 	./scripts/release-ios-check.sh
 
-## Upload a new iOS build to TestFlight (optional: BUMP=patch|minor|major, VERSION=1.1.0, YES=1, SKIP_TESTS=1)
+## Upload a new iOS build to TestFlight (auto-bumps patch + build; optional: BUMP=patch|minor|major|none, VERSION=1.1.0, YES=1, SKIP_TESTS=1, SKIP_QA=1)
 release-ios:
 	./scripts/release-ios.sh \
 		$(if $(VERSION),--version $(VERSION),$(if $(BUMP),--bump $(BUMP))) \
 		$(if $(YES),--yes) \
-		$(if $(SKIP_TESTS),--skip-tests)
+		$(if $(SKIP_TESTS),--skip-tests) \
+		$(if $(SKIP_QA),--skip-qa)
 
 ## Archive iOS locally into dist/ without uploading to TestFlight or committing
 release-ios-dry:
 	./scripts/release-ios.sh --no-publish --yes \
 		$(if $(VERSION),--version $(VERSION),$(if $(BUMP),--bump $(BUMP))) \
-		$(if $(SKIP_TESTS),--skip-tests)
+		$(if $(SKIP_TESTS),--skip-tests) \
+		$(if $(SKIP_QA),--skip-qa)
 
 ## Clean local build artifacts
 clean:

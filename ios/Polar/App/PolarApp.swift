@@ -39,7 +39,7 @@ public struct PolarApp: App {
     public static let cloudKitContainerIdentifier = "iCloud.ch.minguely.polar"
 
     public init() {
-        HelvetTheme.appAccent = .cyan
+        HelvetTheme.appAccent = .cobalt
 
         #if DEBUG
         let qaConfig = HelvetQALaunchConfig.current

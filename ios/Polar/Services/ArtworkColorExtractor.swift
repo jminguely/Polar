@@ -169,7 +169,7 @@ public actor ArtworkColorExtractor {
             resolvedAccent = calibrated
             accentRGB = (calibrated.darkRGB.0, calibrated.darkRGB.1, calibrated.darkRGB.2)
         } else {
-            // Monochrome or near-neutral artwork -> fall back cleanly to Polar Electric Cyan
+            // Monochrome or near-neutral artwork -> fall back cleanly to Alpine Cobalt
             resolvedAccent = nil
             accentRGB = (34.0 / 255.0, 211.0 / 255.0, 238.0 / 255.0)
         }

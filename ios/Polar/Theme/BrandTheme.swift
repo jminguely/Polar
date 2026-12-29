@@ -9,7 +9,7 @@ public enum BrandTheme {
     public static let bgCard = HelvetTheme.surface
     public static let bgCardHover = HelvetTheme.listSelection
 
-    // Unified Precision Accent (Podcast artwork accent when playing, Polar Electric Cyan by default)
+    // Unified Precision Accent (Podcast artwork accent when playing, Alpine Cobalt by default)
     public static let alabaster = HelvetTheme.inkPrimary
     public static var cyan: Color { HelvetTheme.accent }
     public static var accentFill: Color { HelvetTheme.accentFill }
