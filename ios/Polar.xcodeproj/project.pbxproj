@@ -25,6 +25,7 @@
 		3E20D18D7BD7D1EF0B269A12 /* TranscriptLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 101CADCFE5E93C1C86FF98EB /* TranscriptLine.swift */; };
 		3F884A0576ABF7387D3BF092 /* PodcastItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F7A00603FCF40058385689F /* PodcastItem.swift */; };
 		474A2EB96859C724B2CD81E9 /* CloudKitPlaybackTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AEE9245429EEDC97307DB8E /* CloudKitPlaybackTransport.swift */; };
+		474F9055AE9784C56AE4E400 /* MacUpdaterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 487430F5B93415E945E3DA71 /* MacUpdaterService.swift */; };
 		47DE1507E45A7D8E2DA95875 /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A84BF778C3E654285BA40AB7 /* DownloadManager.swift */; };
 		4D866225B756130903899892 /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E32EDC944B886F7C79BDD5A /* InboxView.swift */; };
 		4DFC8C983477B4D6CE1B5143 /* PlaylistDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F216B3A3E6522B5CAFE5DB /* PlaylistDetailView.swift */; };
@@ -59,7 +60,9 @@
 		CD9AA0C276C36C8436A86AF0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2472FA09DCF071359F57C5C8 /* Assets.xcassets */; };
 		CFB03443D6D00035BF4DA4BA /* ShareLinksSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BBA01040418ADC2AD1B5BCE /* ShareLinksSheet.swift */; };
 		D22BBA4AB25ABE8BD796CDD2 /* JournalNoteSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 507F992FF215B4F74C9A2745 /* JournalNoteSheet.swift */; };
+		D51F614EE4671075EA726E63 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 61D36D3DE3BE7C51A18C0C80 /* Sparkle */; };
 		D60F4433F7715C69DB9D6866 /* JournalEntryItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF82897FF66FB176176E3F9B /* JournalEntryItem.swift */; };
+		D82225F1A78E6B847AFDB757 /* PolarSparkleBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E20418BEEC07954037162FFF /* PolarSparkleBridge.swift */; };
 		D8970B4B068C585CF5E6DA50 /* RatingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2356DB7D052C84CA7571D735 /* RatingView.swift */; };
 		D90AE5A91619236A97E6AFB0 /* StatsDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 739117DAB6656CB0EB7381F8 /* StatsDashboardView.swift */; };
 		DCA418221FBB826A6168D96A /* ChapterBookmarkItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77FF810924E83ADB626F7744 /* ChapterBookmarkItem.swift */; };
@@ -70,6 +73,7 @@
 		E56DE65DBBC7C0059BBD9D56 /* TranscriptService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E7331AD61CF6758E1EEA9CC /* TranscriptService.swift */; };
 		E5A99197BD0599EB6400063C /* ArtworkPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54BE90458333D37F303A9437 /* ArtworkPalette.swift */; };
 		E5BDD68178DDD26FAF9DD581 /* LocalShareService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66FC879A790249D61BE57E44 /* LocalShareService.swift */; };
+		E907512BB5F87AE4E5C3E899 /* PolarSparklePlugin.bundle in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 46C6A841E686350B2A05A94A /* PolarSparklePlugin.bundle */; platformFilters = (maccatalyst, ); settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		EA6465FF30E3D9DA0CD314F0 /* CloudKitDeduplicator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1BBE503F93148E737A702E /* CloudKitDeduplicator.swift */; };
 		EE73D8440FA49062C9583B02 /* SleepTimerManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5952647BCCC072B7D5D84E3A /* SleepTimerManager.swift */; };
 		EF213674945E2FD0C141EE9F /* PolarApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A23E5556DE3A3E2490833689 /* PolarApp.swift */; };
@@ -87,7 +91,28 @@
 			remoteGlobalIDString = 0D7652507C8B1D61DF65DF39;
 			remoteInfo = Polar;
 		};
+		FD3084AFFB0444CCF787D931 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6B0C107DACCC73D55A390D69 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 15354D124E6DCE7A5F578209;
+			remoteInfo = PolarSparklePlugin;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F087361082C73A4388D888DE /* Embed Dependencies */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				E907512BB5F87AE4E5C3E899 /* PolarSparklePlugin.bundle in Embed Dependencies */,
+			);
+			name = "Embed Dependencies";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		01941B9A1AA0B9EA65E4EC38 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
@@ -109,7 +134,9 @@
 		3A02EB251347F53FB61F790D /* AsyncArtworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AsyncArtworkView.swift; sourceTree = "<group>"; };
 		3F3268DA64A63FA5D1CAE20B /* SyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncManager.swift; sourceTree = "<group>"; };
 		45A04A897F5EB3D373E3A5AA /* KeychainPeerSecret.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainPeerSecret.swift; sourceTree = "<group>"; };
+		46C6A841E686350B2A05A94A /* PolarSparklePlugin.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PolarSparklePlugin.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
 		48428271876D7407835897C7 /* PolarUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PolarUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		487430F5B93415E945E3DA71 /* MacUpdaterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUpdaterService.swift; sourceTree = "<group>"; };
 		4BBA01040418ADC2AD1B5BCE /* ShareLinksSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareLinksSheet.swift; sourceTree = "<group>"; };
 		4E32EDC944B886F7C79BDD5A /* InboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxView.swift; sourceTree = "<group>"; };
 		4FD5C0113DC05342C678FC33 /* PolarAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolarAppIntents.swift; sourceTree = "<group>"; };
@@ -158,6 +185,7 @@
 		D82F9D407E9D0855E1EF30FE /* EpisodeCacheManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodeCacheManager.swift; sourceTree = "<group>"; };
 		D9DDD06F122D4558F14ECA21 /* AudioManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioManager.swift; sourceTree = "<group>"; };
 		DF4DA5F84BF9B02F8CEF614E /* PodcastDirectoryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastDirectoryService.swift; sourceTree = "<group>"; };
+		E20418BEEC07954037162FFF /* PolarSparkleBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolarSparkleBridge.swift; sourceTree = "<group>"; };
 		E555C7FEB857982DDBC8A7ED /* JournalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalView.swift; sourceTree = "<group>"; };
 		E7E4B5D520A9C518005F53B0 /* PodcastChapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastChapter.swift; sourceTree = "<group>"; };
 		F2E6330088910858EE8C7AC0 /* RSSFeedService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RSSFeedService.swift; sourceTree = "<group>"; };
@@ -165,6 +193,17 @@
 		F74AF129C3313F9F7F8F7EC3 /* AudioEffectsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEffectsManager.swift; sourceTree = "<group>"; };
 		FF82897FF66FB176176E3F9B /* JournalEntryItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalEntryItem.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		2D88A4963A3160C33B30BF10 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D51F614EE4671075EA726E63 /* Sparkle in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		01AEDBE74B1CE8CE97C454BB /* Polar */ = {
@@ -204,6 +243,7 @@
 			isa = PBXGroup;
 			children = (
 				B44A999E301F4D4362DCBFB7 /* Polar.app */,
+				46C6A841E686350B2A05A94A /* PolarSparklePlugin.bundle */,
 				48428271876D7407835897C7 /* PolarUITests.xctest */,
 			);
 			name = Products;
@@ -224,6 +264,7 @@
 			isa = PBXGroup;
 			children = (
 				01AEDBE74B1CE8CE97C454BB /* Polar */,
+				49EE81770F8A23C938263141 /* PolarSparklePlugin */,
 				6C7F05FFAC8856DF5B46F0F7 /* PolarUITests */,
 				0B4E105A27BD37AA41FE227B /* Products */,
 			);
@@ -237,6 +278,14 @@
 				739117DAB6656CB0EB7381F8 /* StatsDashboardView.swift */,
 			);
 			path = Journal;
+			sourceTree = "<group>";
+		};
+		49EE81770F8A23C938263141 /* PolarSparklePlugin */ = {
+			isa = PBXGroup;
+			children = (
+				E20418BEEC07954037162FFF /* PolarSparkleBridge.swift */,
+			);
+			path = PolarSparklePlugin;
 			sourceTree = "<group>";
 		};
 		557BDB20212DB076C30DD9DD /* Inbox */ = {
@@ -263,6 +312,7 @@
 				9813FA8F625F0E79141D95AB /* LocalPeerPlaybackTransport.swift */,
 				66FC879A790249D61BE57E44 /* LocalShareService.swift */,
 				D0B94D753A4C759076461619 /* LocalStatsService.swift */,
+				487430F5B93415E945E3DA71 /* MacUpdaterService.swift */,
 				09770BCB217A24BDDD6FC49F /* PlaybackSyncManager.swift */,
 				AC13E563F1923841E4DD622E /* PlaylistManager.swift */,
 				DF4DA5F84BF9B02F8CEF614E /* PodcastDirectoryService.swift */,
@@ -400,10 +450,12 @@
 			buildPhases = (
 				F561B4955BCAF32D89D463AB /* Sources */,
 				7F733E6151138742D20E8DA8 /* Resources */,
+				F087361082C73A4388D888DE /* Embed Dependencies */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				193ABA7CD84AFA94ACA35111 /* PBXTargetDependency */,
 			);
 			name = Polar;
 			packageProductDependencies = (
@@ -411,6 +463,25 @@
 			productName = Polar;
 			productReference = B44A999E301F4D4362DCBFB7 /* Polar.app */;
 			productType = "com.apple.product-type.application";
+		};
+		15354D124E6DCE7A5F578209 /* PolarSparklePlugin */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 17469EF9E4CF58918D083FCD /* Build configuration list for PBXNativeTarget "PolarSparklePlugin" */;
+			buildPhases = (
+				91EA6946E8E2881328445566 /* Sources */,
+				2D88A4963A3160C33B30BF10 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PolarSparklePlugin;
+			packageProductDependencies = (
+				61D36D3DE3BE7C51A18C0C80 /* Sparkle */,
+			);
+			productName = PolarSparklePlugin;
+			productReference = 46C6A841E686350B2A05A94A /* PolarSparklePlugin.bundle */;
+			productType = "com.apple.product-type.bundle";
 		};
 		A846A6FA551F07EE049BB7DE /* PolarUITests */ = {
 			isa = PBXNativeTarget;
@@ -443,6 +514,10 @@
 						DevelopmentTeam = 7Q735N778K;
 						ProvisioningStyle = Automatic;
 					};
+					15354D124E6DCE7A5F578209 = {
+						DevelopmentTeam = 7Q735N778K;
+						ProvisioningStyle = Automatic;
+					};
 					A846A6FA551F07EE049BB7DE = {
 						DevelopmentTeam = 7Q735N778K;
 						ProvisioningStyle = Automatic;
@@ -459,12 +534,16 @@
 			);
 			mainGroup = 19FA3E7D1BFFF4EAC5E66FB9;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				6F11B1537645CDC132B28C9E /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 0B4E105A27BD37AA41FE227B /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				0D7652507C8B1D61DF65DF39 /* Polar */,
+				15354D124E6DCE7A5F578209 /* PolarSparklePlugin */,
 				A846A6FA551F07EE049BB7DE /* PolarUITests */,
 			);
 		};
@@ -487,6 +566,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				9B60D0381E26619EA0F00685 /* PolarQATourUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		91EA6946E8E2881328445566 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D82225F1A78E6B847AFDB757 /* PolarSparkleBridge.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -529,6 +616,7 @@
 				25BD59C39354E26CA22558FE /* LocalPeerPlaybackTransport.swift in Sources */,
 				E5BDD68178DDD26FAF9DD581 /* LocalShareService.swift in Sources */,
 				78AD4D6D240168216041EF14 /* LocalStatsService.swift in Sources */,
+				474F9055AE9784C56AE4E400 /* MacUpdaterService.swift in Sources */,
 				226D5D9917B7E6C3150F472B /* MiniPlayerBar.swift in Sources */,
 				902122216D769A08AC12358E /* NewEpisodeItem.swift in Sources */,
 				2F7D2DCCCF82D42491FC5E50 /* NowPlayingView.swift in Sources */,
@@ -568,6 +656,14 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		193ABA7CD84AFA94ACA35111 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (
+				maccatalyst,
+			);
+			target = 15354D124E6DCE7A5F578209 /* PolarSparklePlugin */;
+			targetProxy = FD3084AFFB0444CCF787D931 /* PBXContainerItemProxy */;
+		};
 		D76D9E62D58174C8F233B41D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 0D7652507C8B1D61DF65DF39 /* Polar */;
@@ -586,7 +682,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Polar-macOS.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_TEAM = 7Q735N778K;
 				ENABLE_PREVIEWS = YES;
@@ -597,7 +693,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ch.minguely.polar;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = YES;
@@ -605,6 +701,27 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
+		};
+		040C5323DC7CFC91B6D86400 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = 7Q735N778K;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = PolarSparkleBridge;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "ch.minguely.polar.sparkle-plugin";
+				PRODUCT_NAME = PolarSparklePlugin;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
 		};
 		337AC99DFFF87CD6E8BF43D1 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -658,7 +775,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Polar-macOS.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_TEAM = 7Q735N778K;
 				ENABLE_PREVIEWS = YES;
@@ -669,7 +786,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ch.minguely.polar;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = YES;
@@ -727,12 +844,32 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.9;
 			};
 			name = Release;
+		};
+		AB5B4AF6301541CF3E1C3EA4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = 7Q735N778K;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = PolarSparkleBridge;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "ch.minguely.polar.sparkle-plugin";
+				PRODUCT_NAME = PolarSparklePlugin;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
 		};
 		E844CAFB8F8AFF8AD472278F /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -790,7 +927,6 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.9;
@@ -800,6 +936,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		17469EF9E4CF58918D083FCD /* Build configuration list for PBXNativeTarget "PolarSparklePlugin" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AB5B4AF6301541CF3E1C3EA4 /* Debug */,
+				040C5323DC7CFC91B6D86400 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		B5F9BF02B5A8E23422E8D99F /* Build configuration list for PBXNativeTarget "PolarUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -828,6 +973,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		6F11B1537645CDC132B28C9E /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		61D36D3DE3BE7C51A18C0C80 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6F11B1537645CDC132B28C9E /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 6B0C107DACCC73D55A390D69 /* Project object */;
 }

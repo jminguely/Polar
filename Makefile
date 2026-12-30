@@ -1,4 +1,4 @@
-.PHONY: help dev dev-ios test test-e2e qa qa-full sim-seed install clean release-check release release-dry release-ios-check release-ios release-ios-dry
+.PHONY: help dev dev-ios test test-e2e qa qa-full sim-seed install clean release-check release release-dry release-ios-check release-ios release-ios-dry release-mac-check release-mac release-macos release-mac-dry
 
 .DEFAULT_GOAL := help
 
@@ -72,6 +72,28 @@ release-ios:
 release-ios-dry:
 	./scripts/release-ios.sh --no-publish --yes \
 		$(if $(VERSION),--version $(VERSION),$(if $(BUMP),--bump $(BUMP))) \
+		$(if $(SKIP_TESTS),--skip-tests) \
+		$(if $(SKIP_QA),--skip-qa)
+
+## Verify prerequisites for macOS direct release (Developer ID + Notarization + Sparkle)
+release-mac-check:
+	./scripts/release-mac-check.sh
+
+## Cut & publish a macOS release (Developer ID + Notarized DMG + Sparkle; auto-bumps patch; BUMP=patch|minor|major or VERSION=1.0.1, YES=1, SKIP_TESTS=1, SKIP_QA=1)
+release-mac:
+	./scripts/release-mac.sh \
+		$(if $(VERSION),--version $(VERSION),--bump $(or $(BUMP),patch)) \
+		$(if $(YES),--yes) \
+		$(if $(SKIP_TESTS),--skip-tests) \
+		$(if $(SKIP_QA),--skip-qa)
+
+## Alias for release-mac
+release-macos: release-mac
+
+## Dry-run macOS release into dist/ (builds, signs, notarizes & generates appcast without publishing)
+release-mac-dry:
+	./scripts/release-mac.sh --no-publish --yes \
+		$(if $(VERSION),--version $(VERSION),--bump $(or $(BUMP),patch)) \
 		$(if $(SKIP_TESTS),--skip-tests) \
 		$(if $(SKIP_QA),--skip-qa)
 

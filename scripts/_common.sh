@@ -161,6 +161,7 @@ read_sparkle_project_pubkey() {
     return
   fi
   for candidate in \
+    "$IOS_ROOT/${APP_NAME}/Info.plist" \
     "$IOS_ROOT/App/Resources/Info.plist" \
     "$IOS_ROOT/App/Info.plist" \
     "$IOS_ROOT/Targets/${APP_NAME}App/Info.plist"; do
@@ -170,6 +171,30 @@ read_sparkle_project_pubkey() {
       return
     fi
   done
+}
+
+# Resolves notarytool credentials into NOTARY_AUTH_ARGS (array) and NOTARY_AUTH_LABEL.
+# Prefers Keychain profile $NOTARY_PROFILE, falling back to the studio App Store Connect API key.
+resolve_notary_auth() {
+  NOTARY_AUTH_ARGS=()
+  NOTARY_AUTH_LABEL=""
+
+  if xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+    NOTARY_AUTH_ARGS=(--keychain-profile "$NOTARY_PROFILE")
+    NOTARY_AUTH_LABEL="keychain profile '$NOTARY_PROFILE'"
+    return 0
+  fi
+
+  load_asc_config
+  if [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" && -f "${ASC_KEY_PATH:-}" ]]; then
+    if xcrun notarytool history --key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" >/dev/null 2>&1; then
+      NOTARY_AUTH_ARGS=(--key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID")
+      NOTARY_AUTH_LABEL="App Store Connect API key ($ASC_KEY_ID)"
+      return 0
+    fi
+  fi
+
+  return 1
 }
 
 # Bumps a semver string (X.Y or X.Y.Z) by patch, minor, or major.

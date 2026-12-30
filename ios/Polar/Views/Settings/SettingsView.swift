@@ -206,10 +206,24 @@ public struct SettingsView: View {
                             Text("Version")
                                 .foregroundStyle(HelvetTheme.inkPrimary)
                             Spacer()
-                            Text("2.0 (CloudKit)")
+                            Text(appVersionString)
                                 .monospacedDigit()
                                 .foregroundStyle(HelvetTheme.inkSecondary)
                         }
+                        #if targetEnvironment(macCatalyst)
+                        Button {
+                            MacUpdaterService.shared.checkForUpdates()
+                        } label: {
+                            HStack {
+                                Text("Check for Updates…")
+                                    .foregroundStyle(HelvetTheme.accent)
+                                Spacer()
+                                Image(systemName: "arrow.down.circle")
+                                    .foregroundStyle(HelvetTheme.accent)
+                            }
+                        }
+                        .disabled(!MacUpdaterService.shared.isAvailable)
+                        #endif
                         HStack {
                             Text("Architecture")
                                 .foregroundStyle(HelvetTheme.inkPrimary)
@@ -317,6 +331,12 @@ public struct SettingsView: View {
                 statusBanner = "Import failed: \(error.localizedDescription)"
             }
         }
+    }
+
+    private var appVersionString: String {
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        return "\(short) (\(build))"
     }
 
     private func dateStamp() -> String {

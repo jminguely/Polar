@@ -131,6 +131,7 @@ public struct PolarApp: App {
                 #if targetEnvironment(macCatalyst)
                 .onAppear {
                     Self.configureMacWindowScenes()
+                    _ = MacUpdaterService.shared
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIScene.didActivateNotification)) { _ in
                     Self.configureMacWindowScenes()
@@ -149,6 +150,12 @@ public struct PolarApp: App {
         #if targetEnvironment(macCatalyst)
         .windowResizability(.automatic)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") {
+                    MacUpdaterService.shared.checkForUpdates()
+                }
+                .disabled(!MacUpdaterService.shared.isAvailable)
+            }
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") {
                     NotificationCenter.default.post(name: Notification.Name("PolarOpenSettings"), object: nil)

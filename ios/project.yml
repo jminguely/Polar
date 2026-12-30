@@ -53,8 +53,6 @@ targets:
     dependencies:
       - package: Sparkle
         product: Sparkle
-        embed: true
-        codeSign: true
     settings:
       PRODUCT_NAME: PolarSparklePlugin
       PRODUCT_BUNDLE_IDENTIFIER: ch.minguely.polar.sparkle-plugin
