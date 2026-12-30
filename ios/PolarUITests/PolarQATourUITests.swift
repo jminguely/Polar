@@ -143,6 +143,58 @@ final class PolarQATourUITests: XCTestCase {
         capture("11_empty_inbox")
     }
 
+    func test03_inboxFlowEpisodeToPodcastDetail() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--helvet-qa-seed"]
+        app.launch()
+
+        // 1. Open episode from My Flow in Inbox
+        let firstFlow = app.buttons["helvet.inbox.flow.0"]
+        XCTAssertTrue(firstFlow.waitForExistence(timeout: 12), "First My Flow card should appear")
+        firstFlow.tap()
+
+        // 2. Tap podcast link inside EpisodeDetailSheet
+        let podcastLink = app.buttons["helvet.episodeDetail.podcastLink"]
+        XCTAssertTrue(podcastLink.waitForExistence(timeout: 6), "Podcast link should appear in EpisodeDetailSheet")
+        podcastLink.tap()
+
+        // 3. Verify PodcastDetailView opens without crashing
+        let sortBtn = app.buttons["helvet.podcast.sortOrder"]
+        XCTAssertTrue(sortBtn.waitForExistence(timeout: 8), "PodcastDetailView should open")
+        settle()
+
+        // 4. Open an episode from PodcastDetailView and tap its podcast link
+        let firstEpisode = app.buttons["helvet.podcast.episode.0"]
+        XCTAssertTrue(firstEpisode.waitForExistence(timeout: 6), "First episode in PodcastDetailView should appear")
+        firstEpisode.tap()
+
+        let detailDone = app.buttons["helvet.episodeDetail.done"]
+        let nestedPodcastLink = app.buttons["helvet.episodeDetail.podcastLink"]
+        XCTAssertTrue(nestedPodcastLink.waitForExistence(timeout: 6), "Nested EpisodeDetailSheet podcast link should appear")
+        nestedPodcastLink.tap()
+        settle()
+        XCTAssertFalse(detailDone.exists, "EpisodeDetailSheet should dismiss back to PodcastDetailView instead of pushing recursively")
+        XCTAssertTrue(sortBtn.waitForExistence(timeout: 4) && sortBtn.isHittable, "PodcastDetailView should remain visible")
+
+        // 5. Navigate back to Inbox
+        navigateBack(in: app)
+        XCTAssertTrue(firstFlow.waitForExistence(timeout: 6), "Should return cleanly to Inbox")
+
+        // 6. Open episode from New Releases -> EpisodeDetailSheet -> PodcastDetailView -> back
+        let firstReleaseOpen = app.buttons["helvet.inbox.release.open.0"]
+        XCTAssertTrue(firstReleaseOpen.waitForExistence(timeout: 6), "First New Releases episode button should appear")
+        firstReleaseOpen.tap()
+
+        XCTAssertTrue(podcastLink.waitForExistence(timeout: 6), "Podcast link should appear in New Releases EpisodeDetailSheet")
+        podcastLink.tap()
+
+        XCTAssertTrue(sortBtn.waitForExistence(timeout: 8), "PodcastDetailView should open from New Releases episode")
+        settle()
+
+        navigateBack(in: app)
+        XCTAssertTrue(firstReleaseOpen.waitForExistence(timeout: 6), "Should return cleanly to Inbox from New Releases podcast")
+    }
+
     // MARK: - Helpers
 
     private func tapTab(_ title: String, in app: XCUIApplication) {

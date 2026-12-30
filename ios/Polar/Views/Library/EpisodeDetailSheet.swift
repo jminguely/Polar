@@ -7,9 +7,10 @@ public struct EpisodeDetailSheet: View {
 
     public let target: PodcastTarget
     public let episode: APIEpisode
+    public let onOpenPodcast: ((PodcastTarget) -> Void)?
     private let cleanedDescription: String
 
-    @Query(sort: \QueueEpisodeItem.position) private var queueItems: [QueueEpisodeItem]
+    @Query private var queueItems: [QueueEpisodeItem]
     @Query private var journalEntries: [JournalEntryItem]
 
     @Bindable var audioManager = AudioManager.shared
@@ -19,16 +20,27 @@ public struct EpisodeDetailSheet: View {
     @State private var isPlayed: Bool
     @State private var showAddToPlaylistSheet: Bool = false
     @State private var showShareSheet: Bool = false
-    @State private var showPodcastDetail: Bool = false
 
-    public init(podcast: PodcastItem, episode: APIEpisode) {
-        self.init(target: PodcastTarget(podcast: podcast), episode: episode)
+    public init(
+        podcast: PodcastItem,
+        episode: APIEpisode,
+        onOpenPodcast: ((PodcastTarget) -> Void)? = nil
+    ) {
+        self.init(target: PodcastTarget(podcast: podcast), episode: episode, onOpenPodcast: onOpenPodcast)
     }
 
-    public init(target: PodcastTarget, episode: APIEpisode) {
+    public init(
+        target: PodcastTarget,
+        episode: APIEpisode,
+        onOpenPodcast: ((PodcastTarget) -> Void)? = nil
+    ) {
         self.target = target
         self.episode = episode
+        self.onOpenPodcast = onOpenPodcast
         self.cleanedDescription = Self.formatDescription(episode.description ?? "")
+        let epGuid = episode.guid
+        _queueItems = Query(filter: #Predicate<QueueEpisodeItem> { $0.episodeGuid == epGuid })
+        _journalEntries = Query(filter: #Predicate<JournalEntryItem> { $0.episodeGuid == epGuid })
         self._isSkipped = State(initialValue: episode.skipped)
         self._isPlayed = State(initialValue: episode.played)
     }
@@ -145,9 +157,6 @@ public struct EpisodeDetailSheet: View {
             }
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(isPresented: $showPodcastDetail) {
-                PodcastDetailView(target: target)
-            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") {
@@ -195,7 +204,7 @@ public struct EpisodeDetailSheet: View {
                             Divider()
 
                             Button {
-                                showPodcastDetail = true
+                                openPodcast()
                             } label: {
                                 Label("All Episodes of \(target.title)", systemImage: "radio.fill")
                             }
@@ -239,7 +248,7 @@ public struct EpisodeDetailSheet: View {
     private var headerSection: some View {
         HStack(alignment: .top, spacing: 14) {
             Button {
-                showPodcastDetail = true
+                openPodcast()
             } label: {
                 AsyncArtworkView(urlString: target.artworkUrl, size: 84, cornerRadius: 18)
             }
@@ -248,7 +257,7 @@ public struct EpisodeDetailSheet: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Button {
-                    showPodcastDetail = true
+                    openPodcast()
                 } label: {
                     HStack(spacing: 4) {
                         Text(target.title)
@@ -564,6 +573,11 @@ public struct EpisodeDetailSheet: View {
     }
 
     // MARK: - Actions
+
+    private func openPodcast() {
+        onOpenPodcast?(target)
+        dismiss()
+    }
 
     private func makePlayable() -> PlayableEpisode {
         PlayableEpisode(

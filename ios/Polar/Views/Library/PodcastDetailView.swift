@@ -387,7 +387,7 @@ public struct PodcastDetailView: View {
             Text("This removes the podcast from your Subscriptions and Inbox while keeping your listening history intact.")
         }
         .sheet(item: $selectedEpisode) { ep in
-            EpisodeDetailSheet(target: currentTarget, episode: ep)
+            EpisodeDetailSheet(target: currentTarget, episode: ep, onOpenPodcast: nil)
         }
         .sheet(item: $selectedEpisodeForPlaylist) { ep in
             AddToPlaylistSheet(
@@ -410,7 +410,7 @@ public struct PodcastDetailView: View {
                 _ = await EpisodeCacheManager.shared.preloadFromDisk(for: [pid])
                 if let cached = EpisodeCacheManager.shared.getCachedEpisodes(for: pid, allowDiskRead: false),
                    !cached.isEmpty {
-                    episodes = cached
+                    episodes = Self.deduplicatedEpisodes(cached)
                     isLoading = false
                     rebuildDerivedState(rebuildFormatting: true)
                 }
@@ -808,6 +808,12 @@ public struct PodcastDetailView: View {
         }
     }
 
+    private static func deduplicatedEpisodes(_ list: [APIEpisode]) -> [APIEpisode] {
+        var seen = Set<String>()
+        seen.reserveCapacity(list.count)
+        return list.filter { seen.insert($0.guid).inserted }
+    }
+
     private func loadEpisodes() async {
         #if DEBUG
         if HelvetQALaunchConfig.current.isActive, !episodes.isEmpty {
@@ -840,12 +846,12 @@ public struct PodcastDetailView: View {
                     if let art = parsed.artworkUrl, !art.isEmpty { resolvedArtworkUrl = art }
                     if let auth = parsed.author, !auth.isEmpty { resolvedAuthor = auth }
                     if let desc = parsed.description, !desc.isEmpty { resolvedDescription = desc }
-                    episodes = parsed.episodes
+                    episodes = Self.deduplicatedEpisodes(parsed.episodes)
                     isOffline = false
 
                     let pid = resolvedPodcastId ?? matchingLocalPodcast?.id ?? PodcastItem.stableId(forFeedUrl: resolvedFeedUrl)
                     resolvedPodcastId = pid
-                    EpisodeCacheManager.shared.saveEpisodes(parsed.episodes, for: pid)
+                    EpisodeCacheManager.shared.saveEpisodes(episodes, for: pid)
 
                     if let local = matchingLocalPodcast {
                         local.artworkUrl = parsed.artworkUrl ?? local.artworkUrl
@@ -860,6 +866,7 @@ public struct PodcastDetailView: View {
                 }
             }
         } catch {
+            if Task.isCancelled { return }
             print("Failed to load podcast episodes: \(error)")
             await MainActor.run {
                 if !episodes.isEmpty {

@@ -117,8 +117,9 @@ private final class RSSXMLParserDelegate: NSObject, XMLParserDelegate {
     private var itemDuration: String = ""
 
     private var episodes: [APIEpisode] = []
+    private var seenGuids: Set<String> = []
 
-    private static let rfc2822Formatters: [DateFormatter] = {
+    private let rfc2822Formatters: [DateFormatter] = {
         let formats = [
             "EEE, dd MMM yyyy HH:mm:ss Z",
             "EEE, d MMM yyyy HH:mm:ss Z",
@@ -297,7 +298,7 @@ private final class RSSXMLParserDelegate: NSObject, XMLParserDelegate {
     private func finishItem() {
         let title = itemTitle.isEmpty ? "Untitled Episode" : itemTitle
         let guid = !itemGuid.isEmpty ? itemGuid : (!itemEnclosureUrl.isEmpty ? itemEnclosureUrl : (!itemLink.isEmpty ? itemLink : title))
-        guard !guid.isEmpty else { return }
+        guard !guid.isEmpty, seenGuids.insert(guid).inserted else { return }
 
         let desc: String
         if !itemDescription.isEmpty {
@@ -309,7 +310,7 @@ private final class RSSXMLParserDelegate: NSObject, XMLParserDelegate {
         }
 
         let isoDate: String?
-        if let parsed = Self.parsePubDate(itemPubDate) {
+        if let parsed = parsePubDate(itemPubDate) {
             isoDate = SyncManager.formatISO8601(parsed)
         } else {
             isoDate = nil
@@ -332,7 +333,7 @@ private final class RSSXMLParserDelegate: NSObject, XMLParserDelegate {
         )
     }
 
-    private static func parsePubDate(_ raw: String) -> Date? {
+    private func parsePubDate(_ raw: String) -> Date? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         for df in rfc2822Formatters {

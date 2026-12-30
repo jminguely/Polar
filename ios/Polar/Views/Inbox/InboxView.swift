@@ -61,6 +61,8 @@ public struct InboxView: View {
     @State private var isRefreshing: Bool = false
     @State private var showSettings: Bool = false
     @State private var detailTarget: InboxDetailTarget?
+    @State private var selectedPodcastTarget: PodcastTarget? = nil
+    @State private var pendingPodcastTarget: PodcastTarget? = nil
     @State private var selectedEpisodeForPlaylist: NewEpisodeItem? = nil
     @State private var shareTarget: ShareTarget? = nil
     @State private var cacheReloadTrigger: Int = 0
@@ -324,8 +326,22 @@ public struct InboxView: View {
             .sheet(isPresented: $showSettings) {
                 SettingsView()
             }
-            .sheet(item: $detailTarget) { target in
-                EpisodeDetailSheet(target: target.podcastTarget, episode: target.episode)
+            .sheet(item: $detailTarget, onDismiss: {
+                if let pending = pendingPodcastTarget {
+                    pendingPodcastTarget = nil
+                    selectedPodcastTarget = pending
+                }
+            }) { target in
+                EpisodeDetailSheet(
+                    target: target.podcastTarget,
+                    episode: target.episode,
+                    onOpenPodcast: { podTarget in
+                        pendingPodcastTarget = podTarget
+                    }
+                )
+            }
+            .navigationDestination(item: $selectedPodcastTarget) { target in
+                PodcastDetailView(target: target)
             }
             .sheet(item: $selectedEpisodeForPlaylist) { ep in
                 AddToPlaylistSheet(
@@ -360,7 +376,9 @@ public struct InboxView: View {
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                NavigationLink(destination: PodcastDetailView(target: podTarget)) {
+                Button {
+                    selectedPodcastTarget = podTarget
+                } label: {
                     AsyncArtworkView(urlString: ep.podcastArtworkUrl, size: 48, cornerRadius: 12)
                 }
                 .buttonStyle(.plain)
@@ -431,9 +449,12 @@ public struct InboxView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("helvet.inbox.release.open.\(index)")
 
                 Menu {
-                    NavigationLink(destination: PodcastDetailView(target: podTarget)) {
+                    Button {
+                        selectedPodcastTarget = podTarget
+                    } label: {
                         Label("View Podcast", systemImage: "radio.fill")
                     }
 
@@ -541,9 +562,12 @@ public struct InboxView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("helvet.inbox.release.\(index)")
         .contextMenu {
-            NavigationLink(destination: PodcastDetailView(target: podTarget)) {
+            Button {
+                selectedPodcastTarget = podTarget
+            } label: {
                 Label("View Podcast (\(ep.podcastTitle))", systemImage: "radio.fill")
             }
 
@@ -1006,7 +1030,9 @@ public struct InboxView: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("helvet.inbox.flow.\(index)")
         .contextMenu {
-            NavigationLink(destination: PodcastDetailView(podcast: item.podcast)) {
+            Button {
+                selectedPodcastTarget = PodcastTarget(podcast: item.podcast)
+            } label: {
                 Label("View Podcast (\(item.podcast.title))", systemImage: "radio.fill")
             }
 
