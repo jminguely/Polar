@@ -5,6 +5,10 @@ options:
     iOS: "17.0"
 settings:
   SWIFT_VERSION: "5.9"
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.10.0"
 targets:
   Polar:
     type: application
@@ -12,11 +16,19 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - Polar
+    dependencies:
+      - target: PolarSparklePlugin
+        embed: true
+        codeSign: true
+        link: false
+        destinationFilters: [macCatalyst]
+        copy:
+          destination: plugins
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: ch.minguely.polar
       INFOPLIST_FILE: Polar/Info.plist
-      MARKETING_VERSION: "1.0"
-      CURRENT_PROJECT_VERSION: "8"
+      MARKETING_VERSION: "1.0.1"
+      CURRENT_PROJECT_VERSION: "9"
       DEVELOPMENT_TEAM: 7Q735N778K
       CODE_SIGN_STYLE: Automatic
       CODE_SIGN_IDENTITY: "Apple Development"
@@ -31,6 +43,30 @@ targets:
       ENABLE_PREVIEWS: YES
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+  PolarSparklePlugin:
+    type: bundle
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - PolarSparklePlugin
+    dependencies:
+      - package: Sparkle
+        product: Sparkle
+        embed: true
+        codeSign: true
+    settings:
+      PRODUCT_NAME: PolarSparklePlugin
+      PRODUCT_BUNDLE_IDENTIFIER: ch.minguely.polar.sparkle-plugin
+      DEVELOPMENT_TEAM: 7Q735N778K
+      CODE_SIGN_STYLE: Automatic
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_NSPrincipalClass: PolarSparkleBridge
+      SKIP_INSTALL: YES
+      LD_RUNPATH_SEARCH_PATHS:
+        - "$(inherited)"
+        - "@loader_path/../Frameworks"
+      ENABLE_HARDENED_RUNTIME: YES
 
   PolarUITests:
     type: bundle.ui-testing
